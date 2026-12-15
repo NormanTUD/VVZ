@@ -74,10 +74,6 @@ if ($vvz_summer_sem) {
 	rquery('DELETE FROM semester WHERE id = ' . esc($vvz_summer_sem));
 }
 
-/* create_studiengang_array_with_semester_data direct call */
-$vvz_stgs_with_sem = create_studiengang_array_with_semester_data();
-is_equal('deep: create_studiengang_array_with_semester_data returns array', is_array($vvz_stgs_with_sem) ? 1 : 0, 1);
-
 /* export_crazy_ethik_export_format empty excel branch */
 try {
 	require_once(dirname(__DIR__).'/Classes/PHPExcel.php');

@@ -709,7 +709,7 @@ if ($verwalter_role) {
 /* create_stundenplan cookie addition branch */
 $_GET = array('generate_cookie_stundenplan' => 1);
 $_COOKIE['additiver_stundenplan'] = (string)$event_id;
-$sp_cookie = create_stundenplan(array(), 0, 0, null, 0, null, null, $semester_id);
+$sp_cookie = create_stundenplan(array(), 0, 0, null, 0, null, array($dozent_id), $semester_id);
 is_equal('cov start: create_stundenplan cookie add', is_array($sp_cookie) ? 1 : 0, 1);
 $_GET = array();
 unset($_COOKIE['additiver_stundenplan']);
