@@ -20,7 +20,7 @@ ErrorDocument 500 /500.php
 
         # Test infrastructure and test suite must never be reachable via HTTP.
         RewriteRule ^tests(/|$) - [F,L,NC]
-        RewriteRule ^testsuite\.php$ - [F,L,NC]
+        RewriteRule ^(testsuite|testing|emoji_test)\.php$ - [F,L,NC]
 
         # Dynamische Base-URL ermitteln (funktioniert im Root und in Unterordnern)
         RewriteCond %{REQUEST_URI}::$1 ^(/.*/)([^/]*)::\2$
@@ -62,6 +62,11 @@ ErrorDocument 500 /500.php
         RedirectMatch 404 /\.git
         RedirectMatch 404 /install\.sh
 </IfModule>
+
+# Testdateien auch ohne mod_rewrite sperren.
+<FilesMatch "^(testsuite|testing|emoji_test)\.php$">
+        Require all denied
+</FilesMatch>
 
 # Der Service Worker muss zeitnah aktualisiert werden können.
 <Files "sw.js">

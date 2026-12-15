@@ -61,6 +61,9 @@ foreach ($files as $file) {
 		'studiengang.php' => array('cov2', 'cov_no_institute'),
 		'superdozent.php' => array('cov'),
 		'veranstaltungen_nach_sperrvermerk.php' => array('cov_empty'),
+		'veranstaltungen.php' => array('cov', 'cov_institut', 'cov_no_vt', 'cov_teacher', 'cov_verwalter', 'cov_raumplanung', 'cov_no_institut'),
+		'veranstaltung.php' => array('cov_id_invalid', 'cov_verwalter', 'cov_other_semester', 'cov_relations', 'cov_no_stg', 'cov_no_module'),
+		'welcome.php' => array('cov_tasks', 'cov_teacher', 'cov_no_va_page'),
 	);
 	if (isset($page_cov_variants[basename($file)])) {
 		$variants = array_merge($variants, $page_cov_variants[basename($file)]);
@@ -91,7 +94,7 @@ foreach ($files as $file) {
 		if ($exit_code === 124) {
 			$failures++;
 			print "TIMEOUT  $label\n";
-		} else if ($exit_code === 2 || $exit_code === 3) {
+		} else if ($exit_code === 2 || $exit_code === 3 || $exit_code === 255) {
 			$failures++;
 			$last = count($lines) ? end($lines) : 'no output';
 			print "FAILED   $label (exit $exit_code, " . trim($last) . ")\n";

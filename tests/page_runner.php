@@ -500,6 +500,131 @@ if($variant !== '' && strpos($variant, 'cov') === 0) {
 		$vvz_cov_no_fk('DELETE FROM `role_to_user` WHERE `role_id` = 4');
 	} else if($page_file === 'veranstaltungen_nach_sperrvermerk.php' && $variant === 'cov_empty') {
 		$vvz_cov_no_fk('DELETE FROM `sperrvermerk`');
+	} else if($page_file === 'veranstaltungen.php' && strpos($variant, 'cov') === 0) {
+		$vvz_cov_set_role = function($role_name) {
+			$rid = (int) get_single_row_from_query('SELECT id FROM role WHERE name = '.esc($role_name).' LIMIT 1');
+			if(!$rid) return;
+			rquery('DELETE FROM role_to_user WHERE user_id = 1');
+			rquery('INSERT INTO role_to_user (role_id,user_id) VALUES ('.esc($rid).',1)');
+			$GLOBALS['user_role_id'] = $rid;
+			$GLOBALS['user_role_cache'] = array();
+			$GLOBALS['get_role_id_cache'] = array();
+			rquery('INSERT IGNORE INTO role_to_page (role_id,page_id) VALUES ('.esc($rid).','.esc((int)$GLOBALS['this_page_number']).')');
+		};
+		$sem = (int)($GLOBALS['this_semester_id'][0] ?? get_current_semester_id());
+		if($variant === 'cov_no_vt') {
+			$vvz_cov_no_fk('DELETE FROM veranstaltungstyp');
+		} else if($variant === 'cov_no_institut') {
+			unset($GLOBALS['user_institut_id']);
+		} else if($variant === 'cov_teacher') {
+			$vvz_cov_set_role('Dozent, Raumplanung');
+			rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,semester_id,institut_id) VALUES (1,"CovTeacherVer",'.esc((int)($GLOBALS['user_dozent_id'] ?? 1)).','.esc($sem).',1)');
+		} else if($variant === 'cov_verwalter') {
+			$vvz_cov_set_role('Verwalter');
+		} else if($variant === 'cov_raumplanung') {
+			$vvz_cov_set_role('Raumplanungsverwalter');
+			rquery('INSERT IGNORE INTO superdozent (user_id,dozent_id) VALUES (1,1)');
+		} else if($variant === 'cov_institut' || $variant === 'cov') {
+			$id2 = $vvz_cov_institute_id('CovInstitut2');
+			if($variant === 'cov_institut') $_GET['institut'] = 1;
+			$doz_id = (int) get_single_row_from_query('SELECT id FROM dozent ORDER BY id LIMIT 1');
+			$pn_id = (int) get_single_row_from_query('SELECT id FROM pruefungsnummer ORDER BY id LIMIT 1');
+			rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,semester_id,institut_id) VALUES (1,"CovNoMeta",'.esc($doz_id).','.esc($sem).',1)');
+			$vnew = (int)mysqli_insert_id($GLOBALS['dbh']);
+			if($variant === 'cov') {
+				rquery('INSERT IGNORE INTO pruefung (veranstaltung_id,pruefungsnummer_id,date,raum_id) VALUES (1,'.esc($pn_id).',CURDATE(),NULL)');
+			}
+		}
+	} else if($page_file === 'veranstaltung.php' && strpos($variant, 'cov') === 0) {
+		$vvz_cov_set_role = function($role_name) {
+			$rid = (int) get_single_row_from_query('SELECT id FROM role WHERE name = '.esc($role_name).' LIMIT 1');
+			if(!$rid) return;
+			rquery('DELETE FROM role_to_user WHERE user_id = 1');
+			rquery('INSERT INTO role_to_user (role_id,user_id) VALUES ('.esc($rid).',1)');
+			$GLOBALS['user_role_id'] = $rid;
+			$GLOBALS['user_role_cache'] = array();
+			$GLOBALS['get_role_id_cache'] = array();
+			rquery('INSERT IGNORE INTO role_to_page (role_id,page_id) VALUES ('.esc($rid).','.esc((int)$GLOBALS['this_page_number']).')');
+		};
+		$sem = (int)($GLOBALS['this_semester_id'][0] ?? get_current_semester_id());
+		$inst_id = (int) get_single_row_from_query('SELECT id FROM institut ORDER BY id LIMIT 1');
+		$doz_id = (int) get_single_row_from_query('SELECT id FROM dozent ORDER BY id LIMIT 1');
+		if($variant === 'cov_id_invalid') {
+			$_GET['id'] = 999999;
+		} else if($variant === 'cov_verwalter') {
+			$vvz_cov_set_role('Verwalter');
+			$other_doz = (int) get_single_row_from_query('SELECT id FROM dozent WHERE id <> 1 ORDER BY id LIMIT 1');
+			if($other_doz) rquery('UPDATE veranstaltung SET dozent_id = '.esc($other_doz).' WHERE id = 1');
+			$_GET['id'] = 1;
+		} else if($variant === 'cov_other_semester') {
+			rquery("INSERT IGNORE INTO semester (jahr,typ) VALUES (2099,'Sommersemester')");
+			$sem2 = (int) get_single_row_from_query("SELECT id FROM semester WHERE jahr=2099 AND typ='Sommersemester' LIMIT 1");
+			rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,semester_id,institut_id) VALUES (1,"CovOtherSem",'.esc($doz_id).','.esc($sem2).','.esc($inst_id).')');
+			$_GET['id'] = (int)mysqli_insert_id($GLOBALS['dbh']);
+		} else if($variant === 'cov_relations') {
+			$_GET['id'] = 1;
+			$other_doz = (int) get_single_row_from_query('SELECT id FROM dozent WHERE id <> 1 ORDER BY id LIMIT 1');
+			if($other_doz) rquery('UPDATE veranstaltung SET dozent_id = '.esc($other_doz).' WHERE id = 1');
+			rquery('INSERT IGNORE INTO veranstaltung_bezuege (id,name) VALUES (1,"CovBezug")');
+			rquery('INSERT IGNORE INTO veranstaltung_nach_bezuegetypen (veranstaltung_id,bezuegetyp_id) VALUES (1,1)');
+			rquery('INSERT IGNORE INTO praesenztyp (id,name) VALUES (1,"CovPraesenz")');
+			rquery('INSERT IGNORE INTO veranstaltung_to_praesenztyp (veranstaltung_id,praesenztyp_id) VALUES (1,1)');
+			rquery('INSERT INTO modul (name,studiengang_id,beschreibung,abkuerzung) VALUES ("CovRelModul",1,"b","COVREL")');
+			$mid = (int)mysqli_insert_id($GLOBALS['dbh']);
+			$pt_id = (int) get_single_row_from_query('SELECT id FROM pruefungstyp ORDER BY id LIMIT 1');
+			$ber_id = (int) get_single_row_from_query('SELECT id FROM bereich ORDER BY id LIMIT 1');
+			rquery('INSERT IGNORE INTO pruefungsnummer_fach (id,name) VALUES (1,"CovFach")');
+			$fach_id = (int) get_single_row_from_query('SELECT id FROM pruefungsnummer_fach ORDER BY id LIMIT 1');
+			rquery('INSERT INTO pruefungsnummer (pruefungsnummer,modul_id,pruefungstyp_id,bereich_id,pruefungsnummer_fach_id,modulbezeichnung,zeitraum_id) VALUES ("CovPN",'.esc($mid).','.esc($pt_id).','.esc($ber_id).','.esc($fach_id).',"CovM",NULL)');
+			$pn1 = (int)mysqli_insert_id($GLOBALS['dbh']);
+			rquery('INSERT IGNORE INTO pruefung (veranstaltung_id,pruefungsnummer_id,date,raum_id) VALUES (1,'.esc($pn1).',CURDATE(),NULL)');
+			rquery('INSERT IGNORE INTO pruefungstyp (id,name) VALUES (999001,"-")');
+			rquery('INSERT INTO pruefungsnummer (pruefungsnummer,modul_id,pruefungstyp_id,bereich_id,pruefungsnummer_fach_id,modulbezeichnung,zeitraum_id) VALUES ("",'.esc($mid).',999001,NULL,'.esc($fach_id).',NULL,NULL)');
+			$pn_str = (int)mysqli_insert_id($GLOBALS['dbh']);
+			rquery('INSERT IGNORE INTO pruefung (veranstaltung_id,pruefungsnummer_id,date,raum_id) VALUES (1,'.esc($pn_str).',CURDATE(),NULL)');
+			rquery('INSERT INTO pruefungsnummer (pruefungsnummer,modul_id,pruefungstyp_id,bereich_id,pruefungsnummer_fach_id,modulbezeichnung,zeitraum_id) VALUES ("",'.esc($mid).',999001,NULL,NULL,NULL,NULL)');
+			$pn_empty = (int)mysqli_insert_id($GLOBALS['dbh']);
+			rquery('INSERT IGNORE INTO pruefung (veranstaltung_id,pruefungsnummer_id,date,raum_id) VALUES (1,'.esc($pn_empty).',CURDATE(),NULL)');
+			rquery('INSERT INTO modul (name,studiengang_id,beschreibung,abkuerzung) VALUES ("CovEmptyModul",1,"b","COVEMPTY")');
+			rquery('INSERT INTO config (name,setting,default_value,description,category) VALUES ("show_empty_modules_in_veranstaltung","1","0","Cov","Cov") ON DUPLICATE KEY UPDATE setting="1"');
+			$GLOBALS['settings_cache'] = array();
+			rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,semester_id,institut_id) VALUES (1,"CovSecond",'.esc($doz_id).','.esc($sem).','.esc($inst_id).')');
+		} else if($variant === 'cov_no_stg') {
+			$newinst = $vvz_cov_institute_id('CovEmptyInstitut');
+			rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,semester_id,institut_id) VALUES (1,"CovNoStg",'.esc($doz_id).','.esc($sem).','.esc($newinst).')');
+			$_GET['id'] = (int)mysqli_insert_id($GLOBALS['dbh']);
+		} else if($variant === 'cov_no_module') {
+			$vvz_cov_no_fk('DELETE FROM modul');
+			$_GET['id'] = 1;
+		}
+	} else if($page_file === 'welcome.php' && strpos($variant, 'cov') === 0) {
+		$vvz_cov_welcome_role = function($role_name) {
+			$rid = (int) get_single_row_from_query('SELECT id FROM role WHERE name = '.esc($role_name).' LIMIT 1');
+			if(!$rid) return;
+			rquery('DELETE FROM role_to_user WHERE user_id = 1');
+			rquery('INSERT INTO role_to_user (role_id,user_id) VALUES ('.esc($rid).',1)');
+			$GLOBALS['user_role_id'] = $rid;
+			$GLOBALS['user_role_cache'] = array();
+			$GLOBALS['get_role_id_cache'] = array();
+			rquery('INSERT IGNORE INTO role_to_page (role_id,page_id) VALUES ('.esc($rid).','.esc((int)$GLOBALS['this_page_number']).')');
+		};
+		$sem = (int)($GLOBALS['this_semester_id'][0] ?? get_current_semester_id());
+		if($variant === 'cov_tasks') {
+			$doz_id = (int)($GLOBALS['user_dozent_id'] ?? 1);
+			rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,semester_id,institut_id) VALUES (1,"CovWelcomeTask",'.esc($doz_id).','.esc($sem).',1)');
+			$vnew = (int)mysqli_insert_id($GLOBALS['dbh']);
+			rquery('INSERT INTO users (username,password_sha256,salt,dozent_id,institut_id,enabled,accepted_public_data) VALUES ("covnorole","x","x",NULL,1,"1","1")');
+			rquery('UPDATE veranstaltung SET last_change = NOW() - INTERVAL 30 DAY WHERE id = 1');
+			$rp = (int) get_single_row_from_query('SELECT id FROM page WHERE file = "raumplanung.php" LIMIT 1');
+			if($rp) rquery('INSERT IGNORE INTO role_to_page (role_id,page_id) VALUES (1,'.esc($rp).')');
+		} else if($variant === 'cov_teacher') {
+			$vvz_cov_welcome_role('Dozent, Raumplanung');
+			$doz_id = (int)($GLOBALS['user_dozent_id'] ?? 1);
+			rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,semester_id,institut_id) VALUES (1,"CovWelcomeTeacher",'.esc($doz_id).','.esc($sem).',1)');
+		} else if($variant === 'cov_no_va_page') {
+			rquery('UPDATE veranstaltung SET last_change = NOW() WHERE id = 1');
+			rquery('DELETE FROM page WHERE file = "veranstaltung.php"');
+		}
 	}
 }
 
@@ -521,6 +646,9 @@ try {
 	$status = 'EXCEPTION: ' . get_class($e) . ': ' . $e->getMessage();
 }
 $output = ob_get_clean();
+if (getenv('VVZ_PAGE_OUTPUT_FILE')) {
+	@file_put_contents(getenv('VVZ_PAGE_OUTPUT_FILE'), $output);
+}
 if (getenv('VVZ_PAGE_DEBUG') === '1') {
 	fwrite(STDERR, "PAGE_OUTPUT:\n" . substr($output, 0, 2000) . "\n");
 }

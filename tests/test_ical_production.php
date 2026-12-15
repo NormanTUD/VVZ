@@ -212,7 +212,7 @@ require_once __DIR__ . '/cli_guard.php';
 	$_COOKIE = $saved_cookie;
 	$GLOBALS['memoize'] = $saved_memoize;
 
-?>
+
 
 /* Coverage: ical_send_response headers/output paths */
 $vvz_old_er = error_reporting();
