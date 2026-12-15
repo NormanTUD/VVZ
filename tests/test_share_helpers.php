@@ -38,6 +38,11 @@
 		'http://example.org/startseite'
 	);
 	is_equal(
+		'share: base url handles unparsable uri',
+		vvz_share_public_base_url(array('HTTP_HOST' => 'example.org', 'REQUEST_URI' => 'http://')),
+		'http://example.org/'
+	);
+	is_equal(
 		'share: absolute url with leading slash path',
 		vvz_share_absolute_url('/admin', array(), array('HTTP_HOST' => 'example.org', 'REQUEST_URI' => '/')),
 		'http://example.org/admin'

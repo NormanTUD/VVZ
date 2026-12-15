@@ -44,6 +44,7 @@
 	is_equal('mein tag: date label invalid input', mein_tag_date_label('not-a-date', $now, 'Europe/Berlin'), 'not-a-date');
 
 	is_equal('mein tag: today label', mein_tag_today_label($now, 'Europe/Berlin'), 'Dienstag, 15.12.2026');
+	is_equal('mein tag: today label fallback for bad timezone', mein_tag_today_label($now, 'Bad/Zone'), date('d.m.Y', $now));
 	is_equal(
 		'mein tag: time range',
 		mein_tag_time_range((new DateTimeImmutable('2026-12-15 07:30:00', new DateTimeZone('UTC')))->getTimestamp(), (new DateTimeImmutable('2026-12-15 09:00:00', new DateTimeZone('UTC')))->getTimestamp(), 'UTC'),
@@ -60,6 +61,7 @@
 		array('start' => '2026-12-30 12:00:00', 'end' => '2026-12-30 13:00:00', 'timezone' => 'Europe/Berlin', 'summary' => 'Zu weit weg'),
 		array('all_day' => true, 'start_date' => '2026-12-16', 'end_date' => '2026-12-17', 'summary' => 'Ganztägig', 'location' => 'HSZ, H001'),
 		array('start' => 'bad', 'end' => 'bad', 'summary' => 'Ungültig'),
+		array('start' => '', 'end' => '2026-12-15 13:00:00', 'summary' => 'Ohne Start'),
 		array('start' => '2026-12-15 12:00:00', 'end' => '2026-12-15 13:00:00', 'timezone' => 'Bad/Zone', 'summary' => 'Zeitzone kaputt'),
 		'skip me'
 	);
@@ -90,6 +92,13 @@
 	}
 	is_equal('mein tag: normalization limits to six events', count(mein_tag_normalize_events($many_events, $now, 'Europe/Berlin')), 6);
 	is_equal('mein tag: invalid timezone falls back', count(mein_tag_normalize_events(array(array('start' => '2026-12-15 12:00:00', 'end' => '2026-12-15 13:00:00', 'timezone' => 'Europe/Berlin', 'summary' => 'X')), $now, 'Bad/Zone')), 1);
+	$tie_events = mein_tag_normalize_events(array(
+		array('start' => '2026-12-15 12:00:00', 'end' => '2026-12-15 14:00:00', 'timezone' => 'Europe/Berlin', 'summary' => 'Länger'),
+		array('start' => '2026-12-15 12:00:00', 'end' => '2026-12-15 13:00:00', 'timezone' => 'Europe/Berlin', 'summary' => 'Kürzer')
+	), $now, 'Europe/Berlin');
+	is_equal('mein tag: equal start times sort by end time', $tie_events[0]['summary'], 'Kürzer');
+	is_equal('mein tag: events for empty ids returns empty', mein_tag_events_for_ids(array()), array());
+	is_equal('mein tag: events for ids without fetcher returns empty', mein_tag_events_for_ids(array(1)), array());
 
 	/* Course row conversion */
 
@@ -170,6 +179,9 @@
 	regex_matches('mein tag: panel empty room fallback', $panel, '/Raum: Kein Raum angegeben/');
 	regex_matches('mein tag: panel foot link', $panel, '/<a href="startseite\?create_stundenplan=1">Stundenplan bearbeiten<\/a>/');
 	regex_matches('mein tag: panel updated time', $panel, '/Stand: 10:00/');
+
+	$bad_timezone_panel = mein_tag_render_panel(array(), array('now' => $now, 'timezone' => 'Bad/Zone'));
+	regex_matches('mein tag: panel falls back to default update time', $bad_timezone_panel, '/Stand: [0-9]{2}:[0-9]{2}/');
 
 	$empty_panel = mein_tag_render_panel(array(), array('now' => $now, 'timezone' => 'Europe/Berlin'));
 	regex_matches('mein tag: empty panel message', $empty_panel, '/Keine anstehenden Veranstaltungen/');

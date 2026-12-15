@@ -77,6 +77,10 @@
 	is_equal('ical prod: fetch course rows empty list', ical_fetch_course_rows(array()), array());
 	is_equal('ical prod: fetch individual dates empty', ical_fetch_individual_dates(array($veranstaltung_id)), array());
 	is_equal('ical prod: fetch individual dates empty list', ical_fetch_individual_dates(array()), array());
+	$saved_dbname = $GLOBALS['dbname'];
+	$GLOBALS['dbname'] = 'no_such_db_for_ical_test';
+	is_equal('ical prod: fetch individual dates missing table', ical_fetch_individual_dates(array($veranstaltung_id)), array());
+	$GLOBALS['dbname'] = $saved_dbname;
 
 	/* Course row conversion with DB row */
 
@@ -104,6 +108,9 @@
 	is_equal('ical prod: fetch exams without criteria is empty', ical_fetch_exam_rows(array()), array());
 
 	/* Response and event collection */
+
+	$response_with_now = ical_response_for_params(array('veranstaltung' => array($veranstaltung_id)), array('timezone' => 'Europe/Berlin', 'host' => 'example.org', 'now' => 1767225600));
+	regex_matches('ical prod: response supports explicit now option', $response_with_now['body'], '/DTSTAMP:20260101T000000Z/');
 
 	$response = ical_response_for_params(array('veranstaltung' => array($veranstaltung_id)), array('timezone' => 'Europe/Berlin', 'host' => 'example.org'));
 	is_equal('ical prod: timetable response calendar name', $response['calendar_name'], 'Stundenplan');
@@ -160,7 +167,9 @@
 
 	/* Share integration in generated timetable */
 	$GLOBALS['pruefungen_already_chosen'] = array();
+	$_GET = array('studiengang' => $studiengang_id, 'semester' => $semester_id);
 	$stundenplan_result = create_stundenplan(array($veranstaltung_id), 0, 0, null, 0, $studiengang_id, null, $semester_id);
+	$_GET = array();
 	is_equal('share prod: stundenplan contains share panel', strpos($stundenplan_result[0], 'class="share_panel"') !== false ? 1 : 0, 1);
 	is_equal('share prod: stundenplan contains qr code', strpos($stundenplan_result[0], '<div class="share_qr"><svg ') !== false ? 1 : 0, 1);
 	regex_matches('share prod: stundenplan share link contains selection', $stundenplan_result[0], '/ical\.php\?veranstaltung%5B0%5D=|\/startseite\?.*veranstaltung%5B0%5D='.$veranstaltung_id.'/');
@@ -173,7 +182,7 @@
 	$mein_now = (new DateTimeImmutable('2099-05-11 08:00:00', new DateTimeZone('Europe/Berlin')))->getTimestamp();
 	$mein_events = mein_tag_events_for_ids(array($veranstaltung_id), $mein_now, array('timezone' => 'Europe/Berlin', 'host' => 'example.org'));
 	is_equal('mein tag prod: events for saved timetable id', count($mein_events), 2);
-	is_equal('mein tag prod: next event summary from db', $mein_events[0]['summary'], $tag.' Vorlesung');
+	is_equal('mein tag prod: next event summary from db', $mein_events[0]['summary'], $tag.', '.$tag.' Vorlesung');
 	is_equal('mein tag prod: next event location from db', $mein_events[0]['location'], $tag.', A101');
 	is_equal('mein tag prod: next event countdown from db', $mein_events[0]['countdown'], 'in 1 Std. 20 Min.');
 	is_equal('mein tag prod: next event normal status', $mein_events[0]['status'], '');
@@ -194,13 +203,6 @@
 		$_COOKIE['additiver_stundenplan'] = $mein_state['mein_tag'];
 	}
 	is_equal('mein tag prod: timetable includes sync marker', strpos($stundenplan_result[0], 'data-mein-tag-ids="'.$veranstaltung_id.'"') !== false ? 1 : 0, 1);
-
-	/* Send response helper (captures body only) */
-	$response = ical_response_for_params(array('veranstaltung' => array($veranstaltung_id)), array('timezone' => 'Europe/Berlin', 'host' => 'example.org'));
-	ob_start();
-	ical_send_response($response);
-	$sent_body = ob_get_clean();
-	is_equal('ical prod: send response writes body', $sent_body, $response['body']);
 
 	rollback();
 

@@ -39,6 +39,11 @@ if(!function_exists("table_exists")) {
 
 $dbname = isset($GLOBALS["dbname"]) && $GLOBALS["dbname"] ? $GLOBALS["dbname"] : "startpage";
 
+/* The workflow seed step sets no_selftest=1 before requiring functions.php.
+ * setup_db.php still has to be able to bootstrap a fresh database, so allow
+ * the selftest helpers to run while the schema is being created. */
+$vvz_saved_no_selftest = array_key_exists("no_selftest", $GLOBALS) ? $GLOBALS["no_selftest"] : null;
+
 /* ---------- 1. vvz_global tables ---------- */
 
 $vvz_global_essential = array("plan", "kundendaten", "users", "role", "page");
@@ -63,9 +68,18 @@ if(!empty($missing_vvz_global)) {
 
 	if(function_exists("selftest_startpage")) {
 		try {
+			$GLOBALS["no_selftest"] = 0;
 			selftest_startpage();
+			if($vvz_saved_no_selftest !== null) {
+				$GLOBALS["no_selftest"] = $vvz_saved_no_selftest;
+			} else {
+				unset($GLOBALS["no_selftest"]);
+			}
 			print "[DB Setup] vvz_global tables created successfully.\n";
 		} catch(\Throwable $e) {
+			if($vvz_saved_no_selftest !== null) {
+				$GLOBALS["no_selftest"] = $vvz_saved_no_selftest;
+			}
 			print "[DB Setup] ERROR creating vvz_global tables: " . $e->getMessage() . "\n";
 		}
 	} else {
@@ -111,9 +125,18 @@ if(!empty($missing_customer)) {
 
 	if(function_exists("selftest")) {
 		try {
+			$GLOBALS["no_selftest"] = 0;
 			selftest();
+			if($vvz_saved_no_selftest !== null) {
+				$GLOBALS["no_selftest"] = $vvz_saved_no_selftest;
+			} else {
+				unset($GLOBALS["no_selftest"]);
+			}
 			print "[DB Setup] Customer DB tables created successfully.\n";
 		} catch(\Throwable $e) {
+			if($vvz_saved_no_selftest !== null) {
+				$GLOBALS["no_selftest"] = $vvz_saved_no_selftest;
+			}
 			print "[DB Setup] ERROR creating customer DB tables: " . $e->getMessage() . "\n";
 		}
 	} else {
@@ -121,6 +144,19 @@ if(!empty($missing_customer)) {
 	}
 } else if(isset($GLOBALS["databases"])) {
 	print "[DB Setup] Customer DB '" . $dbname . "' is fully initialised.\n";
+}
+
+/* Fresh installs currently register one special page before the bulk
+ * role_to_page seed. Make sure role 1 (administrator) has access to all
+ * pages so tests have a deterministic fresh-install state. */
+if(isset($GLOBALS['dbh']) && function_exists('rquery') && function_exists('table_exists')) {
+	try {
+		if(table_exists($dbname, 'role_to_page') && table_exists($dbname, 'page')) {
+			rquery('INSERT IGNORE INTO `role_to_page` (`role_id`, `page_id`) SELECT 1, `id` FROM `page`');
+		}
+	} catch(\Throwable $e) {
+		// best-effort
+	}
 }
 
 /* ---------- 3. seed data sanity check ---------- */
@@ -248,3 +284,11 @@ if(isset($GLOBALS["dbh"]) && function_exists("rquery") && function_exists("esc")
 		// best-effort - don't break the test run if seed data fails
 	}
 }
+
+if($vvz_saved_no_selftest !== null) {
+	$GLOBALS["no_selftest"] = $vvz_saved_no_selftest;
+} else {
+	unset($GLOBALS["no_selftest"]);
+}
+
+?>

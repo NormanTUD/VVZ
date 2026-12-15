@@ -39,6 +39,8 @@
 	is_equal('ical: next date crosses year boundary', ical_next_date('2026-12-31'), '2027-01-01');
 	is_equal('ical: next date with days argument', ical_next_date('2026-02-28', 2), '2026-03-02');
 	is_equal('ical: next date invalid returns null', ical_next_date('bad'), null);
+	is_equal('ical: fold line clamps tiny limit', ical_fold_line('abcdefghijklmno', 5), "abcdefghij\r\n klmno");
+	is_equal('ical: fold line handles byte boundary fallback', strpos(ical_fold_line(str_repeat("\x80", 20), 10), "\r\n ") !== false ? 1 : 0, 1);
 
 	is_equal('ical: timeslot range block', ical_timeslot_range('1-4'), array('07:30', '14:30'));
 	is_equal('ical: timeslot range single', ical_timeslot_range('3'), array('11:10', '12:40'));
@@ -58,12 +60,19 @@
 	is_equal('ical: parse id list ignores invalid values', ical_parse_id_list(array('0', '-3', 'abc', '', null, array())), array());
 	is_equal('ical: parse id list enforces maximum', ical_parse_id_list('1,2,3,4', 2), array(1, 2));
 	is_equal('ical: parse id list with non-positive maximum is empty', ical_parse_id_list('1,2', 0), array());
+	is_equal('ical: parse id list nested maximum returns early', ical_parse_id_list(array(array(1, 2), 3), 1), array(1));
 	is_equal('ical: parse single id valid', ical_parse_single_id('42'), 42);
 	is_equal('ical: parse single id invalid', ical_parse_single_id('0'), null);
+	is_equal('ical: parse single id empty', ical_parse_single_id(''), null);
+	is_equal('ical: parse single id non numeric', ical_parse_single_id('abc'), null);
 	is_equal('ical: parse single id array rejected', ical_parse_single_id(array(1)), null);
 	is_equal('ical: parse string list splits and deduplicates', ical_parse_string_list("214260, 214260; 214090\nkeine"), array('214260', '214090', 'keine'));
 	is_equal('ical: parse string list keeps spaces without comma split', ical_parse_string_list('siehe ZLSB Katalog'), array('siehe ZLSB Katalog'));
 	is_equal('ical: parse string list ignores long values', ical_parse_string_list(str_repeat('x', 201)), array());
+	is_equal('ical: parse string list with non-positive maximum', ical_parse_string_list('a,b', 0), array());
+	is_equal('ical: parse string list nested values', ical_parse_string_list(array(array('a', 'b'), 'b', 'a'), 2), array('a', 'b'));
+	is_equal('ical: parse string list nested maximum returns early', ical_parse_string_list(array(array('a', 'b'), 'c'), 1), array('a'));
+	is_equal('ical: parse string list ignores non-scalar values', ical_parse_string_list(array(null, 'a')), array('a'));
 	is_equal('ical: parse string list enforces maximum', ical_parse_string_list('a,b,c', 2), array('a', 'b'));
 
 	is_equal('ical: slug filename transliterates', ical_slug_filename('Stundenplan & Prüfungstermine', '2026-12-15'), 'stundenplan-pruefungstermine-2026-12-15.ics');
@@ -175,6 +184,24 @@
 	$no_first_row['semester_typ'] = null;
 	is_equal('ical: course without dates yields no events', ical_course_row_to_events($no_first_row, array(), array('timezone' => 'Europe/Berlin')), array());
 	is_equal('ical: invalid course row yields no events', ical_course_row_to_events(array(), array(), array()), array());
+	$empty_host_events = ical_course_row_to_events($course_row, array(), array('timezone' => 'Europe/Berlin', 'host' => '', 'now' => 0));
+	is_equal('ical: empty host falls back to localhost', strpos($empty_host_events[0]['uid'], '@localhost') !== false ? 1 : 0, 1);
+	$bad_individual_events = ical_course_row_to_events($course_row, array(array('start' => '', 'end' => '2026-05-11 10:00:00'), array('start' => 'bad', 'end' => 'bad'), array('start' => '2026-05-11 10:00:00', 'end' => '2026-05-11 11:00:00')), array('timezone' => 'Europe/Berlin'));
+	is_equal('ical: invalid individual dates are skipped', count($bad_individual_events), 1);
+	$block_no_date_row = $course_row;
+	$block_no_date_row['woche'] = 'keine Angabe';
+	$block_no_date_row['erster_termin'] = null;
+	$block_no_date_row['semester_jahr'] = null;
+	$block_no_date_row['semester_typ'] = null;
+	is_equal('ical: block without date yields no events', ical_course_row_to_events($block_no_date_row, array(), array('timezone' => 'Europe/Berlin')), array());
+	$block_invalid_tz_row = $course_row;
+	$block_invalid_tz_row['woche'] = 'keine Angabe';
+	is_equal('ical: block with invalid timezone yields no events', ical_course_row_to_events($block_invalid_tz_row, array(), array('timezone' => 'Bad/Zone')), array());
+	$fallback_sem_row = $course_row;
+	$fallback_sem_row['semester_jahr'] = null;
+	$fallback_sem_row['semester_typ'] = null;
+	$fallback_sem_events = ical_course_row_to_events($fallback_sem_row, array(), array('timezone' => 'Europe/Berlin', 'host' => 'example.org'));
+	is_equal('ical: fallback semester uses first date plus 180 days', count($fallback_sem_events) > 0 ? 1 : 0, 1);
 
 	$winter_row = $course_row;
 	$winter_row['semester_jahr'] = 2026;
@@ -215,6 +242,10 @@
 	is_equal('ical: exam location', $exam_events[0]['location'], 'GER, A001');
 	is_equal('ical: exam invalid date returns none', ical_exam_row_to_events(array('date' => 'bad'), array()), array());
 	is_equal('ical: exam missing date returns none', ical_exam_row_to_events(array(), array()), array());
+	$exam_no_module = $exam_row;
+	$exam_no_module['modul_name'] = '';
+	$exam_no_module_events = ical_exam_row_to_events($exam_no_module, array('timezone' => 'Europe/Berlin', 'host' => ''));
+	is_equal('ical: exam falls back to veranstaltung name and localhost', strpos($exam_no_module_events[0]['summary'], 'Logik I') !== false && strpos($exam_no_module_events[0]['uid'], '@localhost') !== false ? 1 : 0, 1);
 
 	/* Calendar rendering */
 
@@ -272,6 +303,15 @@
 	}
 	is_equal('ical: every calendar line is folded to <=75 octets', $max_line <= 75 ? 1 : 0, 1);
 
+	$all_day_bad_calendar = ical_build_calendar(array(
+		array('all_day' => true, 'start_date' => 'bad', 'summary' => 'Skip'),
+		array('all_day' => true, 'start_date' => '2026-12-15', 'end_date' => 'bad', 'summary' => 'Next day'),
+		array('all_day' => true, 'start_date' => '2026-12-16', 'end_date' => '2026-12-16', 'summary' => 'Equal end'),
+		array('start' => '2026-12-15 12:00:00', 'end' => '2026-12-15 13:00:00', 'timezone' => 'UTC', 'summary' => 'Mit RRULE', 'rrule' => 'FREQ=DAILY')
+	), array('host' => '', 'now' => 1000));
+	regex_matches('ical: all-day event missing end date gets next day', $all_day_bad_calendar, '/DTSTART;VALUE=DATE:20261215\r\nDTEND;VALUE=DATE:20261216/');
+	regex_matches('ical: all-day event equal end date gets next day', $all_day_bad_calendar, '/DTSTART;VALUE=DATE:20261216\r\nDTEND;VALUE=DATE:20261217/');
+	regex_matches('ical: rrule is emitted', $all_day_bad_calendar, '/RRULE:FREQ=DAILY/');
 	$empty_calendar = ical_build_calendar(array(), array('calendar_name' => 'Leer', 'now' => 0, 'host' => 'example.org'));
 	regex_matches('ical: empty calendar still valid', $empty_calendar, '/^BEGIN:VCALENDAR\r\n.*END:VCALENDAR\r\n$/s');
 	is_equal('ical: empty calendar has no events', substr_count($empty_calendar, 'BEGIN:VEVENT'), 0);
@@ -297,6 +337,16 @@
 		'ical: absolute url handles port 443',
 		vvz_ical_absolute_url(array(), array('HTTP_HOST' => 'example.org:443', 'SERVER_PORT' => 443, 'REQUEST_URI' => '/')),
 		'https://example.org:443/ical.php'
+	);
+	is_equal(
+		'ical: absolute url handles unparsable request uri',
+		vvz_ical_absolute_url(array(), array('HTTP_HOST' => 'example.org', 'REQUEST_URI' => 'http://')),
+		'http://example.org/ical.php'
+	);
+	is_equal(
+		'ical: absolute url handles trailing slash path',
+		vvz_ical_absolute_url(array(), array('HTTP_HOST' => 'example.org', 'REQUEST_URI' => '/foo/')),
+		'http://example.org/ical.php'
 	);
 	is_equal(
 		'ical: absolute url strips empty params',
