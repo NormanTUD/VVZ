@@ -1,6 +1,8 @@
 <?php
 	include_once("kundenkram.php");
 	include_once("emojis.php");
+	require_once(__DIR__.'/ical_helpers.php');
+	require_once(__DIR__.'/ical_functions.php');
 
 	$GLOBALS["deletion_db"] = array();
 	$GLOBALS['settings_cache'] = array();
@@ -6439,7 +6441,8 @@ INSERT INTO
 			$str .= "<p><i>Stand: $datum ($uhrzeit)</i></p>";
 
 			if($number_of_veranstaltungen) {
-				$str .= '<a class="no_link" href="event_file.php?veranstaltung[]='.join('&veranstaltung[]=', $got_veranstaltungen).'">'.html_calendar().' In meinen Kalender eintragen</a>'."\n";
+				$ical_ids = array_values(array_unique($got_veranstaltungen));
+				$str .= vvz_ical_links_html(array('veranstaltung' => $ical_ids), 'Kalender')."\n";
 			}
 			#$str .= '<a id="create_tinyurl">TinyURL-Link dieses Stundenplanes generieren</a><br><div id="created_tinyurl"></div>';
 
@@ -9112,111 +9115,6 @@ SE 1/2 oder BZW
 			$data = $row;
 		}
 		return $data;
-	}
-
-	function create_event_file ($veranstaltungen) {
-		$str = "BEGIN:VCALENDAR\n";
-		$str .= "PRODID:-".$GLOBALS['university_name']."//Vorlesungsverzeichnis//DE\n";
-		$str .= "VERSION:2.0\n";
-		$str .= "CALSCALE:GREGORIAN\n";
-		$str .= "METHOD:PUBLISH\n";
-		$str .= "CHARSET:utf8\n";
-		$str .= "X-WR-CALNAME: Vorlesungsverzeichnis\n";
-		$str .= "TZID:".$GLOBALS['timezone_name']."\n";
-		$str .= "X-LIC-LOCATION:".$GLOBALS['timezone_name']."\n";
-
-		foreach ($veranstaltungen as $this_veranstaltung) {
-			$veranstaltung_name = get_veranstaltungsname_by_id($this_veranstaltung);
-			if($veranstaltung_name) {
-				$veranstaltung_typ = get_veranstaltungsabkuerzung_by_id(get_typid_by_veranstaltung_id($this_veranstaltung));
-				$dozent = get_dozent_name(get_dozent_id_by_veranstaltung_id($this_veranstaltung));
-
-				$location = get_veranstaltung_location($this_veranstaltung);
-				$location_string = '';
-				if(isset($location['gebaeude_abkuerzung'])) {
-					$location_string = $location['gebaeude_abkuerzung'];
-					if(isset($location['raum_name'])) {
-						$location_string .= ', '.$location['raum_name'];
-					}
-				}
-
-				$veranstaltung_summary = "$veranstaltung_typ, $veranstaltung_name";
-
-				$v_semester = get_semester_from_veranstaltung_id($this_veranstaltung);
-				$semester_data = get_semester_begin_and_end($v_semester["year"], $v_semester["type"]);
-
-				$erste_veranstaltung = get_erste_veranstaltung($this_veranstaltung, $v_semester);
-
-				if(is_null($erste_veranstaltung)) {
-					$erste_veranstaltung = $semester_data['start'];
-				}
-				$letzte_veranstaltung = $semester_data['end'];
-
-				$veranstaltung_stunde = get_veranstaltung_stunde($this_veranstaltung);
-
-				$stunde_zeiten = get_zeiten($veranstaltung_stunde, 1);
-
-				$tag_from_veranstaltung = get_tag_from_veranstaltung_id($this_veranstaltung);
-				$day_short = wochentag_to_weekday($tag_from_veranstaltung)[0];
-				$day = wochentag_to_weekday($tag_from_veranstaltung)[1];
-
-				$erster_termin_datum_object = strtotime($erste_veranstaltung);
-				$string = "first $day ".date('Y', $erster_termin_datum_object)."-".date('m', $erster_termin_datum_object);
-				$erster_termin = date("Y-m-d", strtotime($string));
-
-				$erster_termin = preg_replace('/-/', '', $erster_termin);
-				$stunde_zeiten_start = preg_replace('/:/', '', $stunde_zeiten[0]);
-				$stunde_zeiten_end = preg_replace('/:/', '', $stunde_zeiten[1]);
-
-				$dtstart = $erster_termin.'T'.$stunde_zeiten_start.'00';
-
-				$letzter_termin_object = strtotime($letzte_veranstaltung);
-				$string2 = "last $day ".date('Y', $letzter_termin_object)."-".date('m', $letzter_termin_object);
-				$letzter_termin_object = date("Y-m-d", strtotime($string2));
-				$letzte_veranstaltung = preg_replace('/-/', '', $letzter_termin_object);
-				$dtend = $erster_termin.'T'.$stunde_zeiten_end.'00';
-				$real_dtend = $letzte_veranstaltung.'T'.$stunde_zeiten_end.'00';
-
-				$interval = 1;
-				$woche = get_woche_from_veranstaltung_id($this_veranstaltung);
-
-				$geostring = "";
-
-				if(is_array($location) && array_key_exists("gebaeude_id", $location) && isset($location["gebaeude_id"]) && !is_null($location["gebaeude_id"])) {
-					$geocoords = get_gebaeude_geo_coords_by_id($location['gebaeude_id']);
-					if(isset($geocoords[0])) {
-						$geostring = $geocoords[0].';'.$geocoords[1];
-					}
-				}
-
-				$str .= "BEGIN:VEVENT\n";
-				$str .= "SUMMARY:".$veranstaltung_summary."\n";
-				$str .= "DESCRIPTION:$dozent, $woche\n";
-				if($geostring) {
-					$str .= "GEO:$geostring\n";
-				}
-				$str .= "RRULE:FREQ=WEEKLY;";
-				if($day_short != 'BS') {
-					$str .= "BYDAY=".strtoupper($day_short).';';
-				}
-				$str .= "INTERVAL=".$interval.";UNTIL=$real_dtend\n";
-				$str .= "DTSTAMP:".date('Ymd')."T".date('Hi')."00\n";
-				$str .= "UID:$this_veranstaltung\n";
-				$str .= "STATUS:CONFIRMED\n";
-				$str .= "DTSTART:$dtstart\n";
-				$str .= "DTEND:$dtend\n";
-
-				if($location) {
-					$str .= "LOCATION:$location_string\n";
-				}
-
-				$str .= "TRANSP:OPAQUE\n";
-				$str .= "END:VEVENT\n";
-			}
-		}
-
-		$str .= "END:VCALENDAR\n";
-		return $str;
 	}
 
 	function get_veranstaltung_location ($id) {

@@ -1654,6 +1654,22 @@ html.dark-mode .pni_pn_chip_historical small {
 	color: #fff !important;
 }
 
+.ical_links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 10px 0;
+}
+
+.ical_label {
+	font-weight: bold;
+}
+
+html.dark-mode .ical_label {
+	color: #b0c4d4;
+}
+
 html.dark-mode .filter_summary {
 	color: #d8d8e8;
 }

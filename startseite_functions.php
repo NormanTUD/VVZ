@@ -1160,8 +1160,13 @@
 		$fach = '';
 
 		if(mysqli_num_rows($result)) {
+			$ical_params = array('studiengang' => get_get('studiengang'));
+			if(isset($GLOBALS['this_semester'][0])) {
+				$ical_params['semester'] = $GLOBALS['this_semester'][0];
+			}
 ?>
 			<div class="autocenter_large">
+				<p><?php print vvz_ical_links_html($ical_params, 'Prüfungstermine'); ?></p>
 				<table class="minwidth400">
 					<tr>
 						<th>Prüfungsnummer</th>

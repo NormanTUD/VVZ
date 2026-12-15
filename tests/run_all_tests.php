@@ -42,6 +42,7 @@ $test_files = array(
 	"test_functions_extra.php",
 	"test_studienordnung_import_helpers.php",
 	"test_usability_features.php",
+	"test_ical_production.php",
 );
 
 foreach ($test_files as $file) {

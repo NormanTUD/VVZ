@@ -627,6 +627,9 @@
 			pni_add_pair($summary, 'Semester', count($semester) ? pni_escape(implode(', ', $semester)) : null);
 			pni_add_pair($summary, 'Prüfungstermine', count($termine) ? pni_escape(implode(', ', $termine)) : null);
 			pni_pairs_table($summary);
+			if(count($termine)) {
+				print '<p>'.vvz_ical_links_html(array('pruefungsnummer_id' => $pn['id']), 'Prüfungstermine').'</p>'."\n";
+			}
 
 			$pairs = array();
 			pni_add_pair($pairs, 'Prüfungsnummer', pni_escape($pn['pruefungsnummer']));

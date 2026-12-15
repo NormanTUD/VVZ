@@ -1124,6 +1124,7 @@ $pure_test_files = array(
 	"test_discordian_date.php",
 	"test_soi_parser.php",
 	"test_usability_helpers.php",
+	"test_ical_helpers.php",
 );
 
 foreach ($pure_test_files as $file) {
