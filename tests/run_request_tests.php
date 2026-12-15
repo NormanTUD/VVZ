@@ -71,7 +71,12 @@ $seed_queries = array(
 	"INSERT IGNORE INTO `role_to_user` (`role_id`, `user_id`) VALUES (1, 1)",
 	"INSERT IGNORE INTO `page` (`id`, `name`, `file`, `show_in_navigation`, `parent`, `show_in_startpage`) VALUES (1, 'Accounts', 'accounts.php', '1', NULL, 1)",
 	"INSERT IGNORE INTO `role_to_page` (`role_id`, `page_id`) VALUES (1, 1)",
+	"INSERT IGNORE INTO `page` (`id`, `name`, `file`, `show_in_navigation`, `parent`, `show_in_startpage`) VALUES (2, 'Bereiche', 'bereiche.php', '1', NULL, 1)",
+	"INSERT IGNORE INTO `page` (`id`, `name`, `file`, `show_in_navigation`, `parent`, `show_in_startpage`) VALUES (3, 'Gebaeude', 'gebaeude.php', '1', NULL, 1)",
+	"INSERT IGNORE INTO `page` (`id`, `name`, `file`, `show_in_navigation`, `parent`, `show_in_startpage`) VALUES (4, 'Veranstaltung', 'veranstaltung.php', '1', NULL, 1)",
+	"INSERT IGNORE INTO `role_to_page` (`role_id`, `page_id`) VALUES (1, 2), (1, 3), (1, 4)",
 	"INSERT IGNORE INTO `semester` (`id`, `jahr`, `typ`, `default`) VALUES (1, 2099, 'Sommersemester', '1')",
+	"INSERT IGNORE INTO `semester` (`id`, `jahr`, `typ`, `default`) VALUES (2, 2100, 'Wintersemester', '0')",
 	"INSERT IGNORE INTO `session_ids` (`id`, `session_id`, `user_id`) VALUES (1, 'reqtest-session', 1)",
 	"INSERT IGNORE INTO `language` (`id`, `abkuerzung`, `name`) VALUES (1, 'deu', 'deutsch')",
 	"INSERT IGNORE INTO `titel` (`id`, `name`, `abkuerzung`) VALUES (1, 'Doktor', 'Dr.')",
@@ -149,6 +154,24 @@ if ($dispatch_start !== false && $dispatch_end !== false) {
 	}
 	$variants = array_values(array_unique($variants));
 }
+$extra_variants = array(
+	'cookies_json', 'comic_sans', 'get_id_update', 'faq_delete', 'kopiere_pruefungen',
+	'veranstaltung_semester_change', 'update_pruefung_by_id', 'update_nachpruefung_by_id',
+	'update_pn_by_id', 'users_toggle', 'veranstaltung_meta_no_master',
+	'veranstaltung_new_with_id', 'sperrvermerk_set', 'sperrvermerk_reset_invalid',
+	'delete_semester_lv_nr', 'dozent_wizard', 'rights_page_only', 'superdozent_only',
+	'modul_semester_data', 'pruefungsamt_zuordnung', 'merge_data_ok',
+	'import_db_file', 'datenbankvergleich_file', 'modul_nach_semester',
+	'update_barrierefrei', 'change_own_data', 'change_own_data_mismatch',
+	'api_change_delete', 'new_user_only', 'roles_no_id', 'institut_no_name',
+	'gebaeude_both', 'gebaeude_name_only', 'gebaeude_abk_only',
+	'new_dozent', 'new_studiengang', 'new_module', 'new_veranstaltungstyp',
+	'neue_pruefung_empty', 'pruefung_create', 'faq_create',
+	'csv_bereiche', 'csv_bereiche_empty', 'csv_gebaeude',
+	'logo_upload', 'logo_upload_invalid', 'delete_logo_no_id',
+	'update_setting_save', 'update_setting_reset'
+);
+$variants = array_values(array_unique(array_merge($variants, $extra_variants)));
 // Run destructive scenarios last so they cannot remove the login session
 // needed by the auto-generated dispatcher scenarios.
 $variants[] = 'deletes';

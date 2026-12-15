@@ -120,66 +120,118 @@ if (strpos($variant, 'table:') === 0) {
 	$_GET['table'] = substr($variant, strlen('table:'));
 }
 
-if (strpos($variant, 'stage:') === 0) {
-	$stage = substr($variant, strlen('stage:'));
-	$_GET['stage'] = $stage;
-	if ($stage === 'upload' || $stage === 'upload_preview' || $stage === 'upload_empty' || $stage === 'upload_invalid') {
+$vvz_import_fake_tools = null;
+$vvz_import_fake_mode = '';
+$vvz_import_variant_setup = function(string $variant, string $page_file) use (&$vvz_import_fake_tools, &$vvz_import_fake_mode) {
+	if ($page_file !== 'studienordnung_import.php') return;
+	if (strpos($variant, 'stage:') !== 0) return;
+	$raw_stage = substr($variant, strlen('stage:'));
+	$upload_variants = array('upload','upload_preview','upload_empty','upload_invalid','upload_noajax_empty','upload_noajax_invalid','upload_error_ajax','upload_error_noajax','upload_auto_noajax','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang','upload_invalid_method');
+	if (in_array($raw_stage, $upload_variants, true)) {
+		$_GET['stage'] = 'upload';
+	}
+	$is_ajax = in_array($raw_stage, array('upload','upload_preview','upload_empty','upload_invalid','upload_error_ajax'), true);
+	if ($raw_stage === 'upload' || strpos($raw_stage, 'upload_') === 0) {
+		if ($is_ajax) $_GET['ajax'] = '1';
+		else unset($_GET['ajax']);
 		$fixture = __DIR__ . '/fixtures/12_06soBA1228.08.2023.pdf';
-		if (!is_file($fixture)) {
-			$fixture = __DIR__ . '/fixtures/03_06soBA128.08.2023.pdf';
-		}
-		$_GET['ajax'] = '1';
-		if ($stage === 'upload_empty') {
+		if (!is_file($fixture)) $fixture = __DIR__ . '/fixtures/03_06soBA128.08.2023.pdf';
+		if ($raw_stage === 'upload_empty' || $raw_stage === 'upload_noajax_empty') {
 			$_FILES = array();
-		} else if ($stage === 'upload_invalid') {
+		} else if ($raw_stage === 'upload_invalid' || $raw_stage === 'upload_noajax_invalid') {
 			$invalid = tempnam(sys_get_temp_dir(), 'vvz-invalid-pdf-');
 			file_put_contents($invalid, 'not a pdf');
 			$_FILES['pdf'] = array('error' => UPLOAD_ERR_OK, 'tmp_name' => $invalid, 'name' => 'invalid.txt');
 		} else {
 			$_FILES['pdf'] = array('error' => UPLOAD_ERR_OK, 'tmp_name' => $fixture, 'name' => 'reqtest.pdf');
 		}
-		$_POST['soi_extract_method'] = 'auto';
-		$_POST['soi_institut'] = 1;
-		$_POST['soi_studiengang_mode'] = 'new';
+		$_POST['soi_extract_method'] = ($raw_stage === 'upload_invalid_method' ? 'bogus' : (strpos($raw_stage, 'upload_error') === 0 ? 'xml' : 'auto'));
+		$_POST['soi_institut'] = ($raw_stage === 'upload_no_institut' ? '' : 1);
+		$_POST['soi_studiengang_mode'] = ($raw_stage === 'upload_existing_noajax' ? 'existing' : (in_array($raw_stage, array('upload_preview_noajax','upload_no_institut'), true) ? 'auto' : 'new'));
 		$_POST['new_studiengang_name'] = 'ReqSoiStudiengang';
-		$_POST['auto_commit'] = ($stage === 'upload_preview' ? 0 : 1);
+		if ($raw_stage === 'upload_existing_noajax') $_POST['soi_studiengang_id'] = 1;
+		if ($raw_stage === 'upload_no_studiengang') {
+			$_POST['soi_studiengang_mode'] = 'existing';
+			$_POST['soi_studiengang_id'] = '';
+		}
+		$auto_commit = !in_array($raw_stage, array('upload_preview','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang'), true);
+		if ($auto_commit) $_POST['auto_commit'] = 1;
+		else unset($_POST['auto_commit']);
 		$_POST['create_pruefungsnummern'] = 1;
+		$vvz_import_fake_mode = (strpos($raw_stage, 'upload_error') === 0 ? 'xml_single' : 'normal');
 	}
-	if (in_array($stage, array('detail', 'download', 'analyze', 'debug_text', 'cross_validate', 'preview', 'commit', 'commit_v2'), true)) {
-		$import_id = get_single_row_from_query("select id from studienordnung_import where filename = 'page-test.pdf' limit 1");
-		if (!$import_id) {
+	$existing_stages = array('detail','download','download_bad','download_legacy','analyze','analyze_bad','analyze_cached','analyze_cached_nocount','debug_text','cross_validate','cross_validate_bad','preview','commit','commit_bad','commit_v2','commit_v2_array','commit_v2_newstg','commit_v2_nostg','page_image','page_image_small','page_image_large','page_image_missing','page_image_fail');
+	if (in_array($raw_stage, $existing_stages, true)) {
+		$real_stage = $raw_stage;
+		if (strpos($raw_stage, 'download_') === 0) $real_stage = 'download';
+		if (strpos($raw_stage, 'analyze_') === 0) $real_stage = 'analyze';
+		if (strpos($raw_stage, 'cross_validate_') === 0) $real_stage = 'cross_validate';
+		if (strpos($raw_stage, 'commit_v2_') === 0) $real_stage = 'commit_v2';
+		if (strpos($raw_stage, 'page_image_') === 0) $real_stage = 'page_image';
+		if ($raw_stage === 'commit_bad') $real_stage = 'commit';
+		$_GET['stage'] = $real_stage;
+		$bad_id = in_array($raw_stage, array('download_bad','analyze_bad','cross_validate_bad','commit_bad','page_image_missing'), true);
+		$import_id = 0;
+		if (!$bad_id) {
+			$import_id = get_single_row_from_query("select id from studienordnung_import where filename = 'page-test.pdf' limit 1");
+		}
+		if (!$bad_id && !$import_id) {
 			$fixture = __DIR__ . '/fixtures/12_06soBA1228.08.2023.pdf';
-			if (!is_file($fixture)) {
-				$fixture = __DIR__ . '/fixtures/03_06soBA128.08.2023.pdf';
-			}
+			if (!is_file($fixture)) $fixture = __DIR__ . '/fixtures/03_06soBA128.08.2023.pdf';
 			$pdf_bin = is_file($fixture) ? file_get_contents($fixture) : '%PDF-1.4';
 			$pdf_b64 = base64_encode($pdf_bin);
-			rquery('INSERT INTO `studienordnung_import` (`studiengang_id`, `filename`, `pdf_sha256`, `pdf_size`, `pdf_data`, `degree`, `program_name`, `modules_found`, `imported_by_user_id`) VALUES (1, "page-test.pdf", ' . esc(hash('sha256', $pdf_bin)) . ', ' . strlen($pdf_bin) . ', ' . esc($pdf_b64) . ', "Bachelor", "Teststudiengang", 0, 1)');
+			$import_notes = null;
+			if (in_array($raw_stage, array('preview','commit','commit_v2','commit_v2_array','commit_v2_newstg','commit_v2_nostg'), true)) {
+				$import_notes = json_encode(array('modules' => array(), 'anlage2' => array(array('modulnummer' => 'REQ-M0', 'name' => 'Alt Modul', 'lp' => 5, 'semester' => array())), 'cover' => array('degree' => 'Bachelor', 'program' => 'Teststudiengang'), 'method' => 'auto', 'page_count' => 1));
+			} else if (in_array($raw_stage, array('analyze_cached'), true)) {
+				$import_notes = json_encode(array('modules' => array(array('modulnummer' => 'CACHE-1', 'name' => 'Cached', 'lp' => 5, 'semester' => array())), 'anlage2' => array(), 'cover' => array('degree' => 'Bachelor', 'program' => 'Test'), 'method' => 'auto', 'page_count' => 3));
+			} else if (in_array($raw_stage, array('analyze_cached_nocount'), true)) {
+				$import_notes = json_encode(array('modules' => array(array('modulnummer' => 'CACHE-2', 'name' => 'Cached2', 'lp' => 5, 'semester' => array())), 'anlage2' => array(), 'cover' => array('degree' => 'Bachelor', 'program' => 'Test'), 'method' => 'auto'));
+			}
+			rquery('INSERT INTO `studienordnung_import` (`studiengang_id`, `filename`, `pdf_sha256`, `pdf_size`, `pdf_data`, `degree`, `program_name`, `modules_found`, `imported_by_user_id`, `notes`, `raw_text`) VALUES (1, "page-test.pdf", ' . esc(hash('sha256', $pdf_bin)) . ', ' . strlen($pdf_bin) . ', ' . esc($pdf_b64) . ', "Bachelor", "Teststudiengang", 0, 1, ' . ($import_notes === null ? 'NULL' : esc($import_notes)) . ', ' . ($raw_stage === 'analyze_cached_nocount' ? esc("Page1\fPage2") : 'NULL') . ')');
 			$import_id = mysqli_insert_id($GLOBALS['dbh']);
 		}
-		$_GET['id'] = (int) $import_id;
-		if ($stage === 'commit' || $stage === 'commit_v2') {
-			$_POST['import_id'] = (int) $import_id;
-			$_POST['soi_import_id'] = (int) $import_id;
+		if ($raw_stage === 'download_legacy') {
+			rquery('INSERT INTO `studienordnung_import` (`studiengang_id`, `filename`, `pdf_sha256`, `pdf_size`, `pdf_data`, `degree`, `program_name`, `modules_found`, `imported_by_user_id`) VALUES (1, "legacy.pdf", "legacyhash", 4, "legacy-pdf-data", "Bachelor", "Legacy", 0, 1)');
+			$import_id = mysqli_insert_id($GLOBALS['dbh']);
+		}
+		$_GET['id'] = $bad_id ? 999999 : (int)$import_id;
+		if ($raw_stage === 'commit' || $raw_stage === 'commit_bad' || strpos($raw_stage, 'commit_v2') === 0) {
+			$_POST['import_id'] = (int)$import_id;
+			$_POST['soi_import_id'] = (int)$import_id;
 			$_POST['create_pruefungsnummern'] = 1;
 			$_POST['soi_create_pruefungsnummern'] = 1;
-			$module = array(
-				'include' => 1,
-				'modulnummer' => 'REQ-M1',
-				'name' => 'Req Modul 1',
-				'lp' => 5,
-				'sws' => '2',
-				'sws_total' => 2,
-				'dauer_semester' => 1,
-				'pruefungstypen' => array('Klausur'),
+			$commit_modules = array(
+				array('include' => 1, 'modulnummer' => 'REQ-M1', 'name' => 'Req Modul 1', 'lp' => 5, 'sws' => '2', 'sws_total' => 2, 'dauer_semester' => 1, 'pruefungstypen' => array('Klausur')),
+				array('include' => 1, 'modulnummer' => 'REQ-M2', 'name' => 'Req Modul 2', 'lp' => 5, 'sws' => '2', 'sws_total' => 2, 'dauer_semester' => 1, 'pruefungstypen_str' => 'Klausur, Referat'),
+				array('include' => 1, 'modulnummer' => 'TEST-BA-F-1B', 'name' => 'Basismodul Germanistik', 'lp' => 5, 'sws' => '2', 'sws_total' => 2, 'dauer_semester' => 1, 'pruefungstypen' => array('Klausur')),
+				array('include' => 1, 'modulnummer' => 'TEST-BA-F-2A', 'name' => 'Aufbaumodul Germanistik', 'lp' => 5, 'sws' => '2', 'sws_total' => 2, 'dauer_semester' => 1, 'pruefungstypen' => array('Klausur'))
 			);
-			$_POST['modules'] = array($module);
-			$_POST['soi_modules_v2'] = json_encode(array($module));
-			$_POST['soi_anlage2_v2'] = json_encode(array(array('include' => 1, 'modulnummer' => 'REQ-M1', 'name' => 'Req Modul 1', 'lp' => 5, 'semester' => array(array('semester' => 1, 'sws' => array('2', '0', '0', '0', '0', '0', '0'), 'pl_count' => 1)))));
+			if ($raw_stage === 'commit') {
+				$_POST['modules'] = $commit_modules;
+			}
+			if (strpos($raw_stage, 'commit_v2') === 0) {
+				if ($raw_stage === 'commit_v2_array') {
+					$_POST['soi_modules_v2'] = $commit_modules;
+					$_POST['soi_anlage2_v2'] = array(array('include' => 1, 'modulnummer' => 'REQ-M1', 'name' => 'Req Modul 1', 'lp' => 5, 'semester' => array()));
+				} else {
+					$v2_modules = $commit_modules;
+					$v2_modules[] = array('include' => 1, 'modulnummer' => 'BAD-NO-NAME', 'name' => '', 'lp' => 5);
+					$_POST['soi_modules_v2'] = json_encode($v2_modules);
+					$_POST['soi_anlage2_v2'] = json_encode(array(array('include' => 1, 'modulnummer' => 'REQ-M2', 'name' => 'Req Modul 2', 'lp' => 5, 'semester' => array(array('semester' => 1, 'sws' => array('2'), 'pl_count' => 1)))));
+				}
+				if ($raw_stage === 'commit_v2_newstg') {
+					rquery('UPDATE `studienordnung_import` SET `studiengang_id` = 0 WHERE `id` = ' . esc($import_id));
+					$_POST['soi_new_studiengang_name'] = 'NeuSoiStg';
+				}
+				if ($raw_stage === 'commit_v2_nostg') {
+					rquery('UPDATE `studienordnung_import` SET `studiengang_id` = 0 WHERE `id` = ' . esc($import_id));
+				}
+			}
 		}
-		if ($stage === 'preview') {
+		if ($raw_stage === 'preview') {
 			$_SESSION['soi_preview'] = array(
-				'import_id' => (int) $import_id,
+				'import_id' => (int)$import_id,
 				'filename' => 'page-test.pdf',
 				'program' => 'Teststudiengang',
 				'degree' => 'Bachelor',
@@ -187,11 +239,81 @@ if (strpos($variant, 'stage:') === 0) {
 				'create_pruefungsnummern' => 1,
 				'reuse' => 0,
 				'modules' => array(array('include' => 1, 'modulnummer' => 'REQ-M1', 'name' => 'Req Modul 1', 'lp' => 5, 'sws_total' => 2, 'dauer_semester' => 1, 'pruefungstypen' => array('Klausur'))),
-				'anlage2' => array(),
+				'anlage2' => array(array('modulnummer' => 'REQ-M1', 'name' => 'Req Modul 1', 'lp' => 5, 'semester' => array(array('semester' => 1, 'sws' => array('2'), 'pl_count' => 1)))),
 				'raw_text_excerpt' => 'Test',
 			);
 		}
+		if (in_array($raw_stage, array('page_image','page_image_small','page_image_large','page_image_fail'), true)) {
+			$_GET['pdf_page'] = 1;
+			if ($raw_stage === 'page_image_small') $_GET['size'] = 'small';
+			else if ($raw_stage === 'page_image_large') $_GET['size'] = 'large';
+			else $_GET['size'] = 'medium';
+			$vvz_import_fake_mode = ($raw_stage === 'page_image_fail' ? 'no_png' : 'normal');
+		}
+		if (in_array($raw_stage, array('upload','upload_preview','upload_auto_noajax','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang','upload_invalid_method','upload_error_ajax','upload_error_noajax','analyze','cross_validate','debug_text'), true)) {
+			if ($vvz_import_fake_mode === '') $vvz_import_fake_mode = 'normal';
+		}
 	}
+	if ($raw_stage === 'list_rows') {
+		$_GET['stage'] = 'list';
+		$fixture = __DIR__ . '/fixtures/12_06soBA1228.08.2023.pdf';
+		if (!is_file($fixture)) $fixture = __DIR__ . '/fixtures/03_06soBA128.08.2023.pdf';
+		$pdf_bin = is_file($fixture) ? file_get_contents($fixture) : '%PDF-1.4';
+		rquery('INSERT INTO `studienordnung_import` (`studiengang_id`, `filename`, `pdf_sha256`, `pdf_size`, `pdf_data`, `degree`, `program_name`, `modules_found`, `modules_imported`, `pruefungsnummern_imported`, `imported_by_user_id`) VALUES (1, "list-test.pdf", ' . esc(hash('sha256', $pdf_bin)) . ', ' . strlen($pdf_bin) . ', ' . esc(base64_encode($pdf_bin)) . ', "Bachelor", "Listenstudiengang", 2, 1, 1, 1)');
+	}
+};
+
+$vvz_import_setup_fake_tools = function(string $mode) use (&$vvz_import_fake_tools) {
+	if ($vvz_import_fake_tools !== null) return;
+	$dir = sys_get_temp_dir() . '/vvz-page-fake-' . getmypid() . '-' . mt_rand();
+	@mkdir($dir, 0777, true);
+	$vvz_import_fake_tools = $dir;
+	$layout_text = "Studienordnung für den Bachelorstudiengang Testfach\n"
+		. "Allgemeine Bestimmungen zur Prüfungsordnung und zum Studienverlauf. " . str_repeat("Hinweis zum Studium und zu Leistungspunkten. ", 30) . "\n"
+		. "Anlage 1:\nModulbeschreibungen\n"
+		. "1. Module des Kernbereichs\n"
+		. "TEST-BA-F-1B          Basismodul Germanistik               Prof. Dr. A\n"
+		. " Leistungspunkte und Noten   5 Leistungspunkte\n"
+		. " Dauer des Moduls  2 Semester\n"
+		. " Lehr- und Lernformen  2 SWS\n"
+		. " Voraussetzungen für die Vergabe von Leistungspunkten  Klausur\n"
+		. " Verwendbarkeit  Pflichtmodul\n"
+		. "TEST-BA-F-2A          Aufbaumodul Germanistik              Prof. Dr. B\n"
+		. " Leistungspunkte und Noten   5 Leistungspunkte\n"
+		. " Verwendbarkeit  Pflichtmodul\n"
+		. "Anlage 2:\nStudienablaufplan\n"
+		. "Modulnummer Modulname\n"
+		. "TEST-BA-F-1B  Basismodul Germanistik  1/0/0/2  2 PL  5\n"
+		. "TEST-BA-F-2A  Aufbaumodul Germanistik  1/0/0/2  1 PL  5\n"
+		. str_repeat("Kommentar zum Studienablaufplan und zu Modulen. ", 20) . "\n";
+	$layout_esc = var_export($layout_text, true);
+	file_put_contents($dir . '/pdfinfo', "#!/bin/sh\nprintf 'Pages: 2\\n'\n");
+	file_put_contents($dir . '/pdftotext', "#!/bin/sh\ncase \"\$*\" in\n  *-bbox-layout*) printf '<page width=\"600\" height=\"800\"></page>\\n' ;;\n  *) printf %s " . escapeshellarg($layout_esc) . " | php -r 'echo " . var_export($layout_text, true) . ";' ;;\nesac\n");
+	file_put_contents($dir . '/pdftotext', "#!/bin/sh\nif [ \"\$1\" = \"-bbox-layout\" ]; then\n  printf '<page width=\"600\" height=\"800\"></page>\\n'\nelse\n  cat <<'VVZEOF'\n" . $layout_text . "VVZEOF\nfi\n");
+	if ($mode === 'xml_single') {
+		file_put_contents($dir . '/pdftohtml', "#!/bin/sh\nfor last in \"\$@\"; do :; done\nprintf '<page number=\"1\"><text top=\"1\" left=\"2\" width=\"3\" height=\"4\" font=\"A\">Text</text></page>' > \"\$last\"\n");
+	} else {
+		file_put_contents($dir . '/pdftohtml', "#!/bin/sh\nexit 0\n");
+	}
+	if ($mode === 'no_png') {
+		file_put_contents($dir . '/pdftoppm', "#!/bin/sh\nexit 0\n");
+	} else {
+		file_put_contents($dir . '/pdftoppm', "#!/bin/sh\nfor last in \"\$@\"; do :; done\nprintf '\\211PNG\\r\\n\\032\\nFAKEPNG' > \"\${last}-001.png\"\n");
+	}
+	chmod($dir . '/pdfinfo', 0755);
+	chmod($dir . '/pdftotext', 0755);
+	chmod($dir . '/pdftohtml', 0755);
+	chmod($dir . '/pdftoppm', 0755);
+	putenv('PATH=' . $dir . ':' . getenv('PATH'));
+	register_shutdown_function(function () use ($dir) {
+		foreach (array('pdfinfo','pdftotext','pdftohtml','pdftoppm') as $f) @unlink($dir . '/' . $f);
+		@rmdir($dir);
+	});
+};
+
+$vvz_import_variant_setup($variant, $page_file);
+if ($vvz_import_fake_mode !== '') {
+	$vvz_import_setup_fake_tools($vvz_import_fake_mode);
 }
 
 $_COOKIE = array(

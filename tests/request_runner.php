@@ -207,6 +207,163 @@ switch ($variant) {
 			'update_setting' => 1, 'name' => 'x11_debugging_mode', 'value' => '0', 'description' => 'x',
 		);
 		break;
+	case 'cookies_json':
+		$_COOKIE['absolviertepruefungsleistungen'] = json_encode(array('PN1'));
+		$_COOKIE['geplante_pruefungsleistungen'] = json_encode(array('PN2'));
+		$_COOKIE['additiver_stundenplan'] = '2,3';
+		$_GET['stundenplan_addieren'] = 1;
+		$_GET['veranstaltung'] = array(1);
+		break;
+	case 'comic_sans':
+		$_GET['show_comic_sans'] = 1;
+		break;
+	case 'get_id_update':
+		$_GET['id'] = 1;
+		$_POST = array('update_language' => 1, 'name' => 'ReqSprache2', 'abkuerzung' => 'rs2');
+		break;
+	case 'faq_delete':
+		$_POST = array('id' => 1, 'delete_for_sure' => 1, 'delete' => 1, 'frage' => 'ReqFrage', 'antwort' => 'ReqAntwort', 'faq_update' => 1, 'wie_oft_gestellt' => 1);
+		break;
+	case 'kopiere_pruefungen':
+		$_POST = array('id' => 1, 'pruefungen_kopieren' => 1, 'kopieren_von' => 1, 'delete_old_data' => 0);
+		break;
+	case 'veranstaltung_semester_change':
+		$_POST = array('id' => 1, 'update_veranstaltung' => 1, 'name' => 'ReqNeu', 'dozent' => 1, 'veranstaltungstyp' => 1, 'institut' => 1, 'semester' => 2, 'master_niveau' => 0, 'fester_bbb_raum' => 0, 'speichern_metainfos' => 1);
+		break;
+	case 'update_pruefung_by_id':
+		$_POST = array('id' => 1, 'pruefungstyp_id' => 1, 'veranstaltung_id' => 1, 'pruefungsnummer' => 'x', 'pruefungsname' => 'y', 'datum' => '2099-01-01', 'stunde' => '1', 'raum' => 1);
+		break;
+	case 'update_nachpruefung_by_id':
+		$_POST = array('id' => 1, 'datum' => '2099-01-01', 'raum' => 1, 'stunde' => '1', 'pruefung' => 1, 'update_nachpruefung' => 1);
+		break;
+	case 'update_pn_by_id':
+		$_POST = array('id' => 1, 'update_pruefungsnummer' => 1, 'pruefungstyp' => 1, 'modul_id' => 1, 'pruefungsnummer' => 'ReqPNX', 'bereich' => 1, 'modulbezeichnung' => 'M', 'zeitraum' => 1, 'pndisabled' => 'Ja');
+		break;
+	case 'users_toggle':
+		$_POST = array('id' => 1, 'name' => 'Admin', 'role' => 1, 'disable_account' => 1, 'enable_account' => 1, 'dozent' => 1, 'institut' => 1, 'password' => 'test', 'barrierefrei' => 1, 'accepted_public_data' => 1);
+		break;
+	case 'veranstaltung_meta_no_master':
+		$_POST = array('id' => 1, 'update_einzelne_veranstaltung' => 1, 'tag' => 'Mo', 'stunde' => '1', 'woche' => 'jede Woche');
+		break;
+	case 'veranstaltung_new_with_id':
+		$_POST = array('id' => 0, 'neue_veranstaltung' => 1, 'name' => 'ReqVeranstaltungNeu2', 'dozent' => 1, 'veranstaltungstyp' => 1, 'institut' => 1, 'semester' => 1, 'language' => array(1), 'praesenztyp' => array(1), 'speichern_und_bearbeiten' => 1);
+		break;
+	case 'sperrvermerk_set':
+		$_POST = array('reset_sperrvermerk_semester_id_1' => 1, 'sperrvermerk_semester_id_1' => 1);
+		break;
+	case 'sperrvermerk_reset_invalid':
+		$_POST = array('reset_sperrvermerk_semester_id_999999' => 1, 'sperrvermerk_semester_id_999999' => 1);
+		break;
+	case 'delete_semester_lv_nr':
+		$_POST = array('delete_semester_start_ids' => 1, 'semester_id' => 1);
+		break;
+	case 'dozent_wizard':
+		$_POST = array('dozent_wizard' => 1, 'first_name' => 'Wiz', 'last_name' => 'Ard', 'password' => 'secret', 'titel_id' => 1, 'institut' => 1, 'barrierefrei' => 1);
+		break;
+	case 'rights_page_only':
+		$_POST = array('update_right_to_page' => 1, 'checkbox_1_1' => 1);
+		break;
+	case 'superdozent_only':
+		$_POST = array('editable_users' => array(1), 'dozent_id' => 1);
+		break;
+	case 'modul_semester_data':
+		$_POST = array('update_modul_semester_data' => 1, 'semester' => 1, 'studiengang' => 1, 'modul' => 1, 'credit_points' => 5, 'pruefungsleistung_anzahl' => 2, 'veranstaltungstyp_1' => 3);
+		break;
+	case 'pruefungsamt_zuordnung':
+		$_POST = array('pruefungsamt_nach_studiengang_zuordnung' => 1, 'pruefungsamt_id' => 1, 'checked_studiengaenge' => array(1));
+		break;
+	case 'merge_data_ok':
+		$_GET['table'] = 'language';
+		$_POST = array('merge_data' => 1, 'merge_from' => array(1), 'merge_to' => 1);
+		break;
+	case 'import_db_file':
+		$vvz_sql_tmp = tempnam(sys_get_temp_dir(), 'vvz-req-sql-');
+		file_put_contents($vvz_sql_tmp, "SELECT 1;\n");
+		$_FILES['sql_file'] = array('tmp_name' => $vvz_sql_tmp);
+		$_POST = array('import_datenbank' => 1);
+		break;
+	case 'datenbankvergleich_file':
+		$_FILES['sql_file'] = array('tmp_name' => '/nonexistent/vvz-compare.sql');
+		$_POST = array('datenbankvergleich' => 1);
+		break;
+	case 'modul_nach_semester':
+		$_POST = array('modul_nach_semester' => 1, 'modul' => 1, 'semester' => 1);
+		break;
+	case 'update_barrierefrei':
+		$_POST = array('update_barrierefrei' => 1, 'barrierefrei' => 1);
+		break;
+	case 'change_own_data':
+		$_POST = array('change_own_data' => 1, 'password' => 'newpass', 'password_repeat' => 'newpass', 'barrierefrei' => 1);
+		break;
+	case 'change_own_data_mismatch':
+		$_POST = array('change_own_data' => 1, 'password' => 'newpass', 'password_repeat' => 'otherpass');
+		break;
+	case 'api_change_delete':
+		$_POST = array('api_change' => 1, 'auth_code' => 'reqtestcode', 'delete' => 1);
+		break;
+	case 'new_user_only':
+		$_POST = array('new_user' => 1, 'name' => 'ReqUser2', 'password' => 'pw', 'role' => 1, 'dozent' => 1, 'institut' => 1, 'barrierefrei' => 1);
+		break;
+	case 'roles_no_id':
+		$_POST = array('neue_rolle' => 'ReqRolleX', 'page' => array(1), 'beschreibung' => 'b');
+		break;
+	case 'institut_no_name':
+		$_POST = array('new_faculty_name' => '');
+		break;
+	case 'gebaeude_both':
+		$_POST = array('create_gebaeude' => 1, 'new_gebaeude_name' => 'ReqGB', 'new_abkuerzung' => 'RGB');
+		break;
+	case 'gebaeude_name_only':
+		$_POST = array('create_gebaeude' => 1, 'new_gebaeude_name' => 'ReqGN');
+		break;
+	case 'gebaeude_abk_only':
+		$_POST = array('create_gebaeude' => 1, 'new_abkuerzung' => 'RGA');
+		break;
+	case 'new_dozent':
+		$_POST = array('new_dozent_first_name' => 'New', 'new_dozent_last_name' => 'Doz');
+		break;
+	case 'new_studiengang':
+		$_POST = array('institut_id' => 1, 'new_studiengang' => 'ReqStgNew', 'studienordnung' => 'x', 'bereich' => 1);
+		break;
+	case 'new_module':
+		$_POST = array('studiengang_id' => 1, 'new_module' => 'ReqModNew', 'beschreibung' => 'b', 'abkuerzung' => 'RMNew');
+		break;
+	case 'new_veranstaltungstyp':
+		$_POST = array('new_veranstaltungstyp_name' => 'ReqVTNew', 'new_veranstaltungstyp_abkuerzung' => 'RVTN');
+		break;
+	case 'neue_pruefung_empty':
+		$_POST = array('neue_pruefung' => 1);
+		break;
+	case 'pruefung_create':
+		$_POST = array('pruefungstyp_id' => 1, 'veranstaltung_id' => 1, 'pruefungsnummer' => 'ReqPN2', 'pruefungsname' => 'Neu', 'datum' => '2099-01-01', 'stunde' => '1', 'raum' => 1);
+		break;
+	case 'faq_create':
+		$_POST = array('create_faq' => 1, 'frage' => 'ReqFrage2', 'antwort' => 'ReqAntwort2', 'wie_oft_gestellt' => 1);
+		break;
+	case 'csv_bereiche':
+		$_POST = array('import_bereiche_from_csv' => 1, 'csv' => "bereich_name\nReqBereichCSV\n");
+		break;
+	case 'csv_bereiche_empty':
+		$_POST = array('import_bereiche_from_csv' => 1, 'csv' => '');
+		break;
+	case 'csv_gebaeude':
+		$_POST = array('import_gebaeude_from_csv' => 1, 'csv' => "gebaeude_name,gebaeude_abkuerzung\nReqCSVG,RCG\nReqOnlyName\n");
+		break;
+	case 'logo_upload':
+		$_FILES['neues_logo'] = array('tmp_name' => dirname(__DIR__) . '/pwa-icon-192.png');
+		break;
+	case 'logo_upload_invalid':
+		$_FILES['neues_logo'] = array('tmp_name' => '/nonexistent/image.png');
+		break;
+	case 'delete_logo_no_id':
+		$_POST = array('delete_logo' => 1);
+		break;
+	case 'update_setting_save':
+		$_POST = array('update_setting' => 1, 'name' => 'coverage_setting_req', 'value' => '1', 'description' => 'd');
+		break;
+	case 'update_setting_reset':
+		$_POST = array('update_setting' => 1, 'reset_setting' => 1, 'name' => 'x11_debugging_mode');
+		break;
 	case 'delete_confirm':
 		$_POST = array(
 			'id' => 1, 'delete' => 1,

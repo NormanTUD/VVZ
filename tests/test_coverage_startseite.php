@@ -585,6 +585,63 @@ if ($verwalter_role) {
 	rquery('DELETE FROM role_to_user WHERE role_id = ' . esc($verwalter_role) . ' AND user_id = 1');
 }
 
+
+/* Raumplanung integration with fixture event */
+require_once(dirname(__DIR__).'/Classes/PHPExcel.php');
+rquery('UPDATE users SET barrierefrei = "1" WHERE id = 1');
+rquery('INSERT INTO modul_nach_semester_veranstaltungstypen_anzahl (modul_id, semester, veranstaltungstyp_id, anzahl) VALUES (' . esc($modul_id) . ', 1, ' . esc($veranstaltungstyp_id) . ', 2) ON DUPLICATE KEY UPDATE anzahl=VALUES(anzahl)');
+$rp_html = vvz_cov_capture(function () use ($institut_id) { raumplanung($institut_id, null, 1); });
+regex_matches('cov start: raumplanung html renders', $rp_html, '/raumplanungtable|Institut|Raum/i');
+$rp_obj = raumplanung_crazy($institut_id, null, 0);
+is_equal('cov start: raumplanung_crazy returns PHPExcel', is_object($rp_obj) ? 1 : 0, 1);
+$rp_obj2 = raumplanung($institut_id, $semester_id, 0);
+is_equal('cov start: raumplanung excel returns PHPExcel', is_object($rp_obj2) ? 1 : 0, 1);
+$rp_html_no_edit = vvz_cov_capture(function () use ($institut_id, $semester_id) { raumplanung($institut_id, $semester_id, 1); });
+regex_matches('cov start: raumplanung html non-empty', $rp_html_no_edit, '/<table|<br|<i>/');
+
+/* create_stundenplan extra branches */
+$_COOKIE = array('additiver_stundenplan' => serialize(array(2, 3)));
+$_GET = array('generate_cookie_stundenplan' => 1);
+$sp = create_stundenplan(array($event_id), 1, 1, null, 0, null, null, $semester_id);
+regex_matches('cov start: create_stundenplan cookie branch', $sp[0], '/stundenplan/');
+$_COOKIE = array();
+$_GET = array();
+
+$GLOBALS['pruefungen_already_chosen'] = array($tag . '-PN-MISSING');
+$GLOBALS['pruefungen_already_done'] = array();
+$sp = create_stundenplan(array($event_id, $related_id), 1, 1, null, 0, null, null, $semester_id);
+regex_matches('cov start: create_stundenplan planned exams without event', $sp[0], '/Eingeplante Prüfungsnummern/');
+$GLOBALS['pruefungen_already_chosen'] = array();
+
+$sp_dozent = create_stundenplan(array(), 0, 0, null, 0, null, array($dozent_id), $semester_id);
+regex_matches('cov start: create_stundenplan dozent array branch', $sp_dozent[0], '/stundenplan/');
+
+/* alternative text on timetable */
+$_GET = array();
+$sp1 = create_stundenplan(array($event_id), 0, 0, null, 0, null, null, $semester_id);
+if (preg_match('/edit_veranstaltung_([A-Za-z0-9]+)/', $sp1[0], $m)) {
+	$_GET = array('alternative_text_veranstaltung_' . $m[1] => 'Alternativtext');
+	$sp2 = create_stundenplan(array($event_id), 0, 0, null, 0, null, null, $semester_id);
+	regex_matches('cov start: create_stundenplan alternative text override', $sp2[0], '/Alternativtext/');
+}
+$_GET = array();
+
+/* block/all-day syllabus */
+rquery('INSERT INTO veranstaltung (veranstaltungstyp_id, name, dozent_id, institut_id, semester_id, gebaeude_id, raum_id) VALUES (' . esc($veranstaltungstyp_id) . ', ' . esc($tag . ' Ganztags') . ', ' . esc($dozent_id) . ', ' . esc($institut_id) . ', ' . esc($semester_id) . ', ' . esc($gebaeude_id) . ', NULL)');
+$ganztags_id = (int) mysqli_insert_id($GLOBALS['dbh']);
+rquery('INSERT INTO veranstaltung_metadaten (veranstaltung_id, wochentag, stunde, woche, erster_termin) VALUES (' . esc($ganztags_id) . ', "Mo", "Ganztägig", "jede Woche", "2099-04-01")');
+$sp_block = create_stundenplan(array($ganztags_id), 0, 1, null, 0, null, null, $semester_id);
+regex_matches('cov start: create_stundenplan all-day event', $sp_block[0], '/stundenplan/');
+
+/* create_stundenplan with module filter */
+$_GET = array('modul' => $modul_id);
+$sp_mod = create_stundenplan(array($event_id), 1, 0, null, 0, $studiengang_id, null, $semester_id);
+regex_matches('cov start: create_stundenplan modul filter', $sp_mod[0], '/Mögliche Prüfungsleistungen|stundenplan/');
+$_GET = array();
+
+/* get_vvz_start_message direct */
+is_equal('cov start: get_vvz_start_message returns inserted text', get_vvz_start_message($institut_id), $tag . ' Startmeldung');
+
 rollback();
 
 $_GET = $vvz_saved_get;

@@ -52,6 +52,57 @@ $GLOBALS['message'] = array();
 soi_log('Testwarnung', 'warning');
 is_equal("soi: log helpers run", 1, 1);
 
+/* soi_run_extraction: pdfinfo branch + error result */
+$vvz_fake_bin = sys_get_temp_dir() . '/vvz-soi-helper-bin-' . getmypid();
+@mkdir($vvz_fake_bin, 0777, true);
+file_put_contents($vvz_fake_bin . '/pdfinfo', "#!/bin/sh\nprintf 'Pages: 7\\n'\n");
+chmod($vvz_fake_bin . '/pdfinfo', 0755);
+$vvz_old_path = getenv('PATH');
+putenv('PATH=' . $vvz_fake_bin . ':' . ($vvz_old_path ?: '/usr/bin:/bin'));
+$vvz_err_extract = soi_run_extraction('/tmp/does-not-exist-soi.pdf', 'auto');
+is_equal("soi: extraction error result method", $vvz_err_extract['method'], 'auto');
+is_equal("soi: extraction error fallback page_count via pdfinfo", $vvz_err_extract['page_count'], 7);
+is_equal("soi: extraction error has errors array", count($vvz_err_extract['errors']) > 0 ? 1 : 0, 1);
+putenv('PATH=' . ($vvz_old_path ?: '/usr/bin:/bin'));
+@unlink($vvz_fake_bin . '/pdfinfo');
+@rmdir($vvz_fake_bin);
+
+/* soi_render_page: render to cache, cache hit, clamp dpi/page, legacy fallback */
+$vvz_fake_bin2 = sys_get_temp_dir() . '/vvz-soi-render-bin-' . getmypid();
+@mkdir($vvz_fake_bin2, 0777, true);
+file_put_contents($vvz_fake_bin2 . '/pdftoppm', "#!/bin/sh\npage=1\nprev=\"\"\nfor a in \"\$@\"; do\n  if [ \"\$prev\" = \"-f\" ]; then page=\"\$a\"; fi\n  prev=\"\$a\"\n  last=\"\$a\"\ndone\npadded=\$(printf '%03d' \"\$page\")\nprintf '\\211PNG\\r\\n\\032\\nFAKEPNG' > \"\${last}-\${padded}.png\"\n");
+chmod($vvz_fake_bin2 . '/pdftoppm', 0755);
+$vvz_no_png_bin = sys_get_temp_dir() . '/vvz-soi-render-nopng-' . getmypid();
+@mkdir($vvz_no_png_bin, 0777, true);
+file_put_contents($vvz_no_png_bin . '/pdftoppm', "#!/bin/sh\nexit 0\n");
+chmod($vvz_no_png_bin . '/pdftoppm', 0755);
+$vvz_render_id = 999000 + (getmypid() % 1000);
+$vvz_render_dir = $GLOBALS['datadir'] . 'imported_so/' . $vvz_render_id . '/pages';
+@mkdir($vvz_render_dir, 0777, true);
+@unlink($vvz_render_dir . '/page_1_dpi110.png');
+@unlink($vvz_render_dir . '/page_9999_dpi220.png');
+@unlink($vvz_render_dir . '/page_5.png');
+putenv('PATH=' . $vvz_fake_bin2 . ':' . ($vvz_old_path ?: '/usr/bin:/bin'));
+$vvz_png = soi_render_page($vvz_render_id, '%PDF-1.4 fake', 1, 110);
+is_equal("soi: render_page creates png", is_string($vvz_png) && is_file($vvz_png) ? 1 : 0, 1);
+$vvz_png_cached = soi_render_page($vvz_render_id, '%PDF-1.4 fake', 1, 110);
+is_equal("soi: render_page cache hit", $vvz_png_cached, $vvz_png);
+$vvz_png_clamped = soi_render_page($vvz_render_id, '%PDF-1.4 fake', 999999, 9999);
+is_equal("soi: render_page clamps dpi and page", basename((string)$vvz_png_clamped), 'page_9999_dpi220.png');
+@mkdir($vvz_render_dir, 0777, true);
+file_put_contents($vvz_render_dir . '/page_5.png', 'legacy-png');
+putenv('PATH=' . $vvz_no_png_bin . ':' . ($vvz_old_path ?: '/usr/bin:/bin'));
+$vvz_png_legacy = soi_render_page($vvz_render_id, '%PDF-1.4 fake', 5, 110);
+is_equal("soi: render_page renames unpadded legacy candidate", $vvz_png_legacy, $vvz_render_dir . '/page_5_dpi110.png');
+$vvz_png_none = soi_render_page($vvz_render_id, '%PDF-1.4 fake', 6, 110);
+is_equal("soi: render_page returns null without output", $vvz_png_none, null);
+putenv('PATH=' . ($vvz_old_path ?: '/usr/bin:/bin'));
+@unlink($vvz_fake_bin2 . '/pdftoppm'); @rmdir($vvz_fake_bin2);
+@unlink($vvz_no_png_bin . '/pdftoppm'); @rmdir($vvz_no_png_bin);
+foreach(glob($vvz_render_dir . '/*') ?: array() as $f) @unlink($f);
+foreach(glob($vvz_render_dir . '/.*') ?: array() as $f) { if(is_file($f)) @unlink($f); }
+@rmdir($vvz_render_dir); @rmdir($GLOBALS['datadir'] . 'imported_so/' . $vvz_render_id); @rmdir($GLOBALS['datadir'] . 'imported_so');
+
 $_GET = $vvz_saved_get;
 $_POST = $vvz_saved_post;
 $GLOBALS['this_page_number'] = $vvz_saved_this_page;

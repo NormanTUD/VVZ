@@ -45,6 +45,7 @@ $test_files = array(
 	"test_ical_production.php",
 	"test_coverage_functions.php",
 	"test_coverage_startseite.php",
+	"test_coverage_functions_extra.php",
 );
 
 foreach ($test_files as $file) {
