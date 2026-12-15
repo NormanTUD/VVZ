@@ -33,6 +33,38 @@ foreach ($files as $file) {
 			$variants[] = 'param:' . $key;
 		}
 	}
+	$page_cov_variants = array(
+		'accounts.php' => array('cov'),
+		'aktuelles_semester_setzen.php' => array('cov', 'cov_empty'),
+		'apache_restarts.php' => array('cov'),
+		'api.php' => array('cov'),
+		'delete_old_data.php' => array('cov', 'cov_empty'),
+		'dozenten.php' => array('cov'),
+		'export_dozent_pruefungsnummern.php' => array('cov_no_institute'),
+		'export_pruefungsnummern_dozent.php' => array('cov_no_institute'),
+		'import.php' => array('cov', 'cov_x11'),
+		'mails.php' => array('cov'),
+		'merges.php' => array('table:page_info', 'table:no_such_table_cov', 'table:---'),
+		'modul.php' => array('cov_empty'),
+		'modul_nach_semester.php' => array('cov', 'cov_empty'),
+		'module_ohne_pls.php' => array('cov_empty'),
+		'neuerdozent.php' => array('cov'),
+		'newpage.php' => array('cov_empty_pages'),
+		'pl_pro_semester.php' => array('cov_empty'),
+		'pruefungsaemter.php' => array('cov_no_institute', 'cov_no_pa'),
+		'pruefungsleistungen_export.php' => array('cov_no_institute'),
+		'pruefungsleistungen_export_2.php' => array('cov_no_institute'),
+		'pruefungsnummern.php' => array('cov', 'cov2', 'cov_no_modules', 'cov_no_stg', 'cov_no_institute'),
+		'raumplanung.php' => array('cov', 'cov2', 'cov_nonadmin', 'cov_empty'),
+		'right_issues.php' => array('cov_empty'),
+		'settings.php' => array('cov', 'cov_x11'),
+		'studiengang.php' => array('cov2', 'cov_no_institute'),
+		'superdozent.php' => array('cov'),
+		'veranstaltungen_nach_sperrvermerk.php' => array('cov_empty'),
+	);
+	if (isset($page_cov_variants[basename($file)])) {
+		$variants = array_merge($variants, $page_cov_variants[basename($file)]);
+	}
 	if (basename($file) === 'studienordnung_import.php') {
 		$variants = array('default', 'rich', 'stage:detail', 'stage:detail_bad', 'stage:download', 'stage:download_bad', 'stage:download_legacy', 'stage:analyze', 'stage:analyze_bad', 'stage:analyze_cached', 'stage:analyze_cached_nocount', 'stage:debug_text', 'stage:cross_validate', 'stage:cross_validate_bad', 'stage:preview', 'stage:preview_nosession', 'stage:commit', 'stage:commit_bad', 'stage:commit_v2', 'stage:commit_v2_array', 'stage:commit_v2_newstg', 'stage:commit_v2_nostg', 'stage:commit_v2_bad', 'stage:commit_v2_bare', 'stage:commit_v2_badmodules', 'stage:bogus', 'stage:upload', 'stage:upload_preview', 'stage:upload_empty', 'stage:upload_invalid', 'stage:upload_noajax_empty', 'stage:upload_noajax_invalid', 'stage:upload_error_ajax', 'stage:upload_error_noajax', 'stage:upload_auto_noajax', 'stage:upload_preview_noajax', 'stage:upload_existing_noajax', 'stage:upload_no_institut', 'stage:upload_no_studiengang', 'stage:upload_invalid_method', 'stage:page_image', 'stage:page_image_small', 'stage:page_image_large', 'stage:page_image_missing', 'stage:page_image_fail', 'stage:list_rows');
 	}

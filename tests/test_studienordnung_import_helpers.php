@@ -107,3 +107,20 @@ foreach(glob($vvz_render_dir . '/.*') ?: array() as $f) { if(is_file($f)) @unlin
 $_GET = $vvz_saved_get;
 $_POST = $vvz_saved_post;
 $GLOBALS['this_page_number'] = $vvz_saved_this_page;
+
+/* Additional persist edge paths with real DB failures */
+if (function_exists('soi_persist_modul_zuordnung')) {
+	$vvz_zuo_bad = soi_persist_modul_zuordnung(1, 1, 999999, 'pflicht', 5);
+	is_equal("soi: persist_modul_zuordnung FK failure returns false", $vvz_zuo_bad, false);
+}
+if (function_exists('soi_persist_voraussetzungen')) {
+	$vvz_vor_bad = soi_persist_voraussetzungen(1, 1, array(array('modulnummer' => 'BAD-FK', 'typ' => 'pflicht', 'grund' => 'x')), array('BAD-FK' => 999999));
+	is_equal("soi: persist_voraussetzungen FK failure returns 0", $vvz_vor_bad, 0);
+}
+if (function_exists('soi_detect_voraussetzungen_for_modul')) {
+	$vvz_bm = soi_detect_voraussetzungen_for_modul(
+		array('modulnummer' => 'Cov-BA-F-AM', 'name' => 'Aufbaumodul CovFach'),
+		array('Cov-BA-F-BM' => array('modulnummer' => 'Cov-BA-F-BM', 'name' => 'Basismodul CovFach'))
+	);
+	is_equal("soi: detect_voraussetzungen BM/AM pattern", is_array($vvz_bm) ? 1 : 0, 1);
+}

@@ -213,3 +213,16 @@ require_once __DIR__ . '/cli_guard.php';
 	$GLOBALS['memoize'] = $saved_memoize;
 
 ?>
+
+/* Coverage: ical_send_response headers/output paths */
+$vvz_old_er = error_reporting();
+error_reporting($vvz_old_er & ~E_WARNING);
+ob_start();
+ical_send_response(array('download' => true, 'filename' => 'test"file.ics', 'body' => 'BODY1'));
+$vvz_resp_out = ob_get_clean();
+is_equal('ical_prod: send_response prints body', $vvz_resp_out, 'BODY1');
+ob_start();
+ical_send_response(array('download' => false, 'filename' => 'inline.ics', 'body' => 'BODY2'));
+$vvz_resp_out2 = ob_get_clean();
+is_equal('ical_prod: send_response inline body', $vvz_resp_out2, 'BODY2');
+error_reporting($vvz_old_er);

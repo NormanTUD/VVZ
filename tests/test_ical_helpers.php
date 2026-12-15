@@ -373,4 +373,7 @@ require_once __DIR__ . '/cli_guard.php';
 	regex_matches('ical: links html has subscribe text', $links_html, '/Kalender abonnieren/');
 	regex_fails('ical: links html escapes dangerous label', vvz_ical_links_html(array(), '<script>'), '/<script>/');
 
-?>
+
+	/* Coverage extras: nested lists */
+	$nested = ical_parse_string_list(array(array('A', 'B'), 'C'), 10);
+	is_equal('ical: parse_string_list nested arrays', $nested, array('A', 'B', 'C'));
