@@ -76,7 +76,13 @@ switch($variant) {
 		rquery('CREATE TABLE instance_config (id int, installation_date datetime)');
 		rquery('CREATE TABLE plan (id int, name varchar(100))');
 		rquery('INSERT INTO instance_config (id, installation_date) VALUES (1, NOW() - INTERVAL 30 DAY)');
+		rquery('DROP DATABASE IF EXISTS db_vvz_covdemo_empty');
+		rquery('CREATE DATABASE db_vvz_covdemo_empty');
+		rquery('USE db_vvz_covdemo_empty');
+		rquery('CREATE TABLE instance_config (id int, installation_date datetime)');
 		rquery('INSERT INTO vvz_global.kundendaten (dbname, urlname, universitaet, name, plan_id) VALUES ("db_vvz_covdemo", "covdemo", "CovUni", "Cov", 1) ON DUPLICATE KEY UPDATE plan_id=1');
+		rquery('INSERT INTO vvz_global.kundendaten (dbname, urlname, universitaet, name, plan_id) VALUES ("db_vvz_covdemo_empty", "covdemo2", "CovUni", "Cov", 1) ON DUPLICATE KEY UPDATE plan_id=1');
+		rquery('UPDATE vvz_global.kundendaten SET plan_id = 1');
 		rquery('USE `' . $GLOBALS['dbname'] . '`');
 		delete_demo();
 		break;

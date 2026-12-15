@@ -273,6 +273,65 @@ try {
 } catch (\Throwable $e) {
 }
 
+
+/* export helpers with multiple dozenten/pns and crazy duplicates */
+$vvz_exp_events = array();
+$vvz_exp_pns = array();
+try {
+	$sem_exp = (int) get_current_semester_id();
+	if (!$sem_exp) $sem_exp = (int) get_single_row_from_query('SELECT id FROM semester ORDER BY id LIMIT 1');
+	$doz_ids = array();
+	$rr = rquery('SELECT id FROM dozent ORDER BY id LIMIT 2');
+	while ($r = mysqli_fetch_row($rr)) $doz_ids[] = (int)$r[0];
+	if (count($doz_ids) < 2) {
+		rquery('INSERT INTO dozent (first_name,last_name) VALUES ("CovExp","Doz2")');
+		$doz_ids[] = (int) mysqli_insert_id($GLOBALS['dbh']);
+	}
+	$inst_exp = (int) get_single_row_from_query('SELECT id FROM institut ORDER BY id LIMIT 1');
+	$mod_exp = (int) get_single_row_from_query('SELECT id FROM modul ORDER BY id LIMIT 1');
+	$vtype_exp = (int) get_single_row_from_query('SELECT id FROM veranstaltungstyp ORDER BY id LIMIT 1');
+	$pt_exp = (int) get_single_row_from_query('SELECT id FROM pruefungstyp ORDER BY id LIMIT 1');
+	$ber_exp = (int) get_single_row_from_query('SELECT id FROM bereich ORDER BY id LIMIT 1');
+	$zeit_exp = (int) get_single_row_from_query('SELECT id FROM pruefung_zeitraum ORDER BY id LIMIT 1');
+	rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,institut_id,semester_id) VALUES (' . esc($vtype_exp) . ',' . esc($vvz_deep_tag . ' ExpA') . ',' . esc($doz_ids[0]) . ',' . esc($inst_exp) . ',' . esc($sem_exp) . ')');
+	$ea = (int) mysqli_insert_id($GLOBALS['dbh']);
+	$vvz_exp_events[] = $ea;
+	rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,institut_id,semester_id) VALUES (' . esc($vtype_exp) . ',' . esc($vvz_deep_tag . ' ExpB') . ',' . esc($doz_ids[1]) . ',' . esc($inst_exp) . ',' . esc($sem_exp) . ')');
+	$eb = (int) mysqli_insert_id($GLOBALS['dbh']);
+	$vvz_exp_events[] = $eb;
+	rquery('INSERT INTO veranstaltung_metadaten (veranstaltung_id,wochentag,stunde,woche) VALUES (' . esc($ea) . ',"Mo","1","jede Woche")');
+	rquery('INSERT INTO veranstaltung_metadaten (veranstaltung_id,wochentag,stunde,woche) VALUES (' . esc($eb) . ',"Mo","1","jede Woche")');
+	for ($k = 0; $k < 2; $k++) {
+		$pncode = $vvz_deep_tag . 'EX' . $k;
+		rquery('INSERT INTO pruefungsnummer (pruefungsnummer,modul_id,pruefungstyp_id,bereich_id,modulbezeichnung,zeitraum_id) VALUES (' . esc($pncode) . ',' . esc($mod_exp) . ',' . esc($pt_exp) . ',' . esc($ber_exp) . ',"CovExp",' . esc($zeit_exp) . ')');
+		$pid = (int) mysqli_insert_id($GLOBALS['dbh']);
+		$vvz_exp_pns[] = array('id' => $pid, 'code' => $pncode);
+	}
+	rquery('INSERT IGNORE INTO pruefung (veranstaltung_id,pruefungsnummer_id) VALUES (' . esc($ea) . ',' . esc($vvz_exp_pns[0]['id']) . ')');
+	rquery('INSERT IGNORE INTO pruefung (veranstaltung_id,pruefungsnummer_id) VALUES (' . esc($ea) . ',' . esc($vvz_exp_pns[1]['id']) . ')');
+	rquery('INSERT IGNORE INTO pruefung (veranstaltung_id,pruefungsnummer_id) VALUES (' . esc($eb) . ',' . esc($vvz_exp_pns[0]['id']) . ')');
+	$GLOBALS['logged_in_data'] = array(1, 'Admin', 1, 1, 1);
+	$out_exp1 = export_pruefungsnummern_dozent($sem_exp, null, null, null, null, null, 0);
+	is_equal('deep: export pruefungsnummer dozent multi dozent excel', is_object($out_exp1) ? 1 : 0, 1);
+	$out_exp2 = export_dozent_pruefungsnummern($sem_exp, null, null, null, null, 0);
+	is_equal('deep: export dozent pruefungsnummer multi pn excel', is_object($out_exp2) ? 1 : 0, 1);
+	$pns_arg = $vvz_exp_pns[0]['code'] . ',' . $vvz_exp_pns[1]['code'];
+	$out_crazy1 = export_crazy_ethik_export_format_2(null, $sem_exp, $pns_arg, 1);
+	is_equal('deep: crazy export 2 duplicate html', is_string($out_crazy1) ? 1 : 0, 1);
+	$out_crazy2 = export_crazy_ethik_export_format_2(null, $sem_exp, $pns_arg, 0);
+	is_equal('deep: crazy export 2 duplicate excel', is_object($out_crazy2) ? 1 : 0, 1);
+} catch (\Throwable $e) {
+}
+foreach ($vvz_exp_events as $eid) {
+	rquery('DELETE FROM pruefung WHERE veranstaltung_id = ' . esc($eid));
+	rquery('DELETE FROM veranstaltung_metadaten WHERE veranstaltung_id = ' . esc($eid));
+	rquery('DELETE FROM veranstaltung WHERE id = ' . esc($eid));
+}
+foreach ($vvz_exp_pns as $pnrow) {
+	rquery('DELETE FROM pruefung WHERE pruefungsnummer_id = ' . esc($pnrow['id']));
+	rquery('DELETE FROM pruefungsnummer WHERE id = ' . esc($pnrow['id']));
+}
+
 /* search_veranstaltung non-admin with superdozent */
 $vvz_search_uid = 0;
 try {
