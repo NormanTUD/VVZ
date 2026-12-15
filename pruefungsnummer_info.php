@@ -675,74 +675,6 @@
 			pni_section('Weitere Prüfungsnummern im selben Modul', pni_render_geschwister($pn), false);
 		}
 
-		function pni_regex_from_trie_node ($node) {
-			$parts = array();
-			$groups = array();
-
-			foreach($node['children'] as $char => $child) {
-				$suffix = pni_regex_from_trie_node($child);
-				$groups[$suffix][] = $char;
-			}
-
-			foreach($groups as $suffix => $chars) {
-				sort($chars, SORT_STRING);
-				$prefix = count($chars) === 1 ? $chars[0] : '['.implode('', $chars).']';
-				$parts[] = $prefix.$suffix;
-			}
-
-			if($node['end']) {
-				if(count($parts) === 0) {
-					return '';
-				}
-				if(count($parts) === 1) {
-					return '(?:'.$parts[0].')?';
-				}
-				return '(?:'.implode('|', $parts).')?';
-			}
-
-			if(count($parts) === 0) {
-				return '';
-			}
-			if(count($parts) === 1) {
-				return $parts[0];
-			}
-			return '(?:'.implode('|', $parts).')';
-		}
-
-		function pni_compact_number_regex ($numbers) {
-			$clean = array();
-			foreach($numbers as $number) {
-				$number = trim((string)$number);
-				if(preg_match('/^\d+$/', $number)) {
-					$clean[$number] = $number;
-				}
-			}
-
-			if(!count($clean)) {
-				return null;
-			}
-
-			$clean = array_values($clean);
-			sort($clean, SORT_STRING);
-
-			$root = array('end' => false, 'children' => array());
-			foreach($clean as $number) {
-				$node = &$root;
-				$length = strlen($number);
-				for($i = 0; $i < $length; $i++) {
-					$char = $number[$i];
-					if(!isset($node['children'][$char])) {
-						$node['children'][$char] = array('end' => false, 'children' => array());
-					}
-					$node = &$node['children'][$char];
-				}
-				$node['end'] = true;
-				unset($node);
-			}
-
-			return pni_regex_from_trie_node($root);
-		}
-
 		function pni_has_system_versioning ($table) {
 			static $cache = array();
 			if(array_key_exists($table, $cache)) {
@@ -868,126 +800,6 @@
 			$numbers = array_values($numbers);
 			sort($numbers, SORT_STRING);
 			return $numbers;
-		}
-
-		function pni_module_search_terms ($module_ids) {
-			if(!is_array($module_ids)) {
-				$module_ids = array($module_ids);
-			}
-
-			$ids = array();
-			foreach($module_ids as $id) {
-				if(preg_match('/^\d+$/', (string)$id)) {
-					$ids[(int)$id] = (int)$id;
-				}
-			}
-
-			if(!count($ids)) {
-				return array();
-			}
-
-			$id_sql = implode(',', $ids);
-			$terms = array();
-
-			$rows = pni_fetch_all_system_time('modul', '`id` IN ('.$id_sql.')');
-			foreach($rows as $row) {
-				if(!empty($row['name'])) {
-					$terms[] = $row['name'];
-				}
-				if(!empty($row['abkuerzung'])) {
-					$terms[] = $row['abkuerzung'];
-				}
-			}
-
-			if(pni_table_exists('pruefungsnummer')) {
-				$rows = pni_fetch_all_system_time('pruefungsnummer', '`modul_id` IN ('.$id_sql.')');
-				foreach($rows as $row) {
-					if(!empty($row['modulbezeichnung'])) {
-						$terms[] = $row['modulbezeichnung'];
-					}
-				}
-			}
-
-			$expanded_terms = array();
-			foreach($terms as $term) {
-				foreach(preg_split('/\s*[,;]\s*/', (string)$term) as $part) {
-					$expanded_terms[] = $part;
-				}
-			}
-
-			$clean = array();
-			foreach($expanded_terms as $term) {
-				$term = trim((string)$term);
-				if($term === '' || preg_match('/^\d+$/', $term) || strlen($term) < 4) {
-					continue;
-				}
-				$key = strtolower($term);
-				if(!isset($clean[$key])) {
-					$clean[$key] = $term;
-				}
-			}
-
-			$clean = array_values($clean);
-			sort($clean, SORT_NATURAL | SORT_FLAG_CASE);
-			return $clean;
-		}
-
-		function pni_shell_quote ($value) {
-			return "'".str_replace("'", "'\\''", $value)."'";
-		}
-
-		function pni_command_block ($id, $label, $command) {
-			$id = preg_replace('/[^a-zA-Z0-9_]/', '_', $id);
-			$html = '<div class="pni_command">';
-			$html .= '<label for="'.$id.'"><b>'.pni_escape($label).'</b></label>';
-			$html .= '<textarea id="'.$id.'" class="pni_command_text" readonly rows="2" onclick="this.select();">'.htmlentities($command, ENT_QUOTES, 'UTF-8').'</textarea>';
-			$html .= '<button type="button" class="button pni_copy_button" data-copy-target="'.$id.'">Kopieren</button>';
-			$html .= '</div>';
-			return $html;
-		}
-
-		function pni_render_combined_command ($numbers, $module_count, $terms = array()) {
-			$number_regex = pni_compact_number_regex($numbers);
-			$term_patterns = array();
-			foreach($terms as $term) {
-				$term_patterns[] = preg_quote($term, '/');
-			}
-
-			$parts = array();
-			if($number_regex) {
-				$parts[] = '(?<!\d)'.$number_regex.'(?!\d)';
-			}
-			if(count($term_patterns)) {
-				$parts[] = '(?i:'.implode('|', $term_patterns).')';
-			}
-
-			if(!count($parts)) {
-				print '<div class="callout warning"><b>Für die gefundenen Module sind keine Prüfungsnummern oder Modulnamen hinterlegt.</b></div>';
-				return;
-			}
-
-			$pattern = count($parts) === 1 ? $parts[0] : '(?:'.implode('|', $parts).')';
-			$ack = 'ack -l --type-add=tex:ext:tex -t tex '.pni_shell_quote($pattern).' .';
-			$pdfgrep = 'pdfgrep -r -l -P '.pni_shell_quote($pattern).' .';
-
-			$meta = count($numbers).' Prüfungsnummern';
-			if(count($terms)) {
-				$meta .= ' + '.count($terms).' Modulnamen/Abkürzungen';
-			}
-			$meta .= ' aus '.$module_count.' Modulen &middot; inklusive historischer Semester, Jahrgänge und Studiengänge';
-
-			print '<div class="pni_module_card pni_combined_card">';
-			print '<div class="pni_module_header">';
-			print '<div>';
-			print '<h2>Ein Befehl für alle Treffer</h2>';
-			print '<div class="pni_module_meta">'.$meta.'</div>';
-			print '</div>';
-			print '<div class="pni_module_count">'.strlen($pattern).' Zeichen Regex</div>';
-			print '</div>';
-			print '<p class="pni_command_hint">Der Befehl findet Dateien über Prüfungsnummern, Modulnamen, Abkürzungen und historische Bezeichnungen &mdash; auch dann, wenn in einer Arbeit gar keine Prüfungsnummer steht.</p>';
-			print pni_command_block('pni_ack_all', 'Alle .tex-Dateien finden (ack)', $ack);
-			print pni_command_block('pni_pdfgrep_all', 'Alle PDFs durchsuchen (pdfgrep)', $pdfgrep);
-			print '</div>';
 		}
 
 		function pni_render_module_result ($module, $numbers = null) {
@@ -1277,7 +1089,7 @@
 					<input type="submit" value="Modul suchen" />
 				</div>
 			</form>
-			<p>Erzeugt einen einzigen kopierfertigen ack-/pdfgrep-Befehl mit allen Prüfungsnummern, Modulnamen, Abkürzungen und historischen Bezeichnungen aller Treffer.</p>
+			<p>Zeigt alle Module samt Prüfungsnummern, Modulnamen, Abkürzungen und historischen Bezeichnungen an.</p>
 		</div>
 	</div>
 <?php
@@ -1327,18 +1139,8 @@
 	if($pni_modul_input !== null) {
 		if(count($pni_modul_rows)) {
 			$pni_number_map = pni_module_number_map(array_values($pni_module_ids));
-			$pni_all_numbers = array();
-			foreach($pni_number_map as $module_numbers) {
-				foreach($module_numbers as $number) {
-					$pni_all_numbers[$number] = $number;
-				}
-			}
-			$pni_all_numbers = array_values($pni_all_numbers);
-			sort($pni_all_numbers, SORT_STRING);
-			$pni_search_terms = pni_module_search_terms(array_values($pni_module_ids));
 
 			print '<h2 class="pni_result_heading">Module zu &raquo;'.pni_escape($pni_modul_input).'&laquo;</h2>';
-			pni_render_combined_command($pni_all_numbers, count($pni_modul_rows), $pni_search_terms);
 
 			foreach($pni_modul_rows as $pni_modul_row) {
 				$module_id = (int)$pni_modul_row['id'];
@@ -1352,31 +1154,6 @@
 ?>
 </div>
 <?php
-	if($pni_modul_input !== null && count($pni_modul_rows)) {
-?>
-<script nonce="<?php print nonce(); ?>">
-	document.querySelectorAll('.pni_copy_button').forEach(function(button) {
-		button.addEventListener('click', function() {
-			var field = document.getElementById(button.getAttribute('data-copy-target'));
-			if(!field) {
-				return;
-			}
-			field.focus();
-			field.select();
-			var text = field.value;
-			if(navigator.clipboard && navigator.clipboard.writeText) {
-				navigator.clipboard.writeText(text).then(function() {
-					button.textContent = 'Kopiert!';
-					setTimeout(function() { button.textContent = 'Kopieren'; }, 1500);
-				});
-			} else {
-				document.execCommand('copy');
-			}
-		});
-	});
-</script>
-<?php
-	}
 	if(!$GLOBALS['pni_embedded']) {
 		include(__DIR__.'/footer.php');
 	}
