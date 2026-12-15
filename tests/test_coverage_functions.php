@@ -518,7 +518,10 @@ $cov_logo_plain = get_logo_filename(1);
 is_equal('cov fn: get_logo_filename plain returns filename', is_string($cov_logo_plain) ? 1 : 0, 1);
 
 /* get_cached creates cache dir */
-@rmdir('/tmp/php_get_cache');
+if(is_dir('/tmp/php_get_cache')) {
+	foreach(glob('/tmp/php_get_cache/*') ?: array() as $vf) @unlink($vf);
+	@rmdir('/tmp/php_get_cache');
+}
 $cov_cache_src = tempnam(sys_get_temp_dir(), 'vvz-cov-cache-src-');
 file_put_contents($cov_cache_src, 'cached-payload');
 ob_start();

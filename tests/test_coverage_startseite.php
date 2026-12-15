@@ -715,10 +715,13 @@ $_GET = array();
 unset($_COOKIE['additiver_stundenplan']);
 
 /* create_stundenplan zero-date metadata branch */
+$vvz_old_mode = get_single_row_from_query('SELECT @@SESSION.sql_mode');
 try {
+	rquery("SET SESSION sql_mode = ''");
 	rquery("UPDATE veranstaltung_metadaten SET abgabe_pruefungsleistungen = '0000-00-00' WHERE veranstaltung_id = " . esc($event_id));
 	$sp_zero = create_stundenplan(array($event_id), 1, 0, null, 0, null, null, $semester_id);
 	is_equal('cov start: create_stundenplan zero date', is_array($sp_zero) ? 1 : 0, 1);
 	rquery("UPDATE veranstaltung_metadaten SET abgabe_pruefungsleistungen = NULL WHERE veranstaltung_id = " . esc($event_id));
+	rquery('SET SESSION sql_mode = ' . esc($vvz_old_mode));
 } catch (\Throwable $e) {
 }

@@ -20,6 +20,17 @@ $root = realpath(__DIR__ . '/..');
 
 $GLOBALS['no_selftest'] = 1;
 $GLOBALS['no_selftest_force'] = 1;
+if(($argv[2] ?? '') === 'stage:cross_validate_tmpfail') {
+	$vvz_ro_early = '/tmp/vvz-ro-cv-' . getmypid();
+	@mkdir($vvz_ro_early, 0777, true);
+	@chmod($vvz_ro_early, 0555);
+	putenv('TMPDIR=' . $vvz_ro_early);
+	register_shutdown_function(function () use ($vvz_ro_early) {
+		@chmod($vvz_ro_early, 0755);
+		@rmdir($vvz_ro_early);
+	});
+}
+
 require_once($root . '/functions.php');
 
 if (!isset($GLOBALS['dbh']) || !is_object($GLOBALS['dbh'])) {
@@ -256,7 +267,7 @@ $vvz_import_variant_setup = function(string $variant, string $page_file) use (&$
 			else $_GET['size'] = 'medium';
 			$vvz_import_fake_mode = ($raw_stage === 'page_image_fail' ? 'no_png' : 'normal');
 		}
-		if (in_array($raw_stage, array('upload','upload_preview','upload_auto_noajax','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang','upload_invalid_method','upload_error_ajax','upload_error_noajax','analyze','cross_validate','cross_validate_tmpfail','debug_text'), true)) {
+		if (in_array($raw_stage, array('upload','upload_preview','upload_auto_noajax','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang','upload_invalid_method','upload_error_ajax','upload_error_noajax','analyze','cross_validate','debug_text'), true)) {
 			if ($vvz_import_fake_mode === '') $vvz_import_fake_mode = 'normal';
 		}
 	}
@@ -616,6 +627,7 @@ if($variant !== '' && strpos($variant, 'cov') === 0) {
 			$vnew = (int)mysqli_insert_id($GLOBALS['dbh']);
 			rquery('INSERT INTO users (username,password_sha256,salt,dozent_id,institut_id,enabled,accepted_public_data) VALUES ("covnorole","x","x",NULL,1,"1","1")');
 			rquery('UPDATE veranstaltung SET last_change = NOW() - INTERVAL 30 DAY WHERE id = 1');
+			rquery('INSERT IGNORE INTO page (name,file,show_in_navigation,parent,show_in_startpage) VALUES ("CovRaumplanung","raumplanung.php","0",NULL,0)');
 			$rp = (int) get_single_row_from_query('SELECT id FROM page WHERE file = "raumplanung.php" LIMIT 1');
 			if($rp) rquery('INSERT IGNORE INTO role_to_page (role_id,page_id) VALUES (1,'.esc($rp).')');
 		} else if($variant === 'cov_teacher') {
@@ -640,15 +652,7 @@ register_shutdown_function(function () {
 
 chdir(dirname($page));
 if($page_file === 'studienordnung_import.php' && $variant === 'stage:cross_validate_tmpfail') {
-	$vvz_ro_dir = sys_get_temp_dir() . '/vvz-ro-cv-' . getmypid();
-	@mkdir($vvz_ro_dir, 0777, true);
-	@chmod($vvz_ro_dir, 0555);
-	putenv('TMPDIR=' . $vvz_ro_dir);
-	chdir($vvz_ro_dir);
-	register_shutdown_function(function () use ($vvz_ro_dir) {
-		@chmod($vvz_ro_dir, 0755);
-		@rmdir($vvz_ro_dir);
-	});
+	chdir('/tmp/vvz-ro-cv-' . getmypid());
 }
 ob_start();
 $status = 'OK';
