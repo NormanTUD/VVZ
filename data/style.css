@@ -1767,6 +1767,237 @@ html.dark-mode .share_qr svg {
 	border-color: #2b4a60;
 }
 
+.mein-tag {
+	margin: 16px auto;
+	max-width: 1100px;
+	padding: 14px 16px;
+	border: 1px solid #b9d8e8;
+	border-radius: 12px;
+	background: linear-gradient(135deg, #f4fafd, #ffffff);
+	box-shadow: 0 2px 8px rgba(0, 60, 100, 0.08);
+}
+
+.mein-tag-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 10px;
+	flex-wrap: wrap;
+	margin-bottom: 10px;
+}
+
+.mein-tag-head h2 {
+	font-size: 20px;
+	margin: 0;
+	color: #004f75;
+}
+
+.mein-tag-date {
+	margin: 2px 0 0;
+	font-size: 12.5px;
+	color: #4a6070;
+}
+
+.mein-tag-offline {
+	display: inline-block;
+	padding: 3px 8px;
+	border-radius: 999px;
+	background: #fff3cd;
+	border: 1px solid #e0b36a;
+	color: #6b4e00;
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.mein-tag-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.mein-tag-event {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 12px;
+	border: 1px solid #dbe8f0;
+	border-radius: 10px;
+	background: #ffffff;
+}
+
+.mein-tag-event.mein-tag-next {
+	border-color: #2e9ac2;
+	box-shadow: 0 0 0 2px rgba(46, 154, 194, 0.12);
+}
+
+.mein-tag-event.mein-tag-event-cancelled {
+	background: #fff7f7;
+	border-color: #e4b8b8;
+}
+
+.mein-tag-event.mein-tag-event-cancelled .mein-tag-title {
+	text-decoration: line-through;
+}
+
+.mein-tag-time {
+	display: flex;
+	flex-direction: column;
+	min-width: 92px;
+	font-variant-numeric: tabular-nums;
+}
+
+.mein-tag-clock {
+	font-weight: 700;
+	color: #004f75;
+}
+
+.mein-tag-day {
+	font-size: 11px;
+	color: #5b7181;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.mein-tag-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.mein-tag-title {
+	font-weight: 700;
+	font-size: 14px;
+	line-height: 1.3;
+}
+
+.mein-tag-meta {
+	font-size: 12px;
+	color: #4a6070;
+	margin-top: 2px;
+}
+
+.mein-tag-side {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 5px;
+	flex: 0 0 auto;
+}
+
+.mein-tag-countdown {
+	font-size: 12px;
+	font-weight: 700;
+	color: #006092;
+	white-space: nowrap;
+}
+
+.mein-tag-badge {
+	display: inline-block;
+	padding: 2px 7px;
+	border-radius: 999px;
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.mein-tag-badge-cancelled {
+	background: #fde2e2;
+	color: #a61b1b;
+	border: 1px solid #efb3b3;
+}
+
+.mein-tag-badge-changed {
+	background: #fff4dd;
+	color: #8a5a00;
+	border: 1px solid #e0b36a;
+}
+
+.mein-tag-empty {
+	margin: 6px 0 10px;
+	color: #4a6070;
+}
+
+.mein-tag-foot {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	margin-top: 10px;
+	font-size: 12px;
+}
+
+.mein-tag-updated {
+	color: #6b7c89;
+}
+
+html.dark-mode .mein-tag {
+	background: linear-gradient(135deg, #16213e, #1b2c4b);
+	border-color: #2b4a60;
+	box-shadow: none;
+}
+
+html.dark-mode .mein-tag-head h2,
+html.dark-mode .mein-tag-clock {
+	color: #9fd8f5;
+}
+
+html.dark-mode .mein-tag-date,
+html.dark-mode .mein-tag-meta,
+html.dark-mode .mein-tag-empty {
+	color: #b0c4d4;
+}
+
+html.dark-mode .mein-tag-event {
+	background: #1a2744;
+	border-color: #2b4a60;
+}
+
+html.dark-mode .mein-tag-event.mein-tag-event-cancelled {
+	background: #3a2229;
+	border-color: #6f3c46;
+}
+
+html.dark-mode .mein-tag-title {
+	color: #e6f3fb;
+}
+
+html.dark-mode .mein-tag-countdown {
+	color: #9fd8f5;
+}
+
+html.dark-mode .mein-tag-updated {
+	color: #8bb5cf;
+}
+
+html.dark-mode .mein-tag-offline {
+	background: #5c4a1e;
+	border-color: #c9a52e;
+	color: #f5d5a5;
+}
+
+@media (max-width: 700px) {
+	.mein-tag {
+		margin: 12px 8px;
+		padding: 12px;
+	}
+
+	.mein-tag-event {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.mein-tag-side {
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+		justify-content: space-between;
+	}
+}
+
 html.dark-mode .filter_summary {
 	color: #d8d8e8;
 }

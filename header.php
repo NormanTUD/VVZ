@@ -114,7 +114,8 @@
 				"msgs.php",
 				"mainscript.php",
 				"js/all.js",
-				"share.js"
+				"share.js",
+				"mein_tag.js"
 			));
 		?>
 <?php

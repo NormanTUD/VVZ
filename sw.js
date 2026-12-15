@@ -8,7 +8,7 @@
  * - Only GET requests are handled. Logins and edit requests are never cached.
  */
 
-var VERSION = 'vvz-pwa-v1';
+var VERSION = 'vvz-pwa-v2';
 var STATIC_CACHE = VERSION + '-static';
 var PAGES_CACHE = VERSION + '-pages';
 var OFFLINE_URL = new URL('./offline.html', self.location.href).href;
@@ -18,6 +18,8 @@ var PRECACHE_URLS = [
 	'./manifest.webmanifest',
 	'./data/pwa.js',
 	'./data/pwa.css',
+	'./data/share.js',
+	'./data/mein_tag.js',
 	'./css/all.css',
 	'./css/v4-shims.css',
 	'./data/jquery-ui.css',

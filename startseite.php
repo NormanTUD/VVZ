@@ -391,6 +391,11 @@
 
 		show_header_startseite();
 
+		$mein_tag_ids = mein_tag_load_saved_ids();
+		if(count($mein_tag_ids)) {
+			$mein_tag_events = mein_tag_events_for_ids($mein_tag_ids);
+			print mein_tag_render_panel($mein_tag_events);
+		}
 
 		console_browser_stuff();
 

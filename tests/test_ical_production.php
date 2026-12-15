@@ -166,6 +166,35 @@
 	regex_matches('share prod: stundenplan share link contains selection', $stundenplan_result[0], '/ical\.php\?veranstaltung%5B0%5D=|\/startseite\?.*veranstaltung%5B0%5D='.$veranstaltung_id.'/');
 	regex_matches('share prod: stundenplan share link contains studiengang', $stundenplan_result[0], '/studiengang='.$studiengang_id.'/');
 
+	/* Mein Tag production integration */
+	$mein_state = array(
+		'mein_tag' => isset($_COOKIE['additiver_stundenplan']) ? $_COOKIE['additiver_stundenplan'] : null,
+	);
+	$mein_now = (new DateTimeImmutable('2099-05-11 08:00:00', new DateTimeZone('Europe/Berlin')))->getTimestamp();
+	$mein_events = mein_tag_events_for_ids(array($veranstaltung_id), $mein_now, array('timezone' => 'Europe/Berlin', 'host' => 'example.org'));
+	is_equal('mein tag prod: events for saved timetable id', count($mein_events), 2);
+	is_equal('mein tag prod: next event summary from db', $mein_events[0]['summary'], $tag.' Vorlesung');
+	is_equal('mein tag prod: next event location from db', $mein_events[0]['location'], $tag.', A101');
+	is_equal('mein tag prod: next event countdown from db', $mein_events[0]['countdown'], 'in 1 Std. 20 Min.');
+	is_equal('mein tag prod: next event normal status', $mein_events[0]['status'], '');
+	rquery('UPDATE `veranstaltung_metadaten` SET `hinweis` = "Fällt aus" WHERE `veranstaltung_id` = '.esc($veranstaltung_id));
+	$mein_events_cancelled = mein_tag_events_for_ids(array($veranstaltung_id), $mein_now, array('timezone' => 'Europe/Berlin', 'host' => 'example.org'));
+	is_equal('mein tag prod: cancellation from db hinweis', $mein_events_cancelled[0]['status'], 'cancelled');
+	is_equal('mein tag prod: cancellation label from db', $mein_events_cancelled[0]['status_label'], 'Fällt aus');
+	rquery('UPDATE `veranstaltung_metadaten` SET `hinweis` = "Testhinweis" WHERE `veranstaltung_id` = '.esc($veranstaltung_id));
+	$_COOKIE['additiver_stundenplan'] = $veranstaltung_id.',bad,999999999';
+	is_equal('mein tag prod: saved cookie ids parsed', mein_tag_load_saved_ids(), array($veranstaltung_id, 999999999));
+	$mein_panel = mein_tag_render_panel($mein_events, array('now' => $mein_now, 'timezone' => 'Europe/Berlin'));
+	regex_matches('mein tag prod: panel contains event title', $mein_panel, '/'.preg_quote($tag, '/').' Vorlesung/');
+	regex_matches('mein tag prod: panel contains room', $mein_panel, '/'.preg_quote($tag, '/').', A101/');
+	regex_matches('mein tag prod: panel has countdown', $mein_panel, '/mein-tag-countdown/');
+	if($mein_state['mein_tag'] === null) {
+		unset($_COOKIE['additiver_stundenplan']);
+	} else {
+		$_COOKIE['additiver_stundenplan'] = $mein_state['mein_tag'];
+	}
+	is_equal('mein tag prod: timetable includes sync marker', strpos($stundenplan_result[0], 'data-mein-tag-ids="'.$veranstaltung_id.'"') !== false ? 1 : 0, 1);
+
 	/* Send response helper (captures body only) */
 	$response = ical_response_for_params(array('veranstaltung' => array($veranstaltung_id)), array('timezone' => 'Europe/Berlin', 'host' => 'example.org'));
 	ob_start();
