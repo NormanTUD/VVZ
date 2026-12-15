@@ -2,3 +2,17 @@ in installer einbauen:
 
 post_max_size = 16M
 upload_max_filesize = 16M
+
+Ideen / Backlog:
+
+  * Stundenplan-Autopilot: Beim bestehenden Ablauf "Studiengang + Semester
+    -> Veranstaltungsauswahl" einen Button "Stundenplan automatisch füllen"
+    anbieten, der alle vorgeschriebenen Veranstaltungstypen konfliktfrei
+    vorauswählt und Alternativen anzeigt. Nutzt view_modul_semester und die
+    vorhandene Kollisionsprüfung in create_stundenplan().
+
+  * "Seit deinem letzten Besuch"-Diff: Änderungen an Raum, Zeit, Terminen
+    und Prüfungsterminen gegenüber dem letzten Besuch (localStorage oder
+    Nutzerprofil, serverseitig über die Versionierung) als Hinweis-Banner
+    und Badge an der Veranstaltung anzeigen. Keine neue Bedienlogik nötig,
+    verhindert falsche Raum-/Terminannahmen.

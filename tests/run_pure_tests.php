@@ -1125,6 +1125,8 @@ $pure_test_files = array(
 	"test_soi_parser.php",
 	"test_usability_helpers.php",
 	"test_ical_helpers.php",
+	"test_qr_helpers.php",
+	"test_share_helpers.php",
 );
 
 foreach ($pure_test_files as $file) {

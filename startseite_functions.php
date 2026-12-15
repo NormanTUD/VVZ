@@ -1167,6 +1167,7 @@
 ?>
 			<div class="autocenter_large">
 				<p><?php print vvz_ical_links_html($ical_params, 'Prüfungstermine'); ?></p>
+				<?php print vvz_share_panel_html(vvz_share_pruefungsliste_url($_GET), 'Prüfungsliste teilen'); ?>
 				<table class="minwidth400">
 					<tr>
 						<th>Prüfungsnummer</th>
@@ -1216,6 +1217,7 @@
 ?>
 		</div>
 <?php
+		print vvz_share_panel_html(vvz_share_startseite_url($_GET, true), 'Ansicht teilen');
 	}
 
 	function show_gesamte_creditanzahl () {

@@ -3,6 +3,7 @@
 	include_once("emojis.php");
 	require_once(__DIR__.'/ical_helpers.php');
 	require_once(__DIR__.'/ical_functions.php');
+	require_once(__DIR__.'/share_helpers.php');
 
 	$GLOBALS["deletion_db"] = array();
 	$GLOBALS['settings_cache'] = array();
@@ -6443,6 +6444,7 @@ INSERT INTO
 			if($number_of_veranstaltungen) {
 				$ical_ids = array_values(array_unique($got_veranstaltungen));
 				$str .= vvz_ical_links_html(array('veranstaltung' => $ical_ids), 'Kalender')."\n";
+				$str .= vvz_share_panel_html(vvz_share_stundenplan_url($ical_ids, $_GET), 'Stundenplan teilen')."\n";
 			}
 			#$str .= '<a id="create_tinyurl">TinyURL-Link dieses Stundenplanes generieren</a><br><div id="created_tinyurl"></div>';
 

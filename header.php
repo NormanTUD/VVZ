@@ -113,7 +113,8 @@
 				"toastr.js",
 				"msgs.php",
 				"mainscript.php",
-				"js/all.js"
+				"js/all.js",
+				"share.js"
 			));
 		?>
 <?php

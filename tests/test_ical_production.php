@@ -158,6 +158,14 @@
 	$event_file_no_exams = create_event_file(array($veranstaltung_id), array('timezone' => 'Europe/Berlin', 'host' => 'example.org', 'include_exams' => false));
 	regex_fails('ical prod: create_event_file can omit exams', $event_file_no_exams, '/UID:pruefung-/');
 
+	/* Share integration in generated timetable */
+	$GLOBALS['pruefungen_already_chosen'] = array();
+	$stundenplan_result = create_stundenplan(array($veranstaltung_id), 0, 0, null, 0, $studiengang_id, null, $semester_id);
+	is_equal('share prod: stundenplan contains share panel', strpos($stundenplan_result[0], 'class="share_panel"') !== false ? 1 : 0, 1);
+	is_equal('share prod: stundenplan contains qr code', strpos($stundenplan_result[0], '<div class="share_qr"><svg ') !== false ? 1 : 0, 1);
+	regex_matches('share prod: stundenplan share link contains selection', $stundenplan_result[0], '/ical\.php\?veranstaltung%5B0%5D=|\/startseite\?.*veranstaltung%5B0%5D='.$veranstaltung_id.'/');
+	regex_matches('share prod: stundenplan share link contains studiengang', $stundenplan_result[0], '/studiengang='.$studiengang_id.'/');
+
 	/* Send response helper (captures body only) */
 	$response = ical_response_for_params(array('veranstaltung' => array($veranstaltung_id)), array('timezone' => 'Europe/Berlin', 'host' => 'example.org'));
 	ob_start();
