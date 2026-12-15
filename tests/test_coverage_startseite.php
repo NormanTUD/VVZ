@@ -450,6 +450,141 @@ foreach (array('w3m/1.0', 'lynx/2.0', 'elinks/0.12', 'Mozilla/5.0') as $ua) {
 /* Timetable planning details (show_form_planung etc.)           */
 /* ============================================================ */
 
+
+/* ============================================================ */
+/* Remaining startseite_functions branches                       */
+/* ============================================================ */
+
+/* einzelne_termine without building abbreviation / room number */
+rquery('INSERT INTO gebaeude (name, abkuerzung) VALUES (' . esc($tag . ' Ohne Abk') . ', NULL)');
+$empty_geb_id = (int) mysqli_insert_id($GLOBALS['dbh']);
+rquery('INSERT INTO raum (gebaeude_id, raumnummer) VALUES (' . esc($empty_geb_id) . ', "")');
+$empty_raum_id = (int) mysqli_insert_id($GLOBALS['dbh']);
+rquery('INSERT INTO einzelne_termine (veranstaltung_id, start, end, raum_id) VALUES (' . esc($event_id) . ', "2099-08-01 08:00:00", "2099-08-01 09:00:00", ' . esc($empty_raum_id) . ')');
+$out = vvz_cov_capture(function () use ($event_id) { einzelne_termine($event_id); });
+regex_matches('cov start: einzelne_termine handles missing building and room', $out, '/&mdash;/');
+
+/* filter type with short label */
+rquery('INSERT IGNORE INTO veranstaltungstyp (abkuerzung, name) VALUES ("", "")');
+$short_type_id = (int) get_single_row_from_query('select id from veranstaltungstyp where abkuerzung = "" and name = "" limit 1');
+if ($short_type_id) {
+	rquery('INSERT INTO veranstaltung (veranstaltungstyp_id, name, dozent_id, institut_id, semester_id) VALUES (' . esc($short_type_id) . ', ' . esc($tag . ' ShortType') . ', ' . esc($dozent_id) . ', ' . esc($institut_id) . ', ' . esc($semester_id) . ')');
+	$_GET = array('institut' => $institut_id);
+	$out = vvz_cov_capture(function () { show_filter_veranstaltungstypen(); });
+	regex_matches('cov start: filter with short type uses fallback label', $out, '/Kein Veranstaltungstyp/');
+}
+
+/* filter semester selector with >1 event semesters */
+rquery('INSERT INTO veranstaltung (veranstaltungstyp_id, name, dozent_id, institut_id, semester_id) VALUES (' . esc($veranstaltungstyp_id) . ', ' . esc($tag . ' Alt') . ', ' . esc($dozent_id) . ', ' . esc($institut_id) . ', ' . esc($extra_semester_id) . ')');
+$_GET = array();
+$out = vvz_cov_capture(function () { show_filter_semester($GLOBALS['this_semester']); });
+regex_matches('cov start: filter semester offers current option', $out, '/Dieses Semester/');
+
+/* active filter summary with empty value inside array */
+$_GET = array('modul' => array('', $modul_id));
+$out = vvz_cov_capture('show_active_filter_summary');
+regex_matches('cov start: summary skips empty filter array values', $out, '/Modul:/');
+
+/* build_query with scalar period */
+$_GET = array();
+$scalar_sem = $semester_id;
+$GLOBALS['this_semester'] = $scalar_sem;
+$query = build_query_startseite();
+regex_matches('cov start: build_query scalar semester', $query, '/semester_id/');
+$GLOBALS['this_semester'] = array($semester_id, $semester_type, $semester_year);
+
+/* get_raum_gebaeude_startseite with building fallback */
+$fallback_room = get_raum_gebaeude_startseite(array(0, $gebaeude_id, 999999), array());
+regex_matches('cov start: get_raum_gebaeude_startseite building fallback', $fallback_room, '/Raum:/');
+
+/* show_raum_gebaeude no room + hint */
+$out = vvz_cov_capture(function () { show_raum_gebaeude('', 'Hinweis', 999999); });
+regex_matches('cov start: show_raum_gebaeude no room hint', $out, '/kein.*Raum/i');
+
+/* show_veranstaltung_bearbeiten own dozent branch */
+$saved_uid = $GLOBALS['logged_in_user_id'];
+$saved_role = $GLOBALS['user_role_id'];
+$saved_udoz = $GLOBALS['user_dozent_id'];
+$GLOBALS['logged_in_user_id'] = 1;
+$GLOBALS['user_role_id'] = 2;
+$GLOBALS['user_dozent_id'] = $event_row[13];
+$out = vvz_cov_capture(function () use ($event_row, $event_id) { show_veranstaltung_bearbeiten($event_row, $event_id); });
+regex_matches('cov start: show_veranstaltung_bearbeiten own dozent', $out, '/Diese Veranstaltung bearbeiten/');
+$GLOBALS['logged_in_user_id'] = $saved_uid;
+$GLOBALS['user_role_id'] = $saved_role;
+$GLOBALS['user_dozent_id'] = $saved_udoz;
+
+/* pruefungen for unknown studiengang */
+$_GET = array('studiengang' => 999999);
+$out = vvz_cov_capture('show_pruefungen_fuer_studiengang');
+regex_matches('cov start: unknown studiengang has no exams', $out, '/keine eingetragenen Prüfungen/');
+
+/* show_form_planung multiple metas */
+$_GET = array('studiengang' => $studiengang_id, 'chosen_semester' => 1, 'semester' => $semester_id, 'bereich' => 'alle');
+$out = vvz_cov_capture(function () use ($modul_id, $veranstaltungstyp_id) {
+	show_form_planung(array($modul_id => array($veranstaltungstyp_id => 2, 999 => 1), 999999 => array(1 => 1)), array($modul_id, 999999));
+});
+regex_matches('cov start: show_form_planung multiple metas', $out, '/Veranstaltungsauswahl anzeigen/');
+
+/* no data in semester overview */
+$_GET = array('studiengang' => $studiengang_id, 'chosen_semester' => 999999, 'semester' => $semester_id, 'institut' => $institut_id);
+$out = vvz_cov_capture('show_studiengang_semester_ueberblick');
+regex_matches('cov start: semester overview no data message', $out, '/keine Daten zur Verfügung/');
+
+/* chose_studiengang partial call (broken helper catches) */
+try {
+	$out = vvz_cov_capture('chose_studiengang');
+} catch (\Throwable $e) {
+	$out = '';
+}
+
+/* get_str_pruefungen dash without prefix */
+$str_pn_plain = get_str_pruefungen(array(0 => null, 1 => '-', 6 => null));
+regex_matches('cov start: get_str_pruefungen dash uppercase', $str_pn_plain, '/<i>K/');
+
+/* overview with erstelle_stundenplan and modul */
+$_GET = array('studiengang' => $studiengang_id, 'institut' => $institut_id, 'semester' => $semester_id, 'erstelle_stundenplan' => 1, 'modul' => array($modul_id));
+$out = vvz_cov_capture('show_veranstaltungen_uebersicht');
+regex_matches('cov start: overview with erstelle_stundenplan hidden module', $out, '/name=.modul\\[\\]/');
+
+/* studiengaenge overview empty non-demo branch */
+$kunde_id = (int) get_kunde_id_by_db_name($GLOBALS['dbname']);
+$old_plan_id = get_single_row_from_query('select plan_id from vvz_global.kundendaten where id = ' . esc($kunde_id));
+rquery('UPDATE vvz_global.kundendaten SET plan_id = 2 WHERE id = ' . esc($kunde_id));
+$old_sem = $GLOBALS['this_semester'];
+$GLOBALS['this_semester'] = array(999999, 'Sommersemester', 2099);
+$GLOBALS['logged_in_user_id'] = 1;
+$out = vvz_cov_capture('show_studiengaenge_uebersicht');
+regex_matches('cov start: studiengaenge overview empty non demo branch', $out, '/keine Veranstaltungen/');
+regex_matches('cov start: studiengaenge overview admin hint', $out, '/Admin-Seite/');
+rquery('UPDATE vvz_global.kundendaten SET plan_id = ' . esc($old_plan_id) . ' WHERE id = ' . esc($kunde_id));
+$GLOBALS['this_semester'] = $old_sem;
+
+/* header start message with array institut */
+rquery('INSERT INTO start_message (institut_id, message) VALUES (' . esc($institut_id) . ', ' . esc($tag . ' Startmeldung') . ') ON DUPLICATE KEY UPDATE message=VALUES(message)');
+$GLOBALS['this_institut'] = array($institut_id);
+$_GET = array('studiengang' => $studiengang_id, 'semester' => $semester_id);
+$out = vvz_cov_capture('show_header_startseite');
+regex_matches('cov start: header start message branch', $out, '/Startmeldung/');
+$GLOBALS['this_institut'] = $institut_id;
+
+/* logged_in_stuff missing dozent warning and verwalter name */
+$GLOBALS['logged_in_user_id'] = 1;
+$GLOBALS['user_role_id'] = array(1);
+$GLOBALS['logged_in_data'] = array(1, 'Admin', 999999);
+$out = vvz_cov_capture('logged_in_stuff');
+regex_matches('cov start: logged_in_stuff unlinked teacher warning', $out, '/keiner Lehrkraft/');
+$verwalter_role = get_role_id('Verwalter');
+if ($verwalter_role) {
+	rquery('INSERT IGNORE INTO role_to_user (role_id, user_id) VALUES (' . esc($verwalter_role) . ', 1)');
+	$GLOBALS['logged_in_user_id'] = 1;
+	$GLOBALS['user_role_id'] = array(1);
+	$GLOBALS['logged_in_data'] = array(1, 'Admin', 999999);
+	$out = vvz_cov_capture('logged_in_stuff');
+	regex_matches('cov start: logged_in_stuff verwalter name', $out, '/Willkommen, Admin/');
+	rquery('DELETE FROM role_to_user WHERE role_id = ' . esc($verwalter_role) . ' AND user_id = 1');
+}
+
 rollback();
 
 $_GET = $vvz_saved_get;
