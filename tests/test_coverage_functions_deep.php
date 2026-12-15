@@ -42,10 +42,58 @@ if ($vvz_page0) {
 is_equal('deep: page_disabled_in_demo unknown page', page_disabled_in_demo(999999999), 0);
 
 /* is_future_semester same-year summer vs winter branch */
-$vvz_sem_key = "get_and_create_semester_id_by_jahr_monat_tag(" . date('Y') . "," . date('m') . "," . date('d') . ")";
+$vvz_sem_key = "get_and_create_semester_id_by_jahr_monat_tag(" . date('Y') . ", " . date('m') . ", " . date('d') . ")";
 $GLOBALS['memoize'][$vvz_sem_key] = array(999999, '2099/2100', 'Sommersemester');
 is_equal('deep: is_future_semester Sommersemester -> Wintersemester', is_future_semester(array(999999, '2099/2100', 'Wintersemester')), 1);
 unset($GLOBALS['memoize'][$vvz_sem_key]);
+
+/* make_all_foreign_keys_on_delete_cascade entry (rest is unreachable due buggy call) */
+try {
+	make_all_foreign_keys_on_delete_cascade();
+} catch (\Throwable $e) {
+}
+
+/* get_cached cache-dir creation path */
+if (!is_dir('/tmp/php_get_cache')) {
+	ob_start();
+	get_cached('http://127.0.0.1:1/cov-cache', 1);
+	ob_end_clean();
+}
+
+/* create_veranstaltungen_array summer semester label branch */
+$vvz_summer_jahr = 2088;
+rquery("INSERT IGNORE INTO semester (jahr,typ) VALUES ($vvz_summer_jahr,'Sommersemester')");
+$vvz_summer_sem = (int) get_single_row_from_query("SELECT id FROM semester WHERE jahr=$vvz_summer_jahr AND typ='Sommersemester' LIMIT 1");
+$vvz_summer_vid = 0;
+if ($vvz_summer_sem) {
+	rquery('INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,institut_id,semester_id) VALUES (1,' . esc($vvz_deep_tag . ' Summer') . ',1,1,' . esc($vvz_summer_sem) . ')');
+	$vvz_summer_vid = (int) mysqli_insert_id($GLOBALS['dbh']);
+	$vvz_va_list = create_veranstaltungen_array(null, null, 0, $vvz_summer_sem, null, 1);
+	is_equal('deep: create_veranstaltungen_array summer label', count($vvz_va_list) >= 1 ? 1 : 0, 1);
+	rquery('DELETE FROM veranstaltung WHERE id = ' . esc($vvz_summer_vid));
+	rquery('DELETE FROM semester WHERE id = ' . esc($vvz_summer_sem));
+}
+
+/* create_studiengang_array_with_semester_data direct call */
+$vvz_stgs_with_sem = create_studiengang_array_with_semester_data();
+is_equal('deep: create_studiengang_array_with_semester_data returns array', is_array($vvz_stgs_with_sem) ? 1 : 0, 1);
+
+/* export_crazy_ethik_export_format empty excel branch */
+try {
+	require_once(dirname(__DIR__).'/Classes/PHPExcel.php');
+	$GLOBALS['logged_in_data'] = array(1, 'Admin', 1, 1, 1);
+	$vvz_crazy_empty_xls = export_crazy_ethik_export_format(null, 999999999, '', 0);
+	is_equal('deep: crazy export empty excel object', is_object($vvz_crazy_empty_xls) ? 1 : 0, 1);
+} catch (\Throwable $e) {
+}
+
+/* raumplanung relevance timestamp comparison branch */
+$vvz_rp_rel_id = (int) get_single_row_from_query('SELECT id FROM veranstaltung ORDER BY id LIMIT 1');
+if ($vvz_rp_rel_id) {
+	rquery('INSERT INTO raumplanung_relevante_daten_geaendert (veranstaltung_id, veranstaltung_aenderung, raumplanung_aenderung) VALUES (' . esc($vvz_rp_rel_id) . ', NOW(), NOW()) ON DUPLICATE KEY UPDATE veranstaltung_aenderung=NOW(), raumplanung_aenderung=NOW()');
+	veranstaltung_raumplanungsrelevante_daten_geupdatet($vvz_rp_rel_id);
+	rquery('DELETE FROM raumplanung_relevante_daten_geaendert WHERE veranstaltung_id = ' . esc($vvz_rp_rel_id));
+}
 
 /* get_sws HTML time range branch */
 $vvz_sws = get_sws('1-2', 'jede Woche');
@@ -99,6 +147,16 @@ rquery('DELETE FROM veranstaltung_metadaten WHERE veranstaltung_id = ' . esc($vv
 rquery('DELETE FROM einzelne_termine WHERE veranstaltung_id = ' . esc($vvz_meta_vid));
 rquery('DELETE FROM veranstaltung_nach_bezuegetypen WHERE veranstaltung_id = ' . esc($vvz_meta_vid));
 rquery('DELETE FROM veranstaltung WHERE id = ' . esc($vvz_meta_vid));
+
+/* set_login_data with nonexistent institute rewrites user institute */
+if (isset($GLOBALS['logged_in_data'])) {
+	$vvz_saved_user_inst = get_single_row_from_query('SELECT institut_id FROM users WHERE id = 1');
+	rquery('SET FOREIGN_KEY_CHECKS=0');
+	rquery('UPDATE users SET institut_id = 999999999 WHERE id = 1');
+	rquery('SET FOREIGN_KEY_CHECKS=1');
+	set_login_data(array(1, 'Admin', 1, 999999999, 0));
+	rquery('UPDATE users SET institut_id = ' . esc($vvz_saved_user_inst) . ' WHERE id = 1');
+}
 
 /* get_valid_institut with institute id 0 */
 $vvz_old_sql_mode = get_single_row_from_query('SELECT @@SESSION.sql_mode');

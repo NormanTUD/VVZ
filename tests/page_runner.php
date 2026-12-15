@@ -126,11 +126,11 @@ $vvz_import_variant_setup = function(string $variant, string $page_file) use (&$
 	if ($page_file !== 'studienordnung_import.php') return;
 	if (strpos($variant, 'stage:') !== 0) return;
 	$raw_stage = substr($variant, strlen('stage:'));
-	$upload_variants = array('upload','upload_preview','upload_empty','upload_invalid','upload_noajax_empty','upload_noajax_invalid','upload_error_ajax','upload_error_noajax','upload_auto_noajax','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang','upload_invalid_method');
+	$upload_variants = array('upload','upload_preview','upload_empty','upload_invalid','upload_noajax_empty','upload_noajax_invalid','upload_error_ajax','upload_error_noajax','upload_auto_noajax','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang','upload_invalid_method','upload_long_filename_ajax','upload_long_filename_noajax');
 	if (in_array($raw_stage, $upload_variants, true)) {
 		$_GET['stage'] = 'upload';
 	}
-	$is_ajax = in_array($raw_stage, array('upload','upload_preview','upload_empty','upload_invalid','upload_error_ajax'), true);
+	$is_ajax = in_array($raw_stage, array('upload','upload_preview','upload_empty','upload_invalid','upload_error_ajax','upload_long_filename_ajax'), true);
 	if ($raw_stage === 'upload' || strpos($raw_stage, 'upload_') === 0) {
 		if ($is_ajax) $_GET['ajax'] = '1';
 		else unset($_GET['ajax']);
@@ -143,7 +143,8 @@ $vvz_import_variant_setup = function(string $variant, string $page_file) use (&$
 			file_put_contents($invalid, 'not a pdf');
 			$_FILES['pdf'] = array('error' => UPLOAD_ERR_OK, 'tmp_name' => $invalid, 'name' => 'invalid.txt');
 		} else {
-			$_FILES['pdf'] = array('error' => UPLOAD_ERR_OK, 'tmp_name' => $fixture, 'name' => 'reqtest.pdf');
+			$fname = (strpos($raw_stage, 'upload_long_filename') === 0) ? str_repeat('a', 600) . '.pdf' : 'reqtest.pdf';
+			$_FILES['pdf'] = array('error' => UPLOAD_ERR_OK, 'tmp_name' => $fixture, 'name' => $fname);
 		}
 		$_POST['soi_extract_method'] = ($raw_stage === 'upload_invalid_method' ? 'bogus' : (strpos($raw_stage, 'upload_error') === 0 ? 'xml' : 'auto'));
 		$_POST['soi_institut'] = ($raw_stage === 'upload_no_institut' ? '' : 1);
@@ -160,7 +161,7 @@ $vvz_import_variant_setup = function(string $variant, string $page_file) use (&$
 		$_POST['create_pruefungsnummern'] = 1;
 		$vvz_import_fake_mode = (strpos($raw_stage, 'upload_error') === 0 ? 'xml_single' : 'normal');
 	}
-	$existing_stages = array('detail','detail_bad','download','download_bad','download_legacy','analyze','analyze_bad','analyze_cached','analyze_cached_nocount','debug_text','cross_validate','cross_validate_bad','preview','preview_nosession','commit','commit_bad','commit_v2','commit_v2_array','commit_v2_newstg','commit_v2_nostg','commit_v2_bad','commit_v2_bare','commit_v2_badmodules','page_image','page_image_small','page_image_large','page_image_missing','page_image_fail');
+	$existing_stages = array('detail','detail_bad','download','download_bad','download_legacy','analyze','analyze_bad','analyze_cached','analyze_cached_nocount','debug_text','cross_validate','cross_validate_bad','cross_validate_tmpfail','preview','preview_nosession','commit','commit_bad','commit_v2','commit_v2_array','commit_v2_newstg','commit_v2_nostg','commit_v2_bad','commit_v2_bare','commit_v2_badmodules','page_image','page_image_small','page_image_large','page_image_missing','page_image_fail');
 	if (in_array($raw_stage, $existing_stages, true)) {
 		$real_stage = $raw_stage;
 		if (strpos($raw_stage, 'download_') === 0) $real_stage = 'download';
@@ -255,7 +256,7 @@ $vvz_import_variant_setup = function(string $variant, string $page_file) use (&$
 			else $_GET['size'] = 'medium';
 			$vvz_import_fake_mode = ($raw_stage === 'page_image_fail' ? 'no_png' : 'normal');
 		}
-		if (in_array($raw_stage, array('upload','upload_preview','upload_auto_noajax','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang','upload_invalid_method','upload_error_ajax','upload_error_noajax','analyze','cross_validate','debug_text'), true)) {
+		if (in_array($raw_stage, array('upload','upload_preview','upload_auto_noajax','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang','upload_invalid_method','upload_error_ajax','upload_error_noajax','analyze','cross_validate','cross_validate_tmpfail','debug_text'), true)) {
 			if ($vvz_import_fake_mode === '') $vvz_import_fake_mode = 'normal';
 		}
 	}
@@ -638,6 +639,17 @@ register_shutdown_function(function () {
 });
 
 chdir(dirname($page));
+if($page_file === 'studienordnung_import.php' && $variant === 'stage:cross_validate_tmpfail') {
+	$vvz_ro_dir = sys_get_temp_dir() . '/vvz-ro-cv-' . getmypid();
+	@mkdir($vvz_ro_dir, 0777, true);
+	@chmod($vvz_ro_dir, 0555);
+	putenv('TMPDIR=' . $vvz_ro_dir);
+	chdir($vvz_ro_dir);
+	register_shutdown_function(function () use ($vvz_ro_dir) {
+		@chmod($vvz_ro_dir, 0755);
+		@rmdir($vvz_ro_dir);
+	});
+}
 ob_start();
 $status = 'OK';
 try {

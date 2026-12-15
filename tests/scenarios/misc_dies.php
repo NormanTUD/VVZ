@@ -30,4 +30,6 @@ if($variant === 'discordian_invalid') {
 	get_spalte('missing', array(), array());
 } else if($variant === 'get_spalte_no_alt') {
 	get_spalte('x', array('x' => array('nr' => null, 'optional' => 0)), array());
+} else if($variant === 'add_output_no_name') {
+	add_to_output('', 'x');
 }

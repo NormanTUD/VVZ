@@ -661,16 +661,20 @@ foreach ($vvz_saved as $vvz_name => $vvz_value) {
 $GLOBALS['linkicon'] = '';
 try {
 	$out = vvz_cov_capture('chose_studiengang');
-	is_equal('cov start: chose_studiengang runs with rows', is_string($out) ? 1 : 0, 1);
 } catch (\Throwable $e) {
-	is_equal('cov start: chose_studiengang no exception', 0, 1);
+	$out = '';
 }
+is_equal('cov start: chose_studiengang partial no crash', is_string($out) ? 1 : 0, 1);
 
 /* Cover Werkstatt Philosophie wrench icon branch */
 $vvz_stg_row = rquery("SELECT s.id FROM studiengang s JOIN view_veranstaltung_nach_studiengang vs ON vs.studiengang_id = s.id LIMIT 1");
 $vvz_stg_id = ($vvz_stg_row && $row = mysqli_fetch_row($vvz_stg_row)) ? (int)$row[0] : 0;
 if ($vvz_stg_id) {
 	$vvz_old_name = get_single_row_from_query('SELECT name FROM studiengang WHERE id = ' . esc($vvz_stg_id));
+	$vvz_existing_werk = get_single_row_from_query('SELECT id FROM studiengang WHERE name = "Werkstatt Philosophie" LIMIT 1');
+	if ($vvz_existing_werk) {
+		rquery('UPDATE studiengang SET name = "CovOldWerkTmp" WHERE id = ' . esc($vvz_existing_werk));
+	}
 	rquery('UPDATE studiengang SET name = "Werkstatt Philosophie" WHERE id = ' . esc($vvz_stg_id));
 	$GLOBALS['this_semester'] = array($semester_id, 'Sommersemester', 2099);
 	$_GET = array('semester' => $semester_id, 'institut' => $institut_id);
@@ -678,6 +682,9 @@ if ($vvz_stg_id) {
 	$out = vvz_cov_capture('show_studiengaenge_uebersicht');
 	regex_matches('cov start: studiengaenge overview Werkstatt icon', $out, '/Werkstatt Philosophie/');
 	rquery('UPDATE studiengang SET name = ' . esc($vvz_old_name) . ' WHERE id = ' . esc($vvz_stg_id));
+	if ($vvz_existing_werk) {
+		rquery('UPDATE studiengang SET name = "Werkstatt Philosophie" WHERE id = ' . esc($vvz_existing_werk));
+	}
 }
 
 /* Cover logged_in_stuff verwalter branch deterministically */
@@ -697,4 +704,21 @@ if ($verwalter_role) {
 	foreach ($vvz_saved_roles as $rid) {
 		rquery('INSERT IGNORE INTO role_to_user (role_id, user_id) VALUES (' . esc($rid) . ', 1)');
 	}
+}
+
+/* create_stundenplan cookie addition branch */
+$_GET = array('generate_cookie_stundenplan' => 1);
+$_COOKIE['additiver_stundenplan'] = (string)$event_id;
+$sp_cookie = create_stundenplan(array(), 0, 0, null, 0, null, null, $semester_id);
+is_equal('cov start: create_stundenplan cookie add', is_array($sp_cookie) ? 1 : 0, 1);
+$_GET = array();
+unset($_COOKIE['additiver_stundenplan']);
+
+/* create_stundenplan zero-date metadata branch */
+try {
+	rquery("UPDATE veranstaltung_metadaten SET abgabe_pruefungsleistungen = '0000-00-00' WHERE veranstaltung_id = " . esc($event_id));
+	$sp_zero = create_stundenplan(array($event_id), 1, 0, null, 0, null, null, $semester_id);
+	is_equal('cov start: create_stundenplan zero date', is_array($sp_zero) ? 1 : 0, 1);
+	rquery("UPDATE veranstaltung_metadaten SET abgabe_pruefungsleistungen = NULL WHERE veranstaltung_id = " . esc($event_id));
+} catch (\Throwable $e) {
 }

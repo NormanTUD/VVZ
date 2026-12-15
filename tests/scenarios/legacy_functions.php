@@ -44,6 +44,8 @@ create_nachpruefung_liste(1);
 create_pruefungsplan(array(1));
 create_pruefungsplan(array(999));
 /* create_modul_html + vvz helper */
+rquery('CREATE TABLE `studiengang` (`id` int unsigned NOT NULL AUTO_INCREMENT, `name` varchar(100) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8');
+rquery('INSERT INTO studiengang (id,name) VALUES (1,"CovStg")');
 rquery('CREATE TABLE `veranstaltung_nach_modul` (`veranstaltung_id` int unsigned, `modul_id` int unsigned) ENGINE=InnoDB DEFAULT CHARSET=utf8');
 rquery('INSERT INTO veranstaltung_nach_modul VALUES (1,1)');
 ob_start();
@@ -52,12 +54,13 @@ create_modul_html_vvz(1);
 create_modul_html_vvz(0);
 ob_end_clean();
 rquery('CREATE TABLE `veranstaltung_nach_studiengang` (`veranstaltung_id` int unsigned, `studiengang_id` int unsigned) ENGINE=InnoDB DEFAULT CHARSET=utf8');
-rquery('CREATE TABLE `studiengang` (`id` int unsigned NOT NULL AUTO_INCREMENT, `name` varchar(100) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8');
-rquery('INSERT INTO studiengang (id,name) VALUES (1,"CovStg")');
 rquery('INSERT INTO veranstaltung_nach_studiengang VALUES (1,1)');
 ob_start();
 create_studiengang_html_vvz(1);
 ob_end_clean();
+/* duplicate ignored create_pruefung -> inserted_id 0 branch */
+rquery('ALTER TABLE `pruefung` ADD UNIQUE KEY `cov_unique` (`veranstaltung_id`,`pruefungsnummer`)');
+create_pruefung(1, 1, 'CovExamDup', 'CovPN1x', '2099-01-01', '1', 1);
 /* cleanup */
 rquery('USE `startpage`');
 rquery('DROP DATABASE IF EXISTS `'.$db.'`');
