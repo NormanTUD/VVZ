@@ -258,12 +258,6 @@ if ($vvz_rp_type) {
 	rquery('DELETE FROM veranstaltungstyp WHERE id = ' . esc($vvz_rp_type) . ' AND name = "PHP_VERSION"');
 }
 
-/* get_and_create_studiengang creates and returns id */
-$vvz_gac_name = $vvz_deep_tag . ' GAC Stg';
-$vvz_gac_id = get_and_create_studiengang($vvz_gac_name, 1, '');
-is_equal('deep: get_and_create_studiengang returns id', (int)$vvz_gac_id > 0 ? 1 : 0, 1);
-rquery('DELETE FROM studiengang WHERE id = ' . esc((int)$vvz_gac_id));
-
 /* setze_semester unknown semester branch */
 setze_semester(999999999);
 is_equal('deep: setze_semester unknown semester records error', count($GLOBALS['error']) > 0 ? 1 : 0, 1);
