@@ -18,6 +18,10 @@ ErrorDocument 500 /500.php
         DirectoryIndex startseite.php
         RewriteEngine On
 
+        # Test infrastructure and test suite must never be reachable via HTTP.
+        RewriteRule ^tests(/|$) - [F,L,NC]
+        RewriteRule ^testsuite\.php$ - [F,L,NC]
+
         # Dynamische Base-URL ermitteln (funktioniert im Root und in Unterordnern)
         RewriteCond %{REQUEST_URI}::$1 ^(/.*/)([^/]*)::\2$
         RewriteRule ^(.*)$ - [E=BASE:%1]

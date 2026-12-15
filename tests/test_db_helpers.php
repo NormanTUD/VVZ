@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for DB query helpers. These tests assume the database is working.
  * They are designed to be flexible - they don't depend on specific data,

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 	require_once(dirname(__DIR__).'/ical_helpers.php');
 
 	/* Escaping and folding */

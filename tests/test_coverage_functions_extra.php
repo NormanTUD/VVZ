@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Additional coverage tests for functions.php: lookup/cache, HTML helpers,
  * export branches and small validation paths.

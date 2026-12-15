@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for less-tested functions and additional edge cases.
  *

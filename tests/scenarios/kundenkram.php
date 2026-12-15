@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/cli_guard.php';
 $variant = $GLOBALS['scenario_variant'];
 if($variant === 'new_demo_uni') {
 	$_GET['new_demo_uni'] = 1;

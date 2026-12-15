@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/cli_guard.php';
 /*
  * Merge raw Xdebug coverage files and generate a report.
  *

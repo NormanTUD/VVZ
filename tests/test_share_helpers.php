@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 	require_once(dirname(__DIR__).'/share_helpers.php');
 
 	is_equal(

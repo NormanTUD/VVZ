@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 	require_once(dirname(__DIR__).'/usability_helpers.php');
 
 	is_equal('usability: empty value is not set', vvz_value_is_set(''), false);

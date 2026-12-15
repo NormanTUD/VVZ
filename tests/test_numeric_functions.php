@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for numeric, formatting, and conversion functions.
  * Pure functions (no DB dependency).

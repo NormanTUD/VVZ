@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for language-related helper functions.
  * These functions deal with language/country codes and flags.

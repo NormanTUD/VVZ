@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/cli_guard.php';
 $variant = $GLOBALS['scenario_variant'];
 if($variant === 'direct') {
 	$GLOBALS['user_role_id'] = 1;

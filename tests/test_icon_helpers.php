@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for the icon library (emojis.php), HTML helpers, and other
  * small pure functions that don't fit cleanly into the existing

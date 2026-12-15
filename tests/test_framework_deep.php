@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for the testing framework itself.
  * These verify that is_equal, is_unequal, regex_matches, regex_fails, etc. work correctly.

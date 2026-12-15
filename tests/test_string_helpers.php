@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for string helper functions.
  * Pure functions (no DB dependency) that operate on strings.

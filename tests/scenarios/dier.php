@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/cli_guard.php';
 require_once($GLOBALS['scenario_root'].'/functions.php');
 $variant = $GLOBALS['scenario_variant'];
 if($variant === 'logged_debug') {

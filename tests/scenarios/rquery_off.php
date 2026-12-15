@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/cli_guard.php';
 require_once($GLOBALS['scenario_root'].'/functions.php');
 mysqli_report(MYSQLI_REPORT_OFF);
 $variant = $GLOBALS['scenario_variant'];

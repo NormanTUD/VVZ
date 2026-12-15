@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Coverage tests for startseite_functions.php.
  * Exercises public overview, filter, timetable and detail rendering helpers

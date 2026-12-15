@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for kunde (customer) functions from kundenkram.php.
  * These functions are flexible - they test behavior, not specific values.

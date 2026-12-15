@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Additional targeted tests for remaining branches and helpers in
  * functions.php. These run in the DB suite and use a transaction so they do

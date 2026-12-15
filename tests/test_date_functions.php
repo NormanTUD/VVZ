@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for date and time functions.
  * Pure functions (no DB dependency) that operate on date/time values.

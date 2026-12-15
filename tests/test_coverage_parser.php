@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Extra coverage tests for pages/studienordnung_parser.php and
  * pages/studienordnung_persist.php (pure, no PDF tools required).

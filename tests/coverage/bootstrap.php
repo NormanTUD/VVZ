@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/cli_guard.php';
 /*
  * Coverage bootstrap for the VVZ test suite.
  *

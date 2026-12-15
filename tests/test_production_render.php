@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for HTML/form rendering helpers and legacy table helpers.
  *

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 	require_once(dirname(__DIR__).'/qr_helpers.php');
 
 	is_equal('qr: gf exp zero is one', qr_gf_exp(0), 1);

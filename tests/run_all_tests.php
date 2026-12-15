@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Master test runner - includes all test files.
  * Usage: php run_all_tests.php (after testing.php has been included)

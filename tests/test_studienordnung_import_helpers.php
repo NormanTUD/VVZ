@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for the helper functions defined by pages/studienordnung_import.php.
  *

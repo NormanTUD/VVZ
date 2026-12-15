@@ -160,17 +160,19 @@ $vvz_import_variant_setup = function(string $variant, string $page_file) use (&$
 		$_POST['create_pruefungsnummern'] = 1;
 		$vvz_import_fake_mode = (strpos($raw_stage, 'upload_error') === 0 ? 'xml_single' : 'normal');
 	}
-	$existing_stages = array('detail','download','download_bad','download_legacy','analyze','analyze_bad','analyze_cached','analyze_cached_nocount','debug_text','cross_validate','cross_validate_bad','preview','commit','commit_bad','commit_v2','commit_v2_array','commit_v2_newstg','commit_v2_nostg','page_image','page_image_small','page_image_large','page_image_missing','page_image_fail');
+	$existing_stages = array('detail','detail_bad','download','download_bad','download_legacy','analyze','analyze_bad','analyze_cached','analyze_cached_nocount','debug_text','cross_validate','cross_validate_bad','preview','preview_nosession','commit','commit_bad','commit_v2','commit_v2_array','commit_v2_newstg','commit_v2_nostg','commit_v2_bad','commit_v2_bare','commit_v2_badmodules','page_image','page_image_small','page_image_large','page_image_missing','page_image_fail');
 	if (in_array($raw_stage, $existing_stages, true)) {
 		$real_stage = $raw_stage;
 		if (strpos($raw_stage, 'download_') === 0) $real_stage = 'download';
 		if (strpos($raw_stage, 'analyze_') === 0) $real_stage = 'analyze';
 		if (strpos($raw_stage, 'cross_validate_') === 0) $real_stage = 'cross_validate';
-		if (strpos($raw_stage, 'commit_v2_') === 0) $real_stage = 'commit_v2';
+		if (strpos($raw_stage, 'commit_v2') === 0) $real_stage = 'commit_v2';
 		if (strpos($raw_stage, 'page_image_') === 0) $real_stage = 'page_image';
 		if ($raw_stage === 'commit_bad') $real_stage = 'commit';
+		if ($raw_stage === 'detail_bad') $real_stage = 'detail';
+		if ($raw_stage === 'preview_nosession') $real_stage = 'preview';
 		$_GET['stage'] = $real_stage;
-		$bad_id = in_array($raw_stage, array('download_bad','analyze_bad','cross_validate_bad','commit_bad','page_image_missing'), true);
+		$bad_id = in_array($raw_stage, array('detail_bad','download_bad','analyze_bad','cross_validate_bad','commit_bad','commit_v2_bad','page_image_missing'), true);
 		$import_id = 0;
 		if (!$bad_id) {
 			$import_id = get_single_row_from_query("select id from studienordnung_import where filename = 'page-test.pdf' limit 1");
@@ -220,12 +222,15 @@ $vvz_import_variant_setup = function(string $variant, string $page_file) use (&$
 					$_POST['soi_modules_v2'] = json_encode($v2_modules);
 					$_POST['soi_anlage2_v2'] = json_encode(array(array('include' => 1, 'modulnummer' => 'REQ-M2', 'name' => 'Req Modul 2', 'lp' => 5, 'semester' => array(array('semester' => 1, 'sws' => array('2'), 'pl_count' => 1)))));
 				}
+				if ($raw_stage === 'commit_v2_badmodules') {
+					$_POST['soi_modules_v2'] = 123;
+				}
 				if ($raw_stage === 'commit_v2_newstg') {
-					rquery('UPDATE `studienordnung_import` SET `studiengang_id` = 0 WHERE `id` = ' . esc($import_id));
+					rquery('UPDATE `studienordnung_import` SET `studiengang_id` = NULL WHERE `id` = ' . esc($import_id));
 					$_POST['soi_new_studiengang_name'] = 'NeuSoiStg';
 				}
 				if ($raw_stage === 'commit_v2_nostg') {
-					rquery('UPDATE `studienordnung_import` SET `studiengang_id` = 0 WHERE `id` = ' . esc($import_id));
+					rquery('UPDATE `studienordnung_import` SET `studiengang_id` = NULL WHERE `id` = ' . esc($import_id));
 				}
 			}
 		}
@@ -253,6 +258,9 @@ $vvz_import_variant_setup = function(string $variant, string $page_file) use (&$
 		if (in_array($raw_stage, array('upload','upload_preview','upload_auto_noajax','upload_preview_noajax','upload_existing_noajax','upload_no_institut','upload_no_studiengang','upload_invalid_method','upload_error_ajax','upload_error_noajax','analyze','cross_validate','debug_text'), true)) {
 			if ($vvz_import_fake_mode === '') $vvz_import_fake_mode = 'normal';
 		}
+	}
+	if ($raw_stage === 'bogus') {
+		$_GET['stage'] = 'bogus';
 	}
 	if ($raw_stage === 'list_rows') {
 		$_GET['stage'] = 'list';

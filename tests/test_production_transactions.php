@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Tests for production functions that manage their own transactions
  * (start_transaction / commit / rollback) and therefore cannot be exercised

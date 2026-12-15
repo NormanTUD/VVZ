@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cli_guard.php';
 /*
  * Additional coverage tests for functions.php (reachable branches that are not
  * already exercised by the other production test files).

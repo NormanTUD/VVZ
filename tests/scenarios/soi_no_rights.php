@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/cli_guard.php';
 require_once($GLOBALS['scenario_root'].'/functions.php');
 start_transaction();
 $GLOBALS['logged_in_user_id'] = 1;
