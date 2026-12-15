@@ -70,6 +70,11 @@ $seed_queries = array(
 	"INSERT IGNORE INTO `users` (`id`, `username`, `password_sha256`, `salt`, `dozent_id`, `institut_id`, `accepted_public_data`) VALUES (1, 'Admin', '" . $dbh->real_escape_string($password_hash) . "', '" . $dbh->real_escape_string($salt) . "', 1, 1, '0')",
 	"INSERT IGNORE INTO `role_to_user` (`role_id`, `user_id`) VALUES (1, 1)",
 	"INSERT IGNORE INTO `page` (`id`, `name`, `file`, `show_in_navigation`, `parent`, `show_in_startpage`) VALUES (1, 'Accounts', 'accounts.php', '1', NULL, 1)",
+	"INSERT IGNORE INTO `role_to_user` (`role_id`, `user_id`) VALUES (1, 1)",
+	"INSERT IGNORE INTO `role` (`id`, `name`, `beschreibung`) VALUES (2, 'Dozent', 'ReqTest')",
+	"INSERT IGNORE INTO `users` (`id`, `username`, `password_sha256`, `salt`, `dozent_id`, `institut_id`, `accepted_public_data`) VALUES (2, 'ReqDoz', '" . $dbh->real_escape_string($password_hash) . "', '" . $dbh->real_escape_string($salt) . "', NULL, 1, '1')",
+	"INSERT IGNORE INTO `role_to_user` (`role_id`, `user_id`) VALUES (2, 2)",
+	"INSERT IGNORE INTO `session_ids` (`id`, `session_id`, `user_id`) VALUES (2, 'reqtest-session-role2', 2)",
 	"INSERT IGNORE INTO `role_to_page` (`role_id`, `page_id`) VALUES (1, 1)",
 	"INSERT IGNORE INTO `page` (`id`, `name`, `file`, `show_in_navigation`, `parent`, `show_in_startpage`) VALUES (2, 'Bereiche', 'bereiche.php', '1', NULL, 1)",
 	"INSERT IGNORE INTO `page` (`id`, `name`, `file`, `show_in_navigation`, `parent`, `show_in_startpage`) VALUES (3, 'Gebaeude', 'gebaeude.php', '1', NULL, 1)",
@@ -120,6 +125,7 @@ for ($pass = 0; $pass < 3; $pass++) {
 }
 req_query($dbh, 'CREATE OR REPLACE VIEW `view_user_session_id` AS SELECT `s`.`id` AS `session_id_id`, `u`.`id` AS `user_id`, `s`.`session_id` AS `session_id`, `s`.`creation_time` AS `creation_time`, `u`.`username` AS `username`, `u`.`dozent_id` AS `dozent_id`, `u`.`institut_id` AS `institut_id`, `u`.`enabled` AS `enabled`, `u`.`accepted_public_data` AS `accepted_public_data` FROM `users` `u` LEFT JOIN `session_ids` `s` ON `s`.`user_id` = `u`.`id`');
 req_query($dbh, 'CREATE OR REPLACE VIEW `view_account_to_role_pages` AS SELECT `p`.`id` AS `page_id`, `p`.`name` AS `name`, `p`.`file` AS `file`, `ru`.`user_id` AS `user_id`, `p`.`show_in_navigation` AS `show_in_navigation`, `p`.`parent` AS `parent` FROM `role_to_user` `ru` JOIN `role_to_page` `rp` ON `rp`.`role_id` = `ru`.`role_id` JOIN `page` `p` ON `p`.`id` = `rp`.`page_id`');
+req_query($dbh, "INSERT INTO vvz_global.kundendaten (anrede, universitaet, name, ort, plz, strasse, dbname, urlname, plan_id, personalized) VALUES ('Hallo','ReqUni','Req','Ort','1','Str','".$dbh->real_escape_string($clone_db)."','reqtest',1,1) ON DUPLICATE KEY UPDATE personalized=1, plan_id=1");
 $dbh->query('SET FOREIGN_KEY_CHECKS=1');
 if (getenv('VVZ_REQUEST_DEBUG') === '1') {
 	$r = req_query($dbh, "SELECT COUNT(*) FROM view_user_session_id WHERE session_id = 'reqtest-session'");
@@ -169,7 +175,8 @@ $extra_variants = array(
 	'neue_pruefung_empty', 'pruefung_create', 'faq_create',
 	'csv_bereiche', 'csv_bereiche_empty', 'csv_gebaeude',
 	'logo_upload', 'logo_upload_invalid', 'delete_logo_no_id',
-	'update_setting_save', 'update_setting_reset'
+	'update_setting_save', 'update_setting_reset',
+	'csv_bereiche_forbidden', 'csv_gebaeude_forbidden', 'csv_gebaeude_empty', 'csv_gebaeude_abk_only', 'dozent_wizard_duplicate', 'product_update'
 );
 $variants = array_values(array_unique(array_merge($variants, $extra_variants)));
 if(getenv('VVZ_REQUEST_ONLY')) {
@@ -183,8 +190,24 @@ $failures = 0;
 foreach ($variants as $variant) {
 	/* Restore core auth/page seed rows before every variant; earlier variants
 	 * may legitimately delete/update them while testing destructive paths. */
+	$restore_queries = array(
+		"UPDATE `role` SET `name` = 'Administrator', `beschreibung` = 'ReqTest' WHERE `id` = 1",
+		"UPDATE `role` SET `name` = 'Dozent', `beschreibung` = 'ReqTest' WHERE `id` = 2",
+		"UPDATE `users` SET `username` = 'Admin', `enabled` = '1', `dozent_id` = 1, `institut_id` = 1, `accepted_public_data` = '0' WHERE `id` = 1",
+		"DELETE FROM `role_to_user` WHERE `user_id` = 1",
+		"INSERT IGNORE INTO `role_to_user` (`role_id`, `user_id`) VALUES (1, 1)",
+		"UPDATE `page` SET `name` = 'Accounts', `file` = 'accounts.php', `show_in_navigation` = '1', `parent` = NULL, `show_in_startpage` = 1 WHERE `id` = 1",
+		"UPDATE `page` SET `name` = 'Bereiche', `file` = 'bereiche.php', `show_in_navigation` = '1', `parent` = NULL, `show_in_startpage` = 1 WHERE `id` = 2",
+		"UPDATE `page` SET `name` = 'Gebaeude', `file` = 'gebaeude.php', `show_in_navigation` = '1', `parent` = NULL, `show_in_startpage` = 1 WHERE `id` = 3",
+		"UPDATE `page` SET `name` = 'Veranstaltung', `file` = 'veranstaltung.php', `show_in_navigation` = '1', `parent` = NULL, `show_in_startpage` = 1 WHERE `id` = 4",
+		"INSERT IGNORE INTO `session_ids` (`id`, `session_id`, `user_id`) VALUES (1, 'reqtest-session', 1)",
+		"INSERT IGNORE INTO `session_ids` (`id`, `session_id`, `user_id`) VALUES (2, 'reqtest-session-role2', 2)",
+	);
 	foreach ($seed_queries as $seed_sql) {
 		req_query($dbh, $seed_sql);
+	}
+	foreach ($restore_queries as $restore_sql) {
+		req_query($dbh, $restore_sql);
 	}
 	$command = 'timeout 90 ' . escapeshellarg(PHP_BINARY)
 		. ' -d auto_prepend_file=' . escapeshellarg(__DIR__ . '/coverage/bootstrap.php')
@@ -209,6 +232,7 @@ foreach ($variants as $variant) {
 
 if(getenv('VVZ_REQUEST_KEEP') !== '1') {
 	req_query($dbh, 'DROP DATABASE IF EXISTS `' . $clone_db . '`');
+	req_query($dbh, "DELETE FROM vvz_global.kundendaten WHERE dbname = '" . $dbh->real_escape_string($clone_db) . "'");
 	$dbh->select_db($source_db);
 }
 

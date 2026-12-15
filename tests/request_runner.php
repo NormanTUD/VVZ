@@ -364,6 +364,26 @@ switch ($variant) {
 	case 'update_setting_reset':
 		$_POST = array('update_setting' => 1, 'reset_setting' => 1, 'name' => 'x11_debugging_mode');
 		break;
+	case 'csv_bereiche_forbidden':
+		$_COOKIE[$cookie_name] = 'reqtest-session-role2';
+		$_POST = array('import_bereiche_from_csv' => 1, 'csv' => "bereich_name\nReqCSV\n");
+		break;
+	case 'csv_gebaeude_forbidden':
+		$_COOKIE[$cookie_name] = 'reqtest-session-role2';
+		$_POST = array('import_gebaeude_from_csv' => 1, 'csv' => "gebaeude_name,gebaeude_abkuerzung\nReqCSVG,RCG\n");
+		break;
+	case 'csv_gebaeude_empty':
+		$_POST = array('import_gebaeude_from_csv' => 1, 'csv' => '');
+		break;
+	case 'csv_gebaeude_abk_only':
+		$_POST = array('import_gebaeude_from_csv' => 1, 'csv' => "gebaeude_name,gebaeude_abkuerzung\n,ReqAbkOnly\n");
+		break;
+	case 'dozent_wizard_duplicate':
+		$_POST = array('dozent_wizard' => 1, 'first_name' => 'Admin', 'last_name' => 'Istrator', 'password' => 'secret', 'titel_id' => 1, 'institut' => 1, 'barrierefrei' => 1);
+		break;
+	case 'product_update':
+		$_GET['product'] = 'pro_faculty';
+		break;
 	case 'delete_confirm':
 		$_POST = array(
 			'id' => 1, 'delete' => 1,

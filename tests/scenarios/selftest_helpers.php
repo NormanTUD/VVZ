@@ -20,4 +20,10 @@ if($variant === 'insert_settings') {
 	rquery('DELETE FROM config');
 	insert_settings();
 	rollback();
+} else if($variant === 'force_reinitialize') {
+	$_GET['force_reinitialize'] = 1;
+	already_initialized('cov_force');
+} else if($variant === 'outer_error') {
+	$GLOBALS['databases'] = 'not-an-array';
+	selftest();
 }
