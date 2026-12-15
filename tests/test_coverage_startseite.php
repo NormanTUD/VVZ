@@ -656,4 +656,45 @@ foreach ($vvz_saved as $vvz_name => $vvz_value) {
 		$GLOBALS[$vvz_name] = $vvz_value;
 	}
 }
-?>
+
+/* Cover chose_studiengang loop with linkicon present */
+$GLOBALS['linkicon'] = '';
+try {
+	$out = vvz_cov_capture('chose_studiengang');
+	is_equal('cov start: chose_studiengang runs with rows', is_string($out) ? 1 : 0, 1);
+} catch (\Throwable $e) {
+	is_equal('cov start: chose_studiengang no exception', 0, 1);
+}
+
+/* Cover Werkstatt Philosophie wrench icon branch */
+$vvz_stg_row = rquery("SELECT s.id FROM studiengang s JOIN view_veranstaltung_nach_studiengang vs ON vs.studiengang_id = s.id LIMIT 1");
+$vvz_stg_id = ($vvz_stg_row && $row = mysqli_fetch_row($vvz_stg_row)) ? (int)$row[0] : 0;
+if ($vvz_stg_id) {
+	$vvz_old_name = get_single_row_from_query('SELECT name FROM studiengang WHERE id = ' . esc($vvz_stg_id));
+	rquery('UPDATE studiengang SET name = "Werkstatt Philosophie" WHERE id = ' . esc($vvz_stg_id));
+	$GLOBALS['this_semester'] = array($semester_id, 'Sommersemester', 2099);
+	$_GET = array('semester' => $semester_id, 'institut' => $institut_id);
+	$GLOBALS['this_institut'] = $institut_id;
+	$out = vvz_cov_capture('show_studiengaenge_uebersicht');
+	regex_matches('cov start: studiengaenge overview Werkstatt icon', $out, '/Werkstatt Philosophie/');
+	rquery('UPDATE studiengang SET name = ' . esc($vvz_old_name) . ' WHERE id = ' . esc($vvz_stg_id));
+}
+
+/* Cover logged_in_stuff verwalter branch deterministically */
+$vvz_saved_roles = array();
+$rr = rquery('SELECT role_id FROM role_to_user WHERE user_id = 1');
+while ($r = mysqli_fetch_row($rr)) $vvz_saved_roles[] = $r[0];
+$verwalter_role = get_role_id('Verwalter');
+if ($verwalter_role) {
+	rquery('DELETE FROM role_to_user WHERE user_id = 1');
+	rquery('INSERT INTO role_to_user (role_id, user_id) VALUES (' . esc($verwalter_role) . ', 1)');
+	$GLOBALS['logged_in_user_id'] = 1;
+	$GLOBALS['user_role_id'] = array(1);
+	$GLOBALS['logged_in_data'] = array(1, 'Admin', 999999);
+	$out = vvz_cov_capture('logged_in_stuff');
+	regex_matches('cov start: logged_in_stuff verwalter deterministic', $out, '/Willkommen, Admin/');
+	rquery('DELETE FROM role_to_user WHERE user_id = 1');
+	foreach ($vvz_saved_roles as $rid) {
+		rquery('INSERT IGNORE INTO role_to_user (role_id, user_id) VALUES (' . esc($rid) . ', 1)');
+	}
+}

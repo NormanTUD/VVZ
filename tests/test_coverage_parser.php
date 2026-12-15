@@ -106,6 +106,7 @@ is_equal('cov parser: parseXmlElements empty text skipped', count($elements), 1)
 is_equal('cov parser: parseXmlElements decoded text', $elements[0]['text'], 'Hallo & Welt');
 $bbox_no_words = $ex->parseBboxHtml('<page width="10" height="10"><foo/></page>');
 is_equal('cov parser: parseBboxHtml page without words', $bbox_no_words, array());
+is_equal('cov parser: parseBboxHtml no page tags', $ex->parseBboxHtml('<html><body>nothing</body></html>'), array());
 
 /* ============================================================ */
 /* parseCover extra patterns                                     */

@@ -32,6 +32,15 @@ if($variant === 'direct') {
 		$_GET['page'] = 'abc';
 		unset($GLOBALS['this_page_number'], $GLOBALS['submenu_id']);
 		include($GLOBALS['scenario_root'].'/hinweise.php');
+	} else if($variant === 'admin_no_page') {
+		$GLOBALS['user_role_id'] = 1;
+		$GLOBALS['logged_in_user_id'] = 1;
+		$GLOBALS['memoize'] = array();
+		$GLOBALS['user_role_cache'] = array();
+		$_SERVER['SCRIPT_NAME'] = '/admin.php';
+		$_GET = array();
+		unset($GLOBALS['this_page_number'], $GLOBALS['submenu_id']);
+		include($GLOBALS['scenario_root'].'/hinweise.php');
 	} else {
 		$GLOBALS['user_role_id'] = 999999;
 		$GLOBALS['logged_in_user_id'] = 1;

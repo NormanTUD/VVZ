@@ -58,3 +58,23 @@ is_equal("discordian: MakeDay Feb 29 day", $vvz_st_tibs->day, 60);
 $vvz_string = @(string) $vvz_make;
 is_equal("discordian: __toString returns string", is_string($vvz_string) ? 1 : 0, 1);
 is_equal("discordian: __toString starts with Today is", strpos($vvz_string, 'Today is ') === 0 ? 1 : 0, 1);
+
+/* Private Convert method branches */
+$vvz_ref = new ReflectionMethod('PHPDiscordianDate', 'Convert');
+$vvz_ref->setAccessible(true);
+$vvz_conv_leap_tibs = $vvz_ref->invoke($vvz_ddate, 59, 2020);
+is_equal('discordian: Convert leap year day 59 -> -1', $vvz_conv_leap_tibs->day, -1);
+$vvz_conv_leap_after = $vvz_ref->invoke($vvz_ddate, 80, 2020);
+is_equal('discordian: Convert leap year day 80 shifts and wraps season', $vvz_conv_leap_after->day, 6);
+is_equal('discordian: Convert leap year day 80 season', $vvz_conv_leap_after->season, 1);
+$vvz_conv_many = $vvz_ref->invoke($vvz_ddate, 200, 2017);
+is_equal('discordian: Convert advances season', $vvz_conv_many->season >= 1 ? 1 : 0, 1);
+is_equal('discordian: Convert yday preserved', $vvz_conv_many->yday, 200);
+
+/* MakeDay St. Tib's day branch (YOLD year%4==2) */
+$vvz_tibs = $vvz_ddate->MakeDay(2, 29, 2020);
+is_equal('discordian: MakeDay returns object for leap date', is_object($vvz_tibs) ? 1 : 0, 1);
+$vvz_leap59 = $vvz_ddate->MakeDay(2, 28, 2020);
+is_equal('discordian: MakeDay leap day==59 becomes -1', $vvz_leap59->day, -1);
+$vvz_leap61 = $vvz_ddate->MakeDay(3, 1, 2020);
+is_equal('discordian: MakeDay leap day>59 shifts', $vvz_leap61->day, 60);
