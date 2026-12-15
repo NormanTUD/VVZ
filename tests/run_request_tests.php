@@ -172,11 +172,20 @@ $extra_variants = array(
 	'update_setting_save', 'update_setting_reset'
 );
 $variants = array_values(array_unique(array_merge($variants, $extra_variants)));
+if(getenv('VVZ_REQUEST_ONLY')) {
+	$only = array_map('trim', explode(',', getenv('VVZ_REQUEST_ONLY')));
+	$variants = array_values(array_intersect($variants, $only));
+}
 // Run destructive scenarios last so they cannot remove the login session
 // needed by the auto-generated dispatcher scenarios.
 $variants[] = 'deletes';
 $failures = 0;
 foreach ($variants as $variant) {
+	/* Restore core auth/page seed rows before every variant; earlier variants
+	 * may legitimately delete/update them while testing destructive paths. */
+	foreach ($seed_queries as $seed_sql) {
+		req_query($dbh, $seed_sql);
+	}
 	$command = 'timeout 90 ' . escapeshellarg(PHP_BINARY)
 		. ' -d auto_prepend_file=' . escapeshellarg(__DIR__ . '/coverage/bootstrap.php')
 		. ' ' . escapeshellarg(__DIR__ . '/request_runner.php')
@@ -198,8 +207,10 @@ foreach ($variants as $variant) {
 	}
 }
 
-req_query($dbh, 'DROP DATABASE IF EXISTS `' . $clone_db . '`');
-$dbh->select_db($source_db);
+if(getenv('VVZ_REQUEST_KEEP') !== '1') {
+	req_query($dbh, 'DROP DATABASE IF EXISTS `' . $clone_db . '`');
+	$dbh->select_db($source_db);
+}
 
 print "\n--- Request dispatcher summary ---\n";
 print 'Scenarios: ' . count($variants) . "\n";

@@ -163,6 +163,9 @@ if($scenario_files) {
 		if($scenario_source !== false && preg_match_all('/\$GLOBALS\[\'scenario_variant\'\]\s*===?\s*[\'"]([a-zA-Z0-9_]+)[\'"]/', $scenario_source, $vm2)) {
 			$variants = array_values(array_unique(array_merge($variants, $vm2[1])));
 		}
+		if($scenario_source !== false && preg_match_all('/\bcase\s+[\'"]([a-zA-Z0-9_]+)[\'"]\s*:/', $scenario_source, $vm3)) {
+			$variants = array_values(array_unique(array_merge($variants, $vm3[1])));
+		}
 		foreach($variants as $variant) {
 			$command = 'timeout ' . $timeout_seconds . ' ' . escapeshellarg(PHP_BINARY)
 				. ' -d auto_prepend_file=' . escapeshellarg(__DIR__ . '/coverage/bootstrap.php')

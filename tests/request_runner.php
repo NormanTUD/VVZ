@@ -424,6 +424,9 @@ try {
 	$status = 'EXCEPTION: ' . get_class($e) . ': ' . $e->getMessage();
 }
 $output = ob_get_clean();
+if (getenv('VVZ_REQUEST_DEBUG2')) {
+	fwrite(STDERR, "DBG user_role_id=" . var_export($GLOBALS['user_role_id'] ?? null, true) . " logged_id=" . var_export($GLOBALS['logged_in_user_id'] ?? null, true) . " logged=" . var_export($GLOBALS['logged_in'] ?? null, true) . " pid=" . var_export(get_page_id_by_filename('bereiche.php'), true) . " rights=" . var_export(check_page_rights_role_id(get_page_id_by_filename('bereiche.php'), 1, 0), true) . "\n");
+}
 if ($variant === 'baseline') {
 	fwrite(STDERR, "DEBUG logged_in=" . (isset($GLOBALS['logged_in']) ? $GLOBALS['logged_in'] : 'unset') . " dbname=" . (isset($GLOBALS['dbname']) ? $GLOBALS['dbname'] : 'unset') . "\n");
 }

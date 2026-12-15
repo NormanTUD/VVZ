@@ -3,6 +3,7 @@ require_once dirname(__DIR__) . '/cli_guard.php';
 $variant = $GLOBALS['scenario_variant'];
 if($variant === 'new_demo_uni') {
 	$_GET['new_demo_uni'] = 1;
+	$GLOBALS['selftest_already_done'] = 1;
 	require_once($GLOBALS['scenario_root'].'/functions.php');
 } else {
 	require_once($GLOBALS['scenario_root'].'/functions.php');
@@ -58,8 +59,10 @@ if($variant === 'new_demo_uni') {
 		get_kunde_db_name();
 	} else if($variant === 'demo_expiry_error') {
 		$GLOBALS['logged_in_user_id'] = 1;
-		$_SERVER['REDIRECT_URL'] = '/v/nonexistent_cov/';
 		start_transaction();
+		$kunde = get_kunde_id_by_db_name($GLOBALS['dbname']);
+		rquery('UPDATE vvz_global.kundendaten SET plan_id = 1 WHERE id = ' . esc($kunde));
+		$_SERVER['REDIRECT_URL'] = '/v/nonexistent_cov/';
 		get_demo_expiry_time();
 	}
 }
