@@ -3878,6 +3878,10 @@ WHERE 1
 
 	function create_bereich ($name) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
+		if($name === null || trim((string) $name) === '') {
+			warning('Der Name des Bereichs darf nicht leer sein.');
+			return;
+		}
 		if(get_single_row_from_query("select count(*) from bereich where name = ".esc($name))) {
 			warning("Der Bereich &raquo;".htmlentities($name ?? "")."&laquo; existierte bereits und wurde nicht neu eingefügt.");
 			return 0;
