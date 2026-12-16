@@ -91,11 +91,27 @@ if (!get_single_row_from_query("SELECT id FROM studiengang WHERE name = " . esc(
 }
 $studiengangId = (int) get_single_row_from_query("SELECT id FROM studiengang WHERE name = " . esc($studiengangName) . " LIMIT 1");
 
+// Sicherstellen, dass auch das Institut des Admin-Benutzers (Demo-Institut)
+// mindestens einen Studiengang hat, damit beim Seitenaufruf keine
+// "noch keine Studiengänge"-Meldung erscheint.
+$adminInstitutId = (int) get_single_row_from_query("SELECT institut_id FROM users WHERE id = 1");
+if (!$adminInstitutId) $adminInstitutId = (int) get_single_row_from_query("SELECT id FROM institut ORDER BY id LIMIT 1");
+$demoStudiengangName = 'E2E Demo Studiengang';
+if (!$adminInstitutId || !get_single_row_from_query("SELECT id FROM studiengang WHERE institut_id = " . esc($adminInstitutId) . " LIMIT 1")) {
+	if ($adminInstitutId) {
+		e2e_sql("INSERT INTO studiengang (name,institut_id,studienordnung,order_key) VALUES (" . esc($demoStudiengangName) . ',' . esc($adminInstitutId) . ",'https://example.org/e2e-demo', 998)");
+	}
+}
+$demoStudiengangId = $adminInstitutId ? (int) get_single_row_from_query("SELECT id FROM studiengang WHERE institut_id = " . esc($adminInstitutId) . " ORDER BY id LIMIT 1") : $studiengangId;
+
 $modulName = 'E2E Modul';
 if (!get_single_row_from_query("SELECT id FROM modul WHERE name = " . esc($modulName) . " AND studiengang_id = " . esc($studiengangId) . " LIMIT 1")) {
 	e2e_sql("INSERT INTO modul (name,studiengang_id,beschreibung,abkuerzung) VALUES (" . esc($modulName) . ',' . esc($studiengangId) . ",'Fake Modul fuer E2E','E2EM')");
 }
 $modulId = (int) get_single_row_from_query("SELECT id FROM modul WHERE name = " . esc($modulName) . " AND studiengang_id = " . esc($studiengangId) . " LIMIT 1");
+if ($demoStudiengangId && !get_single_row_from_query("SELECT id FROM modul WHERE studiengang_id = " . esc($demoStudiengangId) . " LIMIT 1")) {
+	e2e_sql("INSERT INTO modul (name,studiengang_id,beschreibung,abkuerzung) VALUES ('E2E Demo Modul'," . esc($demoStudiengangId) . ",'Demo Modul fuer den Admin-Institutsbereich','E2EDM')");
+}
 
 $fachName = 'E2E Fach';
 e2e_sql("INSERT IGNORE INTO pruefungsnummer_fach (name) VALUES (" . esc($fachName) . ")");
@@ -107,8 +123,24 @@ if (!$ptypeId) {
 	$ptypeId = get_and_create_pruefungstyp($pruefungsTypName);
 }
 $bereichId = (int) get_single_row_from_query("SELECT id FROM bereich ORDER BY id LIMIT 1");
+if (!$bereichId) {
+	e2e_sql("INSERT INTO bereich (name) VALUES ('E2E Bereich')");
+	$bereichId = (int) mysqli_insert_id($GLOBALS['dbh']);
+}
 $veranstaltungstypId = (int) get_single_row_from_query("SELECT id FROM veranstaltungstyp ORDER BY id LIMIT 1");
+if (!$veranstaltungstypId) {
+	e2e_sql("INSERT INTO veranstaltungstyp (name, abkuerzung) VALUES ('E2E Veranstaltungstyp','EVT')");
+	$veranstaltungstypId = (int) mysqli_insert_id($GLOBALS['dbh']);
+}
 $zeitraumId = (int) get_single_row_from_query("SELECT id FROM pruefung_zeitraum ORDER BY id LIMIT 1");
+if (!$zeitraumId) {
+	e2e_sql("INSERT INTO pruefung_zeitraum (name) VALUES ('E2E Zeitraum')");
+	$zeitraumId = (int) mysqli_insert_id($GLOBALS['dbh']);
+}
+if (!get_single_row_from_query("SELECT id FROM pruefungstyp WHERE name = 'Klausur' LIMIT 1")) {
+	e2e_sql("INSERT INTO pruefungstyp (name) VALUES ('Klausur')");
+	$ptypeId = (int) mysqli_insert_id($GLOBALS['dbh']);
+}
 
 $pnCode = 'E2E-PN-1';
 if (!get_single_row_from_query("SELECT id FROM pruefungsnummer WHERE pruefungsnummer = " . esc($pnCode) . " LIMIT 1")) {

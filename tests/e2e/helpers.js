@@ -323,6 +323,9 @@ async function fillAndSubmit(page, formSelector, values, submitText = 'Speichern
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
 	await handlePrivacy(page);
 	await assertNoPhpFailure(page, null, options);
+	const text = await page.locator('body').innerText().catch(() => '');
+	await logPageReaction(page, `fillAndSubmit ${formSelector}`);
+	return text;
 }
 
 function dbCall(payload) {

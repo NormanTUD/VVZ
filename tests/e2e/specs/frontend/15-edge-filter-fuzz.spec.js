@@ -1,16 +1,22 @@
+const crypto = require('crypto');
 const { test, expect } = require('../../fixtures');
 const { assertNoPhpFailure } = require('../../helpers');
 
 test.describe('Frontend: Grenzwerte und Chaos in Query-Parametern', () => {
 	test('zu lange, leere, Unicode-, Steuer- und Zufalls-Strings in Filtern', async ({ page }) => {
 		test.setTimeout(240000);
-		let seed = 0x1234ABCD;
-		const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed; };
 		const randomStr = (len) => {
+			const buf = crypto.randomBytes(len);
 			let s = '';
-			for (let i = 0; i < len; i++) s += String.fromCharCode(1 + (rnd() % 255));
-			return s;
+			for (const b of buf) {
+				let v = b;
+				if (v === 0 || v === 10 || v === 13) v = 1;
+				s += String.fromCharCode(v);
+			}
+			return { s, hex: buf.toString('hex'), len: buf.length };
 		};
+		const rb = randomStr(80);
+		console.log(`[random-bits][frontend] len=${rb.len} hex=${rb.hex}`);
 		const payloads = [
 			'A'.repeat(2000),
 			'',
@@ -19,7 +25,7 @@ test.describe('Frontend: Grenzwerte und Chaos in Query-Parametern', () => {
 			'\u0001\u0002\u0003\u001F',
 			`"'\\<>[]{}()|&$%#@!?*+-_=~^`,
 			'😀𝕳𝖊𝖑𝖑𝖔',
-			randomStr(80),
+			rb.s,
 			'0',
 			'-999999999999999999999'
 		];

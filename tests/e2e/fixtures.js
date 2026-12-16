@@ -208,6 +208,24 @@ const test = base.test.extend({
 	}, { auto: true }],
 	_browserConsole: [async ({ page }, use, testInfo) => {
 		attachConsole(page, testInfo);
+		try {
+			const navLog = process.env.E2E_NAV_LOG || path.resolve(__dirname, '../../e2e-artifacts/page-visits.log');
+			fs.mkdirSync(path.dirname(navLog), { recursive: true });
+			page.on('request', (req) => {
+				try {
+					if (req.isNavigationRequest()) {
+						fs.appendFileSync(navLog, `${new Date().toISOString()}\t${testInfo.title}\t${req.method()} ${req.url()}\n`);
+					}
+				} catch (e) {}
+			});
+			page.on('response', (resp) => {
+				try {
+					if (resp.request().isNavigationRequest()) {
+						fs.appendFileSync(navLog, `${new Date().toISOString()}\t${testInfo.title}\tHTTP ${resp.status()} ${resp.url()}\n`);
+					}
+				} catch (e) {}
+			});
+		} catch (e) {}
 		const headed = process.env.E2E_HEADED === '1';
 		const delay = Number(process.env.E2E_STEP_DELAY || (headed ? 180 : 0));
 		await page.addInitScript((d) => { window.__VVZ_E2E_STEP_DELAY = d; }, delay);

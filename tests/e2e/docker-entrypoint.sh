@@ -63,6 +63,20 @@ export REDIRECT_URL=/v/fakeuni/
 export XDEBUG_MODE=coverage
 chmod -R a+rwX /var/www/html/e2e-artifacts /var/www/html/tests/e2e/generated
 
+generate_coverage_reports() {
+	node js-coverage-report.mjs \
+		--dir="$E2E_JS_COVERAGE_DIR" \
+		--summary=/var/www/html/e2e-artifacts/js-coverage-summary.md \
+		--json=/var/www/html/e2e-artifacts/js-coverage.json || true
+	php /var/www/html/tests/coverage/report.php \
+		--dir="$VVZ_E2E_COVERAGE_DIR" \
+		--js=/var/www/html/e2e-artifacts/js-coverage.json \
+		--summary=/var/www/html/e2e-artifacts/e2e-php-coverage-summary.md \
+		--html=/var/www/html/e2e-artifacts/e2e-php-html/index.html \
+		--json=/var/www/html/e2e-artifacts/e2e-php-coverage.json || true
+	if [ -f /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md ]; then cat /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md; fi
+}
+
 if [ "${E2E_HEADED:-0}" = "1" ]; then
 	export DISPLAY=:99
 	Xtigervnc :99 -geometry 1600x1100 -depth 24 -SecurityTypes None -AlwaysShared -rfbport 5900 -localhost yes >/tmp/tigervnc.log 2>&1 &
@@ -177,6 +191,7 @@ if [ "$STATUS" -ne 0 ]; then
 		echo "--- VNC/TigerVNC logs ---"
 		tail -40 /tmp/tigervnc.log /tmp/websockify.log 2>/dev/null || true
 	fi
+	generate_coverage_reports
 	if [ -d /out ]; then
 		mkdir -p /out
 		cp -r /var/www/html/e2e-artifacts/. /out/ 2>/dev/null || true
@@ -188,19 +203,7 @@ if [ "$STATUS" -ne 0 ]; then
 	exit "$STATUS"
 fi
 
-node js-coverage-report.mjs \
-	--dir="$E2E_JS_COVERAGE_DIR" \
-	--summary=/var/www/html/e2e-artifacts/js-coverage-summary.md \
-	--json=/var/www/html/e2e-artifacts/js-coverage.json || true
-
-php /var/www/html/tests/coverage/report.php \
-	--dir="$VVZ_E2E_COVERAGE_DIR" \
-	--js=/var/www/html/e2e-artifacts/js-coverage.json \
-	--summary=/var/www/html/e2e-artifacts/e2e-php-coverage-summary.md \
-	--html=/var/www/html/e2e-artifacts/e2e-php-html/index.html \
-	--json=/var/www/html/e2e-artifacts/e2e-php-coverage.json || true
-
-if [ -f /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md ]; then cat /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md; fi
+generate_coverage_reports
 
 rm -f /var/www/html/e2e-artifacts/last-failed-test.json /var/www/html/e2e-artifacts/failure-screenshots/last-failed-test.json /var/www/html/e2e-artifacts/resume-db.sql
 if [ -d /out ]; then
