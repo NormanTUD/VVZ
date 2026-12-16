@@ -1,5 +1,6 @@
 const { test, expect } = require('../../fixtures');
-const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup } = require('../../helpers');
+const path = require('path');
+const { meta, login, gotoAdminPage, assertNoPhpFailure, dbLookup } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/';
 
@@ -41,6 +42,13 @@ test.describe('Sicherheits-Hardening und Zugriffsschutz', () => {
 			await assertNoPhpFailure(p);
 			expect(await p.locator('a[href="logout.php"]').count(), 'Nach Logout noch eingeloggt').toBe(0);
 			expect(await p.locator('input[name="password"]').count(), 'Login-Formular nach Logout fehlt').toBeGreaterThan(0);
+
+			// logout.php loescht alle Sessions des Admin-Benutzers. Fuer die
+			// nachfolgenden Tests die gemeinsame Auth-Datei neu anmelden.
+			await login(p);
+			await assertNoPhpFailure(p);
+			expect(await p.locator('a[href="logout.php"]').count(), 'Re-Login nach Logout-Test fehlgeschlagen').toBeGreaterThan(0);
+			await ctx.storageState({ path: path.join(__dirname, '../../generated/auth.json') });
 		} finally {
 			await ctx.close();
 		}
