@@ -14,11 +14,78 @@ CHANGED_BASE="${E2E_CHANGED_BASE:-}"
 MAX_INJECTION_REQUESTS="${E2E_MAX_INJECTION_REQUESTS:-}"
 MAX_INJECTION_PARAMS="${E2E_MAX_INJECTION_PARAMS:-}"
 FORCE_BUILD=0
+HELP=0
 PLAY_ARGS=()
 BUILD_ARGS=()
 
+show_help() {
+	cat <<'EOF'
+VVZ E2E Testlauf (Playwright + Docker)
+
+Aufruf:
+  tests/e2e/run-docker.sh [Optionen] [Playwright-Argumente]
+
+Optionen:
+  --headed                      Browser sichtbar im VNC-Control-Fenster starten
+  --backend                     Nur Backend-Specs (Admin/DB/Sicherheit) ausführen
+  --frontend                    Nur Frontend-Specs (Startseite/öffentliche Seiten) ausführen
+  --ci                          Playwright-CI-Modus (kein interaktives Verhalten)
+  --continue_from_failed        Ab dem zuletzt fehlgeschlagenen Test fortsetzen
+  --resume                      Alias für --continue_from_failed
+  --only-failed                 Nur den zuletzt fehlgeschlagenen Test ausführen
+  --changed                     Nur Specs zu geänderten Git-Dateien ausführen
+  --relevant                    Alias für --changed
+  --only-changed                Alias für --changed
+  --changed-base=REF            Git-Basis für --changed (Standard in CI HEAD~1)
+  --max-injection-requests=N    Injektionsmatrix auf N Requests begrenzen (0/all = unbegrenzt, Standard 500)
+  --max-injection-params=N      Injektionsmatrix auf N Parameter begrenzen (0 = unbegrenzt)
+  --rebuild                     Docker-Image neu bauen erzwingen
+  --no-cache                    Docker-Image ohne Build-Cache neu bauen
+  -h, --help                    Diese Hilfe sofort anzeigen und beenden
+  --keep-open                   Container/VNC nach dem Lauf offen halten (Button "Testlauf beenden")
+
+Beispiele:
+  tests/e2e/run-docker.sh --headed
+  tests/e2e/run-docker.sh --headed --continue_from_failed
+  tests/e2e/run-docker.sh --headed --only-failed
+  tests/e2e/run-docker.sh --headed --max-injection-requests=100
+  tests/e2e/run-docker.sh --backend --changed
+  tests/e2e/run-docker.sh --headed --keep-open
+  tests/e2e/run-docker.sh -- /path/to/spec.js --grep "Testname"
+
+Wichtige Umgebungsvariablen:
+  E2E_OUT_DIR                   Ausgabeverzeichnis (Standard: ./e2e-artifacts)
+  E2E_VNC_PORT                  Host-Port für noVNC/VNC-Control (Standard: 6080)
+  E2E_CONTROL_PORT              Host-Port für Control-Server/HUD (Standard: 6081)
+  E2E_START_DELAY               Startverzögerung des headed Browsers (Sekunden, Standard: 5)
+  E2E_HOLD_SECONDS              Nachlaufzeit im headed Modus (Sekunden, Standard: 30)
+  E2E_KEEP_OPEN=1               Container nach Lauf offen halten
+  E2E_SKIP_BUILD=1              Vorhandenes Docker-Image verwenden
+  E2E_SLOW_MO                   Slow-Motion-Ms pro Aktion (Standard headed: 15)
+  E2E_STEP_DELAY                Verzögerung pro Schritt in Ms (Standard headed: 15)
+  E2E_VIDEO=1                   Videoaufzeichnung bei Fehlschlag aktivieren
+  E2E_TRACE=1                   Trace-Aufzeichnung bei Fehlschlag aktivieren
+  E2E_JS_COVERAGE_ALL=1         JS-Coverage auch für Backend-Specs sammeln
+  E2E_MAX_INJECTION_REQUESTS    Entspricht --max-injection-requests
+  E2E_MAX_INJECTION_PARAMS      Entspricht --max-injection-params
+  E2E_INJECTION_CONCURRENCY     Parallele Injektions-Requests (Standard: 10)
+  E2E_INJECTION_SAMPLES_PER_GROUP  Vertreter pro dynamischem Parameter-Muster (Standard: 2)
+  E2E_DEBUG_LOGS=1              Apache-/VNC-Logs bei Fehlern ausgeben
+  E2E_VERBOSE_LOGS=1            Ausführlichere Testdiagnosen
+  E2E_VERBOSE_CONSOLE=1         Zusätzliche Browser-Konsolenlogs
+  E2E_SKIP_TLS_EXTERNAL=1       Externen TLS-Check überspringen
+  E2E_TLS_HOST / E2E_TLS_PORT / E2E_TLS_TIMEOUT / E2E_TLS_REQUIRED
+                                Parameter für den TLS-Audit-Test
+
+Hinweis:
+  Unbekannte Argumente werden direkt an `playwright test` weitergegeben,
+  z. B. Spec-Pfade, --grep, --max-failures oder --list.
+EOF
+}
+
 for arg in "$@"; do
 	case "$arg" in
+		-h|--help) HELP=1 ;;
 		--headed) HEADED=1; PLAY_ARGS+=("$arg") ;;
 		--ci) PLAY_ARGS+=("$arg") ;;
 		--frontend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "frontend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=frontend; SEEN_SCOPE=frontend ;;
@@ -35,6 +102,11 @@ for arg in "$@"; do
 		*) PLAY_ARGS+=("$arg") ;;
 	esac
 done
+
+if [ "$HELP" = "1" ]; then
+	show_help
+	exit 0
+fi
 
 mkdir -p "$OUT"
 if [ "${E2E_CHANGED:-0}" = "1" ]; then CHANGED=1; fi
