@@ -1,5 +1,5 @@
 const { test, expect } = require('../fixtures');
-const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure } = require('../helpers');
+const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, hasControlValue } = require('../helpers');
 
 async function bodyText(page) {
 	return page.locator('body').innerText().catch(() => '');
@@ -21,7 +21,7 @@ async function testSimpleEditCrud(page, file, config) {
 	const okText = await bodyText(page);
 	expect(okText, `Expected success for ${file}`).toMatch(new RegExp(config.valid.expect, 'i'));
 	if (config.valid.marker) {
-		expect(okText).toContain(config.valid.marker);
+		expect(await hasControlValue(page, config.valid.marker), `Marker ${config.valid.marker} nicht im Formularfeld sichtbar (${file})`).toBe(true);
 	}
 	if (config.duplicate) {
 		await gotoAdminPage(page, file);
@@ -123,7 +123,7 @@ test.describe('Admin: falsche und richtige Eingaben', () => {
 		await gotoAdminPage(page, 'faq.php');
 		await fillAndSubmit(page, createForm, { frage: `E2E Frage ${stamp}`, antwort: `E2E Antwort ${stamp}`, wie_oft_gestellt: '3' });
 		const text = await bodyText(page);
-		expect(text).toContain(`E2E Frage ${stamp}`);
+		expect(await hasControlValue(page, `E2E Frage ${stamp}`), 'Neue FAQ-Frage nicht im Formular sichtbar').toBe(true);
 	});
 
 	test('Rollen: Duplikat und korrekt', async ({ page }) => {
@@ -143,7 +143,7 @@ test.describe('Admin: falsche und richtige Eingaben', () => {
 		if (await cb.count()) await cb.check();
 		await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }).catch(() => null), newRoleForm2.locator('input[type="submit"]').first().click()]);
 		const text = await bodyText(page);
-		expect(text).toContain(`E2E Rolle ${stamp}`);
+		expect(await hasControlValue(page, `E2E Rolle ${stamp}`), 'Neue Rolle nicht im Formularfeld sichtbar').toBe(true);
 	});
 
 	test('Accounts: korrekter neuer Benutzer', async ({ page }) => {
@@ -164,6 +164,6 @@ test.describe('Admin: falsche und richtige Eingaben', () => {
 		}
 		await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }).catch(() => null), page.locator(`${form} input[type="submit"][value="Speichern"]`).last().click()]);
 		const text = await bodyText(page);
-		expect(text).toContain(user);
+		expect(await hasControlValue(page, user), 'Neuer Benutzer nicht im Formularfeld sichtbar').toBe(true);
 	});
 });

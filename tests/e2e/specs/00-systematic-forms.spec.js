@@ -1,5 +1,5 @@
 const { test, expect } = require('../fixtures');
-const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, collectPageDiagnostics } = require('../helpers');
+const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, collectPageDiagnostics, hasControlValue } = require('../helpers');
 
 const configs = [
 	{ file: 'gebaeude.php', marker: 'E2E Gebäude' },
@@ -179,12 +179,12 @@ for (const cfg of configs) {
 			await assertNoPhpFailure(page);
 			const rows2 = dbLookup(info.table, { [columnFor(second.name)]: editVal });
 			expect(rows2.length, `Edit-DB-Eintrag fehlt für ${cfg.file}`).toBeGreaterThan(0);
-			expect(await page.locator('body').innerText()).toContain(editVal);
+			expect(await hasControlValue(page, editVal), `Editierter Wert ${editVal} ist nach Reload nicht sichtbar (${cfg.file})`).toBe(true);
 			return;
 		}
 		const rows = dbLookup(info.table, { [firstCol]: lookupVal });
 		expect(rows.length, `DB-Eintrag fehlt für ${cfg.file}: ${firstCol}=${lookupVal}; Seite zeigt: ${JSON.stringify((await page.locator('body').innerText()).slice(0, 600))}\n${await collectPageDiagnostics(page, 'DB-Lookup ' + cfg.file)}`).toBeGreaterThan(0);
-		expect(await page.locator('body').innerText()).toContain(lookupVal);
+		expect(await hasControlValue(page, lookupVal), `Angelegter Wert ${lookupVal} ist nach Reload nicht im Formularfeld sichtbar (${cfg.file})`).toBe(true);
 
 		const editVal = `${lookupVal} EDIT`;
 		const editRow = page.locator('tr').filter({ has: page.locator(`input[value="${lookupVal}"]`) }).first();
@@ -200,6 +200,6 @@ for (const cfg of configs) {
 		await assertNoPhpFailure(page);
 		const editedRows = dbLookup(info.table, { [firstCol]: editVal });
 		expect(editedRows.length, `Edit nicht in DB für ${cfg.file}: ${firstCol}=${editVal}; alter Wert ${lookupVal} noch vorhanden? ${JSON.stringify(dbLookup(info.table, { [firstCol]: lookupVal }).length)}\n${await collectPageDiagnostics(page, 'Edit-DB ' + cfg.file)}`).toBeGreaterThan(0);
-		expect(await page.locator('body').innerText()).toContain(editVal);
+		expect(await hasControlValue(page, editVal), `Editierter Wert ${editVal} ist nach Reload nicht im Formularfeld sichtbar (${cfg.file})`).toBe(true);
 	});
 }

@@ -1,5 +1,5 @@
 const { test, expect } = require('../fixtures');
-const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, dbLookup, dbQuery, logPageReaction } = require('../helpers');
+const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, dbLookup, dbQuery, logPageReaction, hasControlValue } = require('../helpers');
 
 async function submitForm(page, formSelector) {
 	const block = page.locator(formSelector).first();
@@ -31,7 +31,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 		const antwort = `E2E Antwort ${stamp}`;
 		await gotoAdminPage(page, 'faq.php');
 		text = await fillAndSubmit(page, form, { frage, antwort, wie_oft_gestellt: '7' });
-		expect(text).toContain(frage);
+		expect(await hasControlValue(page, frage), 'Angelegte FAQ-Frage nicht im Formular sichtbar').toBe(true);
 		let rows = dbLookup('faq', { frage });
 		expect(rows.length).toBeGreaterThan(0);
 		expect(rows[0].antwort).toBe(antwort);
@@ -46,7 +46,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 		await assertNoPhpFailure(page);
 		rows = dbLookup('faq', { antwort: edited });
 		expect(rows.length).toBeGreaterThan(0);
-		expect(await page.locator('body').innerText()).toContain(edited);
+		expect(await hasControlValue(page, edited), 'Editierte FAQ-Antwort nicht im Formular sichtbar').toBe(true);
 	});
 
 	test('API: Text, Email, Textarea – leer, SQLi, valide + DB', async ({ page }) => {
@@ -65,7 +65,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 		const grund = `E2E Grund ${stamp}`;
 		await gotoAdminPage(page, 'api.php');
 		text = await fillAndSubmit(page, form, { ansprechpartner, email, grund });
-		expect(text).toContain(ansprechpartner);
+		expect(await hasControlValue(page, ansprechpartner), 'Angelegter API-Ansprechpartner nicht im Formular sichtbar').toBe(true);
 		const rows = dbLookup('api_auth_codes', { email });
 		expect(rows.length).toBeGreaterThan(0);
 		expect(String(rows[0].grund)).toBe(grund);
@@ -100,7 +100,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 		const cb = userForm.locator('input[name="barrierefrei"]');
 		if (await cb.count()) await cb.check();
 		text = await submitForm(page, form);
-		expect(text).toContain(user);
+		expect(await hasControlValue(page, user), 'Neuer Benutzer nicht im Formular sichtbar').toBe(true);
 		const rows = dbLookup('users', { username: user });
 		expect(rows.length).toBeGreaterThan(0);
 		expect(String(rows[0].barrierefrei)).toBe('1');

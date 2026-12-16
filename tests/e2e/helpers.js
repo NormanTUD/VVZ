@@ -161,6 +161,10 @@ async function logPageReaction(page, context) {
 }
 
 
+async function hasControlValue(page, expected) {
+	return page.evaluate((v) => Array.from(document.querySelectorAll('input, textarea, select')).some((el) => String(el.value) === String(v) || (el.tagName === 'TEXTAREA' && String(el.textContent) === String(v))), expected).catch(() => false);
+}
+
 async function readFormState(page, formSelector) {
 	return page.evaluate((sel) => {
 		const form = document.querySelector(sel);
@@ -326,4 +330,4 @@ function dbQuery(sql) {
 	return res;
 }
 
-module.exports = { pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState };
+module.exports = { pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue };
