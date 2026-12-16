@@ -337,7 +337,7 @@
 
 	// Einzelne Filterparameter müssen Skalare sein; Arrays sind ungültig und
 	// dürfen keine TypeError-/Undefined-Key-Meldungen in der Ansicht erzeugen.
-	foreach (array('semester', 'institut', 'studiengang', 'vltitel', 'dozent', 'gebaeude', 'veranstaltung', 'pruefungsnummer_id', 'bereich', 'opal_zwingend') as $scalar_param) {
+	foreach (array('semester', 'institut', 'studiengang', 'vltitel', 'gebaeude', 'pruefungsnummer_id', 'bereich', 'opal_zwingend') as $scalar_param) {
 		if (isset($_GET[$scalar_param]) && !is_scalar($_GET[$scalar_param])) {
 			unset($_GET[$scalar_param]);
 		}
