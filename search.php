@@ -73,7 +73,7 @@
 	}
 
 	// 3) Dozenten — Admins/Verwalter bekommen alle, normale Dozenten nur sich selbst (über ihre Veranstaltungen ohnehin erreichbar)
-	if($is_verwalter) {
+	if($is_admin || $is_verwalter) {
 		$doz_page_id = get_page_id_by_filename("veranstaltungen.php");
 		$query = 'SELECT `id`, `last_name`, `first_name` FROM `dozent` WHERE `last_name` LIKE '.esc($term_like_safe).' OR `first_name` LIKE '.esc($term_like_safe).' ORDER BY `last_name`, `first_name` LIMIT 25';
 		$result = rquery($query);
