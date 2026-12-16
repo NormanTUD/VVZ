@@ -176,6 +176,7 @@ test.describe('Suchvollständigkeit: automatisch alle DB-Datensätze über Suche
 				if (!ev.name || !ev.semester_id || !ev.institut_id) continue;
 				const metaRows = await dbQuery(`SELECT * FROM veranstaltung_metadaten WHERE veranstaltung_id = ${Number(ev.id)} LIMIT 1`);
 				const evMeta = metaRows[0] || {};
+				if (!evMeta.wochentag || !evMeta.stunde) continue; // Ohne Terminmetadaten nicht in der Startseitenliste
 				const base = `startseite?studiengang=alle&semester=${Number(ev.semester_id)}&institut=${Number(ev.institut_id)}`;
 				const cases = [
 					{ url: `${base}&vltitel=${encodeURIComponent(ev.name)}`, label: 'vltitel exakt' },
