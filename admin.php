@@ -405,7 +405,7 @@ if(!$GLOBALS['logged_in']) {
 							}
 						}
 						$subpage_texts = get_page_info_by_id($subpage_ids);
-						print "<h2>Untermenüs von <i>".get_page_name_by_id(get_get('show_items'))."</i></h2>\n";
+						print "<h2>Untermenüs von <i>".htmlentities((string)(get_page_name_by_id(get_get('show_items')) ?? ''))."</i></h2>\n";
 						$GLOBALS['submenu_id'] = get_get('show_items');
 						include('hinweise.php');
 						print "<ul class='submenu_ul'>\n";
@@ -461,7 +461,7 @@ if(!$GLOBALS['logged_in']) {
 										print get_foreign_key_deleted_data_html($db, $ddb, $dbw);
 									}
 ?>
-									<form method="post" enctype="multipart/form-data" action="<?php print $_SERVER['HTTP_REFERER']; ?>">
+									<form method="post" enctype="multipart/form-data" action="<?php print htmlentities($_SERVER['HTTP_REFERER'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
 <?php
 										foreach ($_POST as $this_post_name => $this_post_value) {
 											if(!is_array($this_post_value)) {

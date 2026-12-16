@@ -6195,7 +6195,7 @@ INSERT INTO
 		$result = rquery($query);
 ?>
 		<div class="input_fields_wrap_modul_<?php print $veranstaltung_id; ?>">
-			<button class="add_field_button_modul" onclick="veranstaltung_id=<?php print $veranstaltung_id; ?>;"><img src="plus.png" /></button>
+			<button class="add_field_button_modul" onclick="veranstaltung_id=<?php print (int)$veranstaltung_id; ?>;"><img src="plus.png" /></button>
 <?php
 			while ($row = mysqli_fetch_row($result)) {
 ?>

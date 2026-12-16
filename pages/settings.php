@@ -29,7 +29,7 @@
 				$description = get_setting_desc($name);
 				$category = get_setting_category($name);
 ?>
-				<form class="update_setting" id="setting_<?php print $name; ?>" method="post" action="<?php print $_SERVER['REQUEST_URI'] ?>">
+				<form class="update_setting" id="setting_<?php print $name; ?>" method="post" action="<?php print htmlentities($_SERVER['REQUEST_URI'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
 <?php
 					if($prev_category != $category) {
 ?>
@@ -93,7 +93,7 @@
 		<br><i>Die Seite ist deaktiviert, weil der x11_debugging_mode aktiv ist</i><br>
 		Geb 1:1 den Text "Ja, ich will Einstellungen aendern" hier ein und drücke Weiter:
 		<form method="get">
-			<input type="hidden" name="page" value="<?php print get_get('page'); ?>" />
+			<input type="hidden" name="page" value="<?php print htmlentities((string)(get_get('page') ?? ''), ENT_QUOTES, 'UTF-8'); ?>" />
 			<input type="text" name="verification_text" value="" />
 			<input type="submit" value="Weiter" />
 		</form>

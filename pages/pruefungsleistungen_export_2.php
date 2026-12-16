@@ -57,7 +57,7 @@
 <?php
 				if($export_html) {
 ?>
-					<input type="button" onclick="set_sperrvermerk_for_semester(<?php print $chosen_semester; ?>)" value="Sperrvermerk setzen?" />
+					<input type="button" onclick="set_sperrvermerk_for_semester(<?php print htmlentities(json_encode((string)($chosen_semester ?? '')), ENT_QUOTES, 'UTF-8'); ?>)" value="Sperrvermerk setzen?" />
 					<input type="submit" value="Diese Liste als Excel-Datei downloaden" />
 <?php
 				} else {

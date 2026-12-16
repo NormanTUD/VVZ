@@ -56,7 +56,7 @@
 <?php
 		} else {
 ?>
-		<i>Bisher gab es keine Verstöße <?php print get_post('id') ? ("des Users <b>".get_user_name(get_post('id'))."</b> ") : ''; ?>beim Versuch, interne Funktionen aufzurufen.</i><br />
+		<i>Bisher gab es keine Verstöße <?php print get_post('id') ? ("des Users <b>".htmle((string)get_user_name(get_post('id')))."</b> ") : ''; ?>beim Versuch, interne Funktionen aufzurufen.</i><br />
 <?php
 		}
 ?>
@@ -98,7 +98,7 @@
 <?php
 		} else {
 ?>
-			<i>Bisher gab es keine Verstöße <?php print get_post('id') ? ("des Users <b>".get_user_name(get_post('id'))."</b> ") : ''; ?>beim Versuch, Seiten aufzurufen.</i><br />
+			<i>Bisher gab es keine Verstöße <?php print get_post('id') ? ("des Users <b>".htmle((string)get_user_name(get_post('id')))."</b> ") : ''; ?>beim Versuch, Seiten aufzurufen.</i><br />
 <?php
 		}
 		if($table_shown) {

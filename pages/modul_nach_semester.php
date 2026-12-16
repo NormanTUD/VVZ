@@ -37,7 +37,7 @@
 <?php
 					while ($row = mysqli_fetch_row($result)) {
 ?>
-						<form method="post" enctype="multipart/form-data" action="admin?page=<?php print $GLOBALS['this_page_number']; ?>&studiengang=<?php print $studiengang; ?>">
+						<form method="post" enctype="multipart/form-data" action="admin?page=<?php print $GLOBALS['this_page_number']; ?>&studiengang=<?php print htmlentities((string)($studiengang ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 							<tr>
 								<input type="hidden" name="modul_nach_semester" value="1" />
 								<input type="hidden" name="modul" value="<?php print $row[1]; ?>" />

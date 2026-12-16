@@ -90,7 +90,7 @@
 				$languages = create_language_array();
 				$bezuege = create_bezuege_array();
 ?>
-				<form method="post" action="admin?page=<?php print $GLOBALS['this_page_number']; ?>&id=<?php print $veranstaltung_id; ?>">
+				<form method="post" action="admin?page=<?php print htmlentities($GLOBALS['this_page_number']); ?>&id=<?php print htmlentities((string)($veranstaltung_id ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 					<button type="submit" disabled style="display: none" aria-hidden="true"></button>
 
 					<table>
@@ -453,7 +453,7 @@
 						$veranstaltungen = create_veranstaltungen_array($GLOBALS['user_role_id'] == 1 ? '' : $valid_to_edit_dozenten, get_get('id'), 100, null, $this_institut_id, 1);
 						if(count($veranstaltungen)) {
 ?>
-						<form method="post" action="admin?page=<?php print $GLOBALS['this_page_number']; ?>&id=<?php print $veranstaltung_id; ?>">
+						<form method="post" action="admin?page=<?php print htmlentities($GLOBALS['this_page_number']); ?>&id=<?php print htmlentities((string)($veranstaltung_id ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 							<p>Beim Kopieren von Prüfungen werden alle eingetragenen Prüfungen gelöscht und die ausgewählten Prüfungsnummern einer anderen Veranstaltung dieser hier zugeordnet. Dies dient dazu, einfach Veranstaltungenseinstellungen zu &raquo;klonen&laquo;.</p>
 <?php
 								usort($veranstaltungen, function($a, $b) {
