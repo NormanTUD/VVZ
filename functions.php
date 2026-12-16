@@ -6373,7 +6373,7 @@ INSERT INTO
 		$veranstaltungen_liste = $stundenplan;
 
 					#0		1		2			3						4		5		6		7		8		9
-		$query = 'SELECT `vm`.`wochentag`, `vm`.`stunde`, `v`.`name`, concat(if(`t`.`abkuerzung` is not null, concat(`t`.`abkuerzung`, " "), ""), `d`.`last_name`, ", ", `d`.`first_name`) as `dozent`, `r`.`id` as `ort`, `vt`.`name`, `vm`.`woche`, `v`.`gebaeude_id`, DATE_FORMAT(`vm`.`erster_termin`, "%d.%m.%Y"), DATE_FORMAT(`vm`.`abgabe_pruefungsleistungen`, "%d.%m.%Y"), `vm`.`veranstaltung_id` FROM `veranstaltung` `v` LEFT JOIN `dozent` `d` ON `d`.`id` = `v`.`dozent_id` LEFT JOIN `raum` `r` ON `v`.`raum_id` = `r`.`id` LEFT JOIN `gebaeude` `g` ON `g`.`id` = `r`.`gebaeude_id` LEFT JOIN `veranstaltungstyp` `vt` ON `v`.`veranstaltungstyp_id` = `vt`.`id` LEFT JOIN `veranstaltung_metadaten` `vm` ON `vm`.`veranstaltung_id` = `v`.`id` LEFT JOIN `titel` `t` ON `t`.`id` = `d`.`titel_id` WHERE 1';
+		$query = 'SELECT `vm`.`wochentag`, `vm`.`stunde`, `v`.`name`, concat(if(`t`.`abkuerzung` is not null, concat(`t`.`abkuerzung`, " "), ""), `d`.`last_name`, ", ", `d`.`first_name`) as `dozent`, `r`.`id` as `ort`, `vt`.`name`, `vm`.`woche`, `v`.`gebaeude_id`, DATE_FORMAT(`vm`.`erster_termin`, "%d.%m.%Y"), DATE_FORMAT(`vm`.`abgabe_pruefungsleistungen`, "%d.%m.%Y"), `vm`.`veranstaltung_id`, `vm`.`hinweis` FROM `veranstaltung` `v` LEFT JOIN `dozent` `d` ON `d`.`id` = `v`.`dozent_id` LEFT JOIN `raum` `r` ON `v`.`raum_id` = `r`.`id` LEFT JOIN `gebaeude` `g` ON `g`.`id` = `r`.`gebaeude_id` LEFT JOIN `veranstaltungstyp` `vt` ON `v`.`veranstaltungstyp_id` = `vt`.`id` LEFT JOIN `veranstaltung_metadaten` `vm` ON `vm`.`veranstaltung_id` = `v`.`id` LEFT JOIN `titel` `t` ON `t`.`id` = `d`.`titel_id` WHERE 1';
 		
 		if (is_array($dozent)) {
 			$query .= ' AND `d`.`id` = '.esc($dozent);
@@ -6457,6 +6457,9 @@ INSERT INTO
 
 				if(isset($row[9]) && !preg_match('/0000$/', $row[9])) {
 					$eintrag .= '<br /><span class="tiny_text">Abgabe Prüfungsleistungen:&nbsp;'.htmle($row[9])."</span>";
+				}
+				if(isset($row[11]) && trim((string)$row[11]) !== '') {
+					$eintrag .= '<br /><span class="tiny_text">Hinweis:&nbsp;'.htmle($row[11])."</span>";
 				}
 
 				if($has_collisions && !$collisions_reported) {
