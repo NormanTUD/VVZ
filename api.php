@@ -4,7 +4,7 @@
 
 	$query_string = $_SERVER['QUERY_STRING'];
 	$log_data = array(
-		'error' => 0,
+		'error' => 1,
 		'parameters' => $query_string,
 		'ip' => get_user_ip()
 	);
@@ -508,7 +508,7 @@
 
 				api_emit_json($data);
 
-				$log_data['error'] = 0;
+				$log_data['error'] = 1;
 				api_log_call(get_get('auth_code'), $log_data);
 			} else {
 				$log_data['error'] = 4;
