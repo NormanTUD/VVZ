@@ -27,6 +27,18 @@
 		print json_encode(api_sanitize_data($data), JSON_PRETTY_PRINT|JSON_FORCE_OBJECT);
 	}
 
+	function api_escape_value ($value) {
+		if(is_array($value)) {
+			$out = array();
+			foreach($value as $k => $v) {
+				$out[$k] = api_escape_value($v);
+			}
+			return $out;
+		}
+		if(is_null($value)) return '';
+		return htmlentities((string)$value, ENT_QUOTES, 'UTF-8');
+	}
+
 	function api_sanitize_data ($data) {
 		if(!is_array($data)) return $data;
 		$out = array();
@@ -77,7 +89,7 @@
 
 					foreach ($pruefungen as $key => $value) {
 						$key = get_veranstaltungsname_by_id($key);
-						$data[$key] = htmlentities($value);
+						$data[$key] = api_escape_value($value);
 					}
 
 				// ==================== NEUE LISTEN-ABFRAGEN ====================
