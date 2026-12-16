@@ -1,5 +1,5 @@
 const { test, expect } = require('../fixtures');
-const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery } = require('../helpers');
+const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, collectPageDiagnostics } = require('../helpers');
 
 const configs = [
 	{ file: 'gebaeude.php', marker: 'E2E Gebäude' },
@@ -41,13 +41,15 @@ function sqlPayloadFor(field, type) {
 
 async function getCreateFields(page) {
 	return page.evaluate(() => {
-		const form = Array.from(document.querySelectorAll('form')).find((f) => f.querySelector('input[name^="create_"]'));
-		if (!form) return null;
-		const hidden = form.querySelector('input[name^="create_"]');
+		const hidden = document.querySelector('input[name^="create_"]');
+		if (!hidden) return null;
+		const block = hidden.closest('tr') || hidden.closest('form') || hidden.parentElement;
+		const scope = hidden.closest('tr') ? 'tr' : 'form';
 		return {
 			hiddenName: hidden.getAttribute('name'),
+			scope,
 			table: hidden.getAttribute('name').replace(/^create_/, ''),
-			fields: Array.from(form.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="file"]),textarea,select')).map((el) => ({
+			fields: Array.from(block.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="file"]),textarea,select')).map((el) => ({
 				name: el.getAttribute('name'),
 				tag: el.tagName.toLowerCase(),
 				type: (el.getAttribute('type') || '').toLowerCase(),
@@ -58,9 +60,10 @@ async function getCreateFields(page) {
 }
 
 async function submitCreate(page, form, values) {
-	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+	const block = page.locator(form).first();
+	await block.scrollIntoViewIfNeeded().catch(() => {});
 	for (const [name, value] of Object.entries(values)) {
-		const loc = page.locator(`${form} [name="${name}"]`).first();
+		const loc = block.locator(`[name="${name}"]`).first();
 		await loc.waitFor({ state: 'visible', timeout: 10000 });
 		const info = await loc.evaluate((el) => ({ tag: el.tagName.toLowerCase(), type: (el.getAttribute('type') || '').toLowerCase(), options: el.tagName.toLowerCase() === 'select' ? Array.from(el.options).map((o) => o.value) : [] }));
 		if (info.tag === 'select') {
@@ -70,9 +73,11 @@ async function submitCreate(page, form, values) {
 			await loc.fill(String(value));
 		}
 	}
+	const submit = block.locator('input[type="submit"][value="Speichern"], button[type="submit"]').first();
+	expect(await submit.count(), `Speichern-Button fehlt im Block ${form}`).toBeGreaterThan(0);
 	await Promise.all([
 		page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
-		page.locator(`${form} input[type="submit"][value="Speichern"], ${form} button[type="submit"]`).first().click()
+		submit.click()
 	]);
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
 	await assertNoPhpFailure(page);
@@ -85,28 +90,36 @@ for (const cfg of configs) {
 		const stamp = Date.now().toString(36);
 		await gotoAdminPage(page, cfg.file);
 		const info = await getCreateFields(page);
-		expect(info, `Create-Formular auf ${cfg.file} nicht gefunden`).not.toBeNull();
-		const form = `form:has(input[name="${info.hiddenName}"])`;
+		if (!info) {
+			const diag = await collectPageDiagnostics(page, `Create-Formular fehlt auf ${cfg.file}`);
+			throw new Error(`Create-Formular auf ${cfg.file} nicht gefunden: kein input[name^="create_"] im DOM.\n${diag}`);
+		}
+		const form = info.scope === 'tr' ? `tr:has(input[name="${info.hiddenName}"])` : `form:has(input[name="${info.hiddenName}"])`;
 		const fields = info.fields;
 		expect(fields.length).toBeGreaterThan(0);
 		const valid = {};
 		for (const f of fields) valid[f.name] = valueFor(f.name, f.type, stamp);
 
-		for (const f of fields) {
-			const val = valueFor(f.name, f.type, stamp + '_' + f.name.replace(/[^a-z0-9]/gi, ''));
-			const oneMissing = { ...valid, [f.name]: '' };
+		for (let fieldIdx = 0; fieldIdx < fields.length; fieldIdx++) {
+			const f = fields[fieldIdx];
+			const suffix = stamp + '_' + f.name.replace(/[^a-z0-9]/gi, '') + '_' + fieldIdx;
+			const fresh = {};
+			for (const g of fields) fresh[g.name] = valueFor(g.name, g.type, suffix);
+			if (f.name === 'new_faculty_name') fresh[f.name] = `E2E Fresh ${suffix}`;
+			if (f.name === 'new_dozent_first_name') fresh[f.name] = `E2E${fieldIdx}`;
+			const oneMissing = { ...fresh, [f.name]: '' };
 			await gotoAdminPage(page, cfg.file);
 			const missingText = await submitCreate(page, form, oneMissing);
-			expect(missingText).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht/i);
+			expect(missingText, `Leer-Prüfung fehlgeschlagen: ${cfg.file} Feld ${f.name} (${f.tag}/${f.type}) leer; Meldung fehlt.\n${await collectPageDiagnostics(page, 'leer ' + cfg.file + ' ' + f.name)}`).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht/i);
 			await dbQuery('SHOW TABLES LIKE "users"');
 
-			const inject = { ...valid, [f.name]: sqlPayloadFor(f.name, f.type) };
+			const inject = { ...fresh, [f.name]: sqlPayloadFor(f.name, f.type) };
 			await gotoAdminPage(page, cfg.file);
 			const injectText = await submitCreate(page, form, inject);
 			expect(injectText).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL/i);
 			const usersTables = await dbQuery('SHOW TABLES LIKE "users"');
 			expect(usersTables.length).toBeGreaterThan(0);
-			expect(injectText).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht/i);
+			expect(injectText, `SQLi-Prüfung ohne erwartete Reaktion: ${cfg.file} Feld ${f.name} Wert ${JSON.stringify(inject[f.name])}\n${await collectPageDiagnostics(page, 'sqli ' + cfg.file + ' ' + f.name)}`).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht/i);
 			console.log(`[systematic][${cfg.file}] ${f.name} (${f.tag}/${f.type}) leer+SQLi getestet`);
 		}
 
@@ -119,7 +132,7 @@ for (const cfg of configs) {
 		if (first.name === 'new_dozent_first_name') valid[first.name] = 'E2E';
 		if (first.name === 'new_titel_abkuerzung') valid[first.name] = 'ET' + stamp.slice(-4);
 		const okText = await submitCreate(page, form, valid);
-		expect(okText, `Erfolgsmeldung fehlt auf ${cfg.file}`).toMatch(/erfolgreich eingetragen|erfolgreich eingefügt|erfolgreich geändert/i);
+		expect(okText, `Erfolgsmeldung fehlt auf ${cfg.file} beim Anlegen mit ${JSON.stringify(valid)}\n${await collectPageDiagnostics(page, 'anlegen ' + cfg.file)}`).toMatch(/erfolgreich eingetragen|erfolgreich eingefügt|erfolgreich geändert/i);
 		const firstCol = columnFor(first.name);
 		let lookupVal = valid[first.name];
 		if (first.name === 'new_dozent_first_name') {
@@ -127,19 +140,14 @@ for (const cfg of configs) {
 			lookupVal = valid[second.name];
 			const rows = dbLookup(info.table, { [columnFor(second.name)]: lookupVal });
 			expect(rows.length, `DB-Eintrag fehlt für ${cfg.file}`).toBeGreaterThan(0);
-			const rowForm = page.locator('form').filter({ hasText: lookupVal }).first();
 			const editVal = `E2E${stamp}`;
+			const editBlock = page.locator('tr').filter({ has: page.locator(`input[value="${lookupVal}"]`) }).first();
+			const editForm = (await editBlock.count()) ? editBlock : page.locator(`form:has(input[value="${lookupVal}"])`).first();
+			expect(await editForm.count(), `Edit-Block für ${lookupVal} fehlt`).toBeGreaterThan(0);
+			await editForm.locator(`[name="${second.name.replace(/^new_/, '')}"]`).fill(editVal);
 			await Promise.all([
 				page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
-				(async () => {
-					const editForm = page.locator(`form:has(input[value="${lookupVal}"])`).first();
-					if (await editForm.count()) {
-						await editForm.locator(`[name="${second.name}"]`).fill(editVal);
-						await editForm.locator('input[type="submit"][value="Speichern"]').first().click();
-					} else {
-						await page.locator('input[type="submit"][value="Speichern"]').first().click();
-					}
-				})()
+				editForm.locator('input[type="submit"][value="Speichern"]').first().click()
 			]);
 			await page.waitForLoadState('domcontentloaded').catch(() => {});
 			await assertNoPhpFailure(page);
@@ -149,13 +157,14 @@ for (const cfg of configs) {
 			return;
 		}
 		const rows = dbLookup(info.table, { [firstCol]: lookupVal });
-		expect(rows.length, `DB-Eintrag fehlt für ${cfg.file}: ${firstCol}=${lookupVal}`).toBeGreaterThan(0);
+		expect(rows.length, `DB-Eintrag fehlt für ${cfg.file}: ${firstCol}=${lookupVal}; Seite zeigt: ${JSON.stringify((await page.locator('body').innerText()).slice(0, 600))}\n${await collectPageDiagnostics(page, 'DB-Lookup ' + cfg.file)}`).toBeGreaterThan(0);
 		expect(await page.locator('body').innerText()).toContain(lookupVal);
 
 		const editVal = `${lookupVal} EDIT`;
-		const editForm = page.locator(`form:has(input[value="${lookupVal}"])`).first();
-		expect(await editForm.count(), `Edit-Formular fehlt auf ${cfg.file}`).toBeGreaterThan(0);
-		const editField = editForm.locator(`[name="${columnFor(first.name)}"]`).first();
+		const editRow = page.locator('tr').filter({ has: page.locator(`input[value="${lookupVal}"]`) }).first();
+		const editForm = (await editRow.count()) ? editRow : page.locator(`form:has(input[value="${lookupVal}"])`).first();
+		expect(await editForm.count(), `Edit-Formular/Zeile fehlt auf ${cfg.file}`).toBeGreaterThan(0);
+		const editField = editForm.locator(`[name="${first.name.replace(/^new_/, '')}"]`).first();
 		await editField.fill(editVal);
 		await Promise.all([
 			page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
@@ -164,7 +173,7 @@ for (const cfg of configs) {
 		await page.waitForLoadState('domcontentloaded').catch(() => {});
 		await assertNoPhpFailure(page);
 		const editedRows = dbLookup(info.table, { [firstCol]: editVal });
-		expect(editedRows.length, `Edit nicht in DB für ${cfg.file}: ${firstCol}=${editVal}`).toBeGreaterThan(0);
+		expect(editedRows.length, `Edit nicht in DB für ${cfg.file}: ${firstCol}=${editVal}; alter Wert ${lookupVal} noch vorhanden? ${JSON.stringify(dbLookup(info.table, { [firstCol]: lookupVal }).length)}\n${await collectPageDiagnostics(page, 'Edit-DB ' + cfg.file)}`).toBeGreaterThan(0);
 		expect(await page.locator('body').innerText()).toContain(editVal);
 	});
 }

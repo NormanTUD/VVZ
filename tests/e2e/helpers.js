@@ -92,6 +92,72 @@ async function logPageReaction(page, context) {
 	} catch (e) {}
 }
 
+
+async function readFormState(page, formSelector) {
+	return page.evaluate((sel) => {
+		const form = document.querySelector(sel);
+		if (!form) return { found: false, selector: sel, controls: [] };
+		const controls = Array.from(form.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="file"]),textarea,select')).map((el) => {
+			const tag = el.tagName.toLowerCase();
+			const type = (el.getAttribute('type') || '').toLowerCase();
+			return {
+				name: el.getAttribute('name') || '',
+				tag,
+				type,
+				value: el.value,
+				checked: type === 'checkbox' || type === 'radio' ? !!el.checked : undefined,
+				selected: tag === 'select' ? { value: el.value, label: el.selectedOptions && el.selectedOptions[0] ? (el.selectedOptions[0].text || '').trim() : '' } : undefined,
+				html: (el.outerHTML || '').slice(0, 350)
+			};
+		});
+		return { found: true, selector: sel, controls };
+	}, formSelector);
+}
+
+async function assertPersistedState(page, formSelector, expected, context, dbInfo) {
+	const state = await readFormState(page, formSelector);
+	const mismatches = [];
+	if (!state.found) {
+		mismatches.push(`Formular nicht gefunden: ${formSelector}`);
+	} else {
+		for (const [name, exp] of Object.entries(expected)) {
+			const controls = state.controls.filter((c) => c.name === name);
+			if (!controls.length) { mismatches.push(`Feld nicht gefunden: ${name} (erwartet ${JSON.stringify(exp)})`); continue; }
+			const c = controls[0];
+			if (typeof exp === 'boolean') {
+				if (!!c.checked !== exp) mismatches.push(`Checkbox ${name}: erwartet ${exp ? 'markiert' : 'unmarkiert'}, tatsächlich ${c.checked ? 'markiert' : 'unmarkiert'} | HTML: ${c.html}`);
+			} else if (exp && typeof exp === 'object' && 'checked' in exp) {
+				if (!!c.checked !== !!exp.checked) mismatches.push(`Checkbox ${name}: erwartet ${exp.checked ? 'markiert' : 'unmarkiert'}, tatsächlich ${c.checked ? 'markiert' : 'unmarkiert'} | HTML: ${c.html}`);
+				if (exp.value !== undefined && String(c.value) !== String(exp.value)) mismatches.push(`Feld ${name}: erwartet Wert ${JSON.stringify(exp.value)}, tatsächlich ${JSON.stringify(c.value)} | HTML: ${c.html}`);
+			} else {
+				const actual = c.tag === 'select' ? c.value : c.value;
+				if (String(actual) !== String(exp)) mismatches.push(`Feld ${name} (${c.tag}/${c.type}): erwartet ${JSON.stringify(exp)}, tatsächlich ${JSON.stringify(actual)} | sichtbar: ${JSON.stringify(c.selected || c.value)} | HTML: ${c.html}`);
+			}
+		}
+	}
+	if (dbInfo && dbInfo.table) {
+		try {
+			const rows = dbLookup(dbInfo.table, dbInfo.where || {});
+			const expectedRow = dbInfo.expected || {};
+			if (!rows.length) mismatches.push(`DB: kein Datensatz in ${dbInfo.table} für ${JSON.stringify(dbInfo.where)}`);
+			for (const row of rows) {
+				for (const [col, val] of Object.entries(expectedRow)) {
+					const actual = row[col];
+					if (String(actual) != String(val)) mismatches.push(`DB-Spalte ${dbInfo.table}.${col}: erwartet ${JSON.stringify(val)}, tatsächlich ${JSON.stringify(actual)} | Datensatz: ${JSON.stringify(row).slice(0, 700)}`);
+				}
+			}
+		} catch (e) {
+			mismatches.push(`DB-Prüfung fehlgeschlagen: ${e.message}`);
+		}
+	}
+	if (mismatches.length) {
+		const diag = await collectPageDiagnostics(page, context);
+		const formDump = JSON.stringify(state.controls, null, 2).slice(0, 3000);
+		throw new Error(`Persistenz-/Feldstatus falsch (${context})\nFehler:\n- ${mismatches.join('\n- ')}\nErwartet: ${JSON.stringify(expected)}\nFormularzustand nach Reload: ${formDump}\n${diag}`);
+	}
+	return state;
+}
+
 async function handlePrivacy(page) {
 	const accept = page.locator('input[value="Akzeptieren"], button:has-text("Akzeptieren"), input[name="sdsg_einverstanden"]');
 	if (await accept.count().catch(() => 0)) {
@@ -146,8 +212,13 @@ async function submitWithE2E(page, target) {
 }
 
 async function fillAndSubmit(page, formSelector, values, submitText = 'Speichern') {
+	const block = page.locator(formSelector).first();
+	if (!(await block.count())) {
+		const diag = await collectPageDiagnostics(page, `Formular nicht gefunden: ${formSelector}`);
+		throw new Error(`Formularblock nicht gefunden: ${formSelector}\n${diag}`);
+	}
 	for (const [name, value] of Object.entries(values)) {
-		const loc = page.locator(`${formSelector} input[name="${name}"], ${formSelector} textarea[name="${name}"], ${formSelector} select[name="${name}"]`).first();
+		const loc = block.locator(`input[name="${name}"], textarea[name="${name}"], select[name="${name}"]`).first();
 		await loc.waitFor({ state: 'visible', timeout: 10000 });
 		if (await loc.evaluate((el) => el.tagName.toLowerCase()) === 'select') {
 			await loc.selectOption({ label: String(value) }).catch(async () => {
@@ -157,7 +228,7 @@ async function fillAndSubmit(page, formSelector, values, submitText = 'Speichern
 			await loc.fill(String(value));
 		}
 	}
-	const submit = page.locator(`${formSelector} input[type="submit"][value="${submitText}"], ${formSelector} button[type="submit"]`).first();
+	const submit = block.locator(`input[type="submit"][value="${submitText}"], button[type="submit"]`).first();
 	await Promise.all([
 		page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
 		submit.click()
@@ -187,4 +258,4 @@ function dbQuery(sql) {
 	return res;
 }
 
-module.exports = { pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, logPageReaction };
+module.exports = { pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, logPageReaction, readFormState, assertPersistedState };

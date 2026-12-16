@@ -2,9 +2,11 @@ const { test, expect } = require('../fixtures');
 const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, dbLookup, dbQuery, logPageReaction } = require('../helpers');
 
 async function submitForm(page, formSelector) {
+	const block = page.locator(formSelector).first();
+	expect(await block.count(), `Formularblock fehlt: ${formSelector}`).toBeGreaterThan(0);
 	await Promise.all([
 		page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
-		page.locator(`${formSelector} input[type="submit"][value="Speichern"]`).first().click()
+		block.locator('input[type="submit"][value="Speichern"], button[type="submit"]').first().click()
 	]);
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
 	await assertNoPhpFailure(page);
@@ -18,7 +20,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 		test.setTimeout(180000);
 		const stamp = Date.now().toString(36);
 		await gotoAdminPage(page, 'faq.php');
-		const form = 'form:has(input[name="create_faq"])';
+		const form = 'tr:has(input[name="create_faq"])';
 		let text = await fillAndSubmit(page, form, { frage: '', antwort: '', wie_oft_gestellt: 'abc' });
 		expect(text).toMatch(/darf nicht leer|erfolgreich|konnte nicht|muss/i);
 		await gotoAdminPage(page, 'faq.php');
@@ -33,7 +35,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 		let rows = dbLookup('faq', { frage });
 		expect(rows.length).toBeGreaterThan(0);
 		expect(rows[0].antwort).toBe(antwort);
-		const editForm = page.locator(`form:has(input[value="${frage}"])`).first();
+		const editForm = page.locator('tr').filter({ has: page.locator(`input[value="${frage}"]`) }).first();
 		expect(await editForm.count()).toBeGreaterThan(0);
 		const edited = `${antwort} EDIT`;
 		await editForm.locator('textarea[name="antwort"]').fill(edited);
@@ -50,7 +52,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 	test('API: Text, Email, Textarea – leer, SQLi, valide + DB', async ({ page }) => {
 		test.setTimeout(180000);
 		const stamp = Date.now().toString(36);
-		const form = 'form:has(input[name="api_new"])';
+		const form = 'tr:has(input[name="api_new"])';
 		await gotoAdminPage(page, 'api.php');
 		let text = await fillAndSubmit(page, form, { ansprechpartner: '', email: '', grund: '' });
 		expect(text).toMatch(/erfolgreich|konnte nicht|darf nicht|muss|Fehler/i);
@@ -72,7 +74,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 	test('Accounts: Text, Passwort, Selects, Checkbox – leer, SQLi, valide + DB', async ({ page }) => {
 		test.setTimeout(180000);
 		const stamp = Date.now().toString(36);
-		const form = 'form:has(input[name="new_user"])';
+		const form = 'tr:has(input[name="new_user"])';
 		await gotoAdminPage(page, 'accounts.php');
 		let text = await fillAndSubmit(page, form, { name: '', password: '' });
 		expect(text).toMatch(/müssen einen Namen|darf nicht|konnte nicht|Fehler/i);
@@ -108,25 +110,27 @@ test.describe('Alle Feldtypen systematisch', () => {
 		test.setTimeout(120000);
 		await gotoAdminPage(page, 'settings.php');
 		const settingName = 'show_empty_modules_in_veranstaltung';
-		const formSel = `form:has(input[name="name"][value="${settingName}"])`;
+		const formSel = `tr:has(input[name="name"][value="${settingName}"])`;
 		expect(await page.locator(formSel).count()).toBeGreaterThan(0);
 		const before = dbLookup('config', { name: settingName });
 		const old = before.length ? String(before[0].setting) : '0';
 		const next = old === '1' ? '0' : '1';
-		const select = page.locator(`${formSel} select[name="value"]`);
+		const block = page.locator(formSel).first();
+		const select = block.locator('select[name="value"]');
 		if (await select.count()) {
 			await select.selectOption(next);
 		} else {
-			await page.locator(`${formSel} input[name="value"]`).fill(next);
+			await block.locator('input[name="value"]').fill(next);
 		}
 		await submitForm(page, formSel);
 		let rows = dbLookup('config', { name: settingName });
 		expect(String(rows[0].setting)).toBe(next);
 		await gotoAdminPage(page, 'settings.php');
-		const formSel2 = `form:has(input[name="name"][value="${settingName}"])`;
-		const select2 = page.locator(`${formSel2} select[name="value"]`);
+		const formSel2 = `tr:has(input[name="name"][value="${settingName}"])`;
+		const block2 = page.locator(formSel2).first();
+		const select2 = block2.locator('select[name="value"]');
 		if (await select2.count()) await select2.selectOption(old);
-		else await page.locator(`${formSel2} input[name="value"]`).fill(old);
+		else await block2.locator('input[name="value"]').fill(old);
 		await submitForm(page, formSel2);
 		rows = dbLookup('config', { name: settingName });
 		expect(String(rows[0].setting)).toBe(old);

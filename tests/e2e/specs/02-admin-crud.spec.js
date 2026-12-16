@@ -7,8 +7,7 @@ async function bodyText(page) {
 
 async function testSimpleEditCrud(page, file, config) {
 	await gotoAdminPage(page, file);
-	const form = `form:has(input[name="create_${config.table}"]), form:has(input[value="1"][name="create_${config.table}"])`;
-	const formSel = form;
+	const formSel = `tr:has(input[name="create_${config.table}"])`;
 	if (!(await page.locator(formSel).count())) {
 		throw new Error(`Create form for ${config.table} not found on ${file}`);
 	}
@@ -118,7 +117,7 @@ test.describe('Admin: falsche und richtige Eingaben', () => {
 
 	test('FAQ: leer und korrekt', async ({ page }) => {
 		await gotoAdminPage(page, 'faq.php');
-		const createForm = 'form:has(input[name="create_faq"])';
+		const createForm = 'tr:has(input[name="create_faq"])';
 		await fillAndSubmit(page, createForm, { frage: '', antwort: '', wie_oft_gestellt: 'abc' });
 		expect(await bodyText(page)).toMatch(/darf nicht leer sein|konnte nicht|erfolgreich/i);
 		await gotoAdminPage(page, 'faq.php');
@@ -129,7 +128,7 @@ test.describe('Admin: falsche und richtige Eingaben', () => {
 
 	test('Rollen: Duplikat und korrekt', async ({ page }) => {
 		await gotoAdminPage(page, 'roles.php');
-		const newRoleForm = page.locator('form:has(input[name="neue_rolle"]):not(:has(input[name="id"]))').last();
+		const newRoleForm = page.locator('tr:has(input[name="neue_rolle"]):not(:has(input[name="id"]))').last();
 		await newRoleForm.locator('input[name="neue_rolle"]').fill('Dozent');
 		await newRoleForm.locator('input[name="beschreibung"]').fill('E2E duplicate');
 		const firstCheckbox = newRoleForm.locator('input[name="page[]"]').first();
@@ -137,7 +136,7 @@ test.describe('Admin: falsche und richtige Eingaben', () => {
 		await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }).catch(() => null), newRoleForm.locator('input[type="submit"]').first().click()]);
 		expect(await bodyText(page)).toMatch(/existierte bereits|existiert bereits|erfolgreich/i);
 		await gotoAdminPage(page, 'roles.php');
-		const newRoleForm2 = page.locator('form:has(input[name="neue_rolle"]):not(:has(input[name="id"]))').last();
+		const newRoleForm2 = page.locator('tr:has(input[name="neue_rolle"]):not(:has(input[name="id"]))').last();
 		await newRoleForm2.locator('input[name="neue_rolle"]').fill(`E2E Rolle ${stamp}`);
 		await newRoleForm2.locator('input[name="beschreibung"]').fill('E2E Rollenbeschreibung');
 		const cb = newRoleForm2.locator('input[name="page[]"]').first();
@@ -149,7 +148,7 @@ test.describe('Admin: falsche und richtige Eingaben', () => {
 
 	test('Accounts: korrekter neuer Benutzer', async ({ page }) => {
 		await gotoAdminPage(page, 'accounts.php');
-		const form = 'form:has(input[name="new_user"])';
+		const form = 'tr:has(input[name="new_user"])';
 		const user = `e2e_user_${stamp}`;
 		await page.locator(`${form} input[name="name"]`).last().fill(user);
 		await page.locator(`${form} input[name="password"]`).last().fill('e2epass');
