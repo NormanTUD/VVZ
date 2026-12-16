@@ -589,7 +589,9 @@
 			}
 		}
 
-		if($GLOBALS['this_institut']) {
+		// Bei der Studiengang-Veranstaltungsauswahl für den Stundenplanersteller
+		// darf der Standard-Institutsfilter keine Events des Studiengangs ausblenden.
+		if($GLOBALS['this_institut'] && !get_get('erstelle_stundenplan')) {
 			if($where) { $where .= " AND "; }
 			$where .= 'v.institut_id = '.esc($GLOBALS['this_institut']);
 		}

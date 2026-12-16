@@ -66,6 +66,7 @@
 	var busy = false;
 	var pollTimer = null;
 	var vncReconnectBusy = false;
+	var vncDisconnectedChecks = 0;
 	var vncLoadedOnce = false;
 	var vncBaseSrc = frame.getAttribute('data-base-src') || 'vnc.html?autoconnect=true&resize=scale&path=websockify';
 	frame.setAttribute('data-base-src', vncBaseSrc);
@@ -149,17 +150,11 @@
 			var doc = frame.contentDocument;
 			if (!doc) return false;
 			var status = doc.getElementById('noVNC_status');
-			if (status) {
-				var cls = String(status.className || '');
-				var text = String(status.textContent || '').toLowerCase();
-				if (/noVNC_status_(?:error|warn)/i.test(cls)) return true;
-				if (/(?:disconnected|connection (?:closed|lost|failed)|failed to connect|reconnect|offline)/i.test(text)) return true;
-			}
-			var connectBtn = doc.getElementById('noVNC_connect_button');
-			if (connectBtn && connectBtn.offsetParent !== null) return true;
-			if (!status && !doc.getElementById('noVNC_screen') && !doc.getElementById('noVNC_container')) {
-				return true;
-			}
+			if (!status) return false;
+			var cls = String(status.className || '');
+			var text = String(status.textContent || '').trim().toLowerCase();
+			if (/noVNC_status_error/i.test(cls)) return true;
+			if (/^(?:disconnected|disconnected from server|connection (?:closed|lost)|failed to connect|connection failed|error:)/i.test(text)) return true;
 		} catch (e) {
 			return false;
 		}
@@ -180,7 +175,15 @@
 			textEl.textContent = 'Netzwerk offline – versuche Reconnect ...';
 			return;
 		}
-		if (vncIsDisconnected()) reconnectVnc();
+		if (vncIsDisconnected()) {
+			vncDisconnectedChecks++;
+			if (vncDisconnectedChecks >= 2) {
+				vncDisconnectedChecks = 0;
+				reconnectVnc();
+			}
+		} else {
+			vncDisconnectedChecks = 0;
+		}
 	}, 2000);
 	window.addEventListener('offline', function () {
 		textEl.textContent = 'Netzwerk offline – versuche Reconnect ...';
