@@ -194,6 +194,7 @@ foreach ($variants as $variant) {
 		"UPDATE `role` SET `name` = 'Administrator', `beschreibung` = 'ReqTest' WHERE `id` = 1",
 		"UPDATE `role` SET `name` = 'Dozent', `beschreibung` = 'ReqTest' WHERE `id` = 2",
 		"UPDATE `users` SET `username` = 'Admin', `enabled` = '1', `dozent_id` = 1, `institut_id` = 1, `accepted_public_data` = '0' WHERE `id` = 1",
+		"UPDATE `dozent` SET `first_name` = 'Admin', `last_name` = 'Istrator', `ausgeschieden` = '0' WHERE `id` = 1",
 		"DELETE FROM `role_to_user` WHERE `user_id` = 1",
 		"INSERT IGNORE INTO `role_to_user` (`role_id`, `user_id`) VALUES (1, 1)",
 		"UPDATE `page` SET `name` = 'Accounts', `file` = 'accounts.php', `show_in_navigation` = '1', `parent` = NULL, `show_in_startpage` = 1 WHERE `id` = 1",

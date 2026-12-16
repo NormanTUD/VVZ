@@ -32,4 +32,7 @@ if($variant === 'discordian_invalid') {
 	get_spalte('x', array('x' => array('nr' => null, 'optional' => 0)), array());
 } else if($variant === 'add_output_no_name') {
 	add_to_output('', 'x');
+} else if($variant === 'sperrvermerk_not_admin') {
+	$GLOBALS['logged_in_user_id'] = 999999;
+	set_semester_sperrvermerk(1, 1);
 }

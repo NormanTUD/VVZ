@@ -59,6 +59,16 @@ if (!is_dir('/tmp/php_get_cache')) {
 	get_cached('http://127.0.0.1:1/cov-cache', 1);
 	ob_end_clean();
 }
+if (is_dir('/tmp/php_get_cache')) {
+	foreach(glob('/tmp/php_get_cache/*') ?: array() as $vf) @unlink($vf);
+	@rmdir('/tmp/php_get_cache');
+}
+@unlink('/tmp/php_get_cache');
+file_put_contents('/tmp/php_get_cache', 'file-not-dir');
+ob_start();
+get_cached('http://127.0.0.1:1/cov-cache-fail', 1);
+ob_end_clean();
+@unlink('/tmp/php_get_cache');
 
 /* create_veranstaltungen_array summer semester label branch */
 $vvz_summer_jahr = 2088;
@@ -87,6 +97,8 @@ try {
 $vvz_rp_rel_id = (int) get_single_row_from_query('SELECT id FROM veranstaltung ORDER BY id LIMIT 1');
 if ($vvz_rp_rel_id) {
 	rquery('INSERT INTO raumplanung_relevante_daten_geaendert (veranstaltung_id, veranstaltung_aenderung, raumplanung_aenderung) VALUES (' . esc($vvz_rp_rel_id) . ', NOW(), NOW()) ON DUPLICATE KEY UPDATE veranstaltung_aenderung=NOW(), raumplanung_aenderung=NOW()');
+	veranstaltung_raumplanungsrelevante_daten_geupdatet($vvz_rp_rel_id);
+	rquery('UPDATE raumplanung_relevante_daten_geaendert SET veranstaltung_aenderung = NOW(), raumplanung_aenderung = NOW() - INTERVAL 1 DAY WHERE veranstaltung_id = ' . esc($vvz_rp_rel_id));
 	veranstaltung_raumplanungsrelevante_daten_geupdatet($vvz_rp_rel_id);
 	rquery('DELETE FROM raumplanung_relevante_daten_geaendert WHERE veranstaltung_id = ' . esc($vvz_rp_rel_id));
 }

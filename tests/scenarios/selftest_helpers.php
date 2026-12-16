@@ -23,7 +23,7 @@ if($variant === 'insert_settings') {
 } else if($variant === 'force_reinitialize') {
 	$_GET['force_reinitialize'] = 1;
 	already_initialized('cov_force');
-} else if($variant === 'outer_error') {
-	$GLOBALS['databases'] = 'not-an-array';
+} else if($variant === 'table_error') {
+	$GLOBALS['databases'] = array('cov_missing_table_single' => 'INVALID SQL FOR COV');
 	selftest();
 }
