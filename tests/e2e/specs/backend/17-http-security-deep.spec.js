@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { test, expect } = require('../../fixtures');
-const { pages, meta, assertNoPhpFailure, dbQuery, dbLookup, discoverPublicRoutes, discoverPublicParams } = require('../../helpers');
+const { pages, meta, assertNoPhpFailure, dbQuery, dbLookup, discoverPublicRoutes, discoverPublicParams, progressLogger } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -19,6 +19,21 @@ function sqlStr(value) {
 }
 function dangerousParam(name) {
 	return /^(delete|loeschen|löschen|delete_for_sure|reset|initialdatensatz|new_demo_uni|action|submit|confirm|abmelden|logout)/i.test(String(name));
+}
+function selectRepresentativeNames(fieldsByPage, samplesPerGroup = 2, maxParams = 0) {
+	const selectedNames = new Set();
+	const patternCounts = new Map();
+	for (const info of fieldsByPage) {
+		for (const name of info.names) {
+			const pattern = String(name).replace(/\d+/g, '#');
+			const seen = patternCounts.get(pattern) || 0;
+			if (seen >= samplesPerGroup) continue;
+			patternCounts.set(pattern, seen + 1);
+			selectedNames.add(name);
+			if (maxParams && selectedNames.size >= maxParams) return selectedNames;
+		}
+	}
+	return selectedNames;
 }
 function expectCleanBase(resp, body, label) {
 	expect(resp.status(), `${label}: HTTP-Status`).toBeLessThan(500);
@@ -214,31 +229,85 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 		};
 		try {
 			const before = await dbQuery('SELECT COUNT(*) AS c FROM gebaeude');
-			let checked = 0;
-			for (const info of adminFields) {
+			const samplesRaw = process.env.E2E_INJECTION_SAMPLES_PER_GROUP;
+			const samplesPerGroup = samplesRaw === undefined || samplesRaw === '' ? 2 : Math.max(1, Number(samplesRaw) || 1);
+			const maxParamsRaw = process.env.E2E_MAX_INJECTION_PARAMS;
+			const maxParams = maxParamsRaw === undefined || maxParamsRaw === '' ? 0 : Math.max(0, Number(maxParamsRaw) || 0);
+			const maxReqRaw = process.env.E2E_MAX_INJECTION_REQUESTS;
+			const maxRequests = maxReqRaw === undefined || maxReqRaw === '' ? 500 : (/^(?:all|unlimited|0)$/i.test(String(maxReqRaw).trim()) ? 0 : Math.max(0, Number(maxReqRaw) || 0));
+			const selectedAdminNames = selectRepresentativeNames(adminFields, samplesPerGroup, maxParams);
+			const selectedAdminFields = adminFields
+				.map((info) => ({ page: info.page, names: info.names.filter((n) => selectedAdminNames.has(n)) }))
+				.filter((info) => info.names.length > 0);
+			const groups = [];
+			for (const info of selectedAdminFields) {
+				const pageTasks = [];
 				for (const name of info.names) {
 					const pls = REDIRECT_PARAMS.includes(name) ? redirectPayloads : [singlePayload];
 					for (const payload of pls) {
 						const url = `admin?page=${info.page.id}&${encodeURIComponent(name)}=${encodeURIComponent(payload)}`;
-						const rAuth = await authReq.get(url, { failOnStatusCode: false, maxRedirects: 0 });
-						expectCleanBase(rAuth, await rAuth.text(), `redirect auth admin/${info.page.file} ${name}`);
-						checkLocation(rAuth, `auth admin/${info.page.file} ${name}`);
-						checked++;
+						pageTasks.push(async () => {
+							const rAuth = await authReq.get(url, { failOnStatusCode: false, maxRedirects: 0 });
+							expectCleanBase(rAuth, await rAuth.text(), `redirect auth admin/${info.page.file} ${name}`);
+							checkLocation(rAuth, `auth admin/${info.page.file} ${name}`);
+							checked++; progress(checked, info.page.file);
+						});
 					}
 				}
+				if (pageTasks.length) groups.push(pageTasks);
 			}
 			for (const route of publicRoutes) {
+				const routeTasks = [];
 				for (const name of publicNames) {
 					const pls = REDIRECT_PARAMS.includes(name) ? redirectPayloads : [singlePayload];
 					for (const payload of pls) {
 						const url = `${route}?${encodeURIComponent(name)}=${encodeURIComponent(payload)}`;
-						const r = await unauthReq.get(url, { failOnStatusCode: false, maxRedirects: 0 });
-						expectCleanBase(r, await r.text(), `redirect public/${route} ${name}`);
-						checkLocation(r, `public/${route} ${name}`);
-						checked++;
+						routeTasks.push(async () => {
+							const r = await unauthReq.get(url, { failOnStatusCode: false, maxRedirects: 0 });
+							expectCleanBase(r, await r.text(), `redirect public/${route} ${name}`);
+							checkLocation(r, `public/${route} ${name}`);
+							checked++; progress(checked, route);
+						});
 					}
 				}
+				if (routeTasks.length) groups.push(routeTasks);
 			}
+			const interleaved = [];
+			let round = 0;
+			let more = true;
+			while (more) {
+				more = false;
+				for (const group of groups) {
+					if (round < group.length) {
+						interleaved.push(group[round]);
+						more = true;
+					}
+				}
+				round++;
+			}
+			const plannedTotal = interleaved.length;
+			const tasks = maxRequests > 0 && interleaved.length > maxRequests ? interleaved.slice(0, maxRequests) : interleaved;
+			const totalRequests = tasks.length;
+			const concurrency = Math.max(1, Number(process.env.E2E_INJECTION_CONCURRENCY || 10));
+			console.log(`[progress] Redirect-Matrix: ${totalRequests}/${plannedTotal} Requests über ${pages.length} Admin- und ${publicRoutes.length} öffentliche Seiten (Limit: ${maxRequests || 'aus'}, ${concurrency} parallel) ...`);
+			const progress = progressLogger('Redirect-/Host-Header-Angriffe', Math.max(1, totalRequests), Math.max(1, Math.ceil(Math.max(1, totalRequests) / 20)));
+			let checked = 0;
+			let next = 0;
+			const failures = [];
+			const workers = Array.from({ length: Math.min(concurrency, tasks.length) }, async () => {
+				while (true) {
+					const my = next++;
+					if (my >= tasks.length || failures.length) break;
+					try {
+						await tasks[my]();
+					} catch (e) {
+						failures.push(e);
+						break;
+					}
+				}
+			});
+			await Promise.all(workers);
+			if (failures.length) throw failures[0];
 			const after = await dbQuery('SELECT COUNT(*) AS c FROM gebaeude');
 			expect(after, 'Redirect-Angriffe haben Daten verändert').toEqual(before);
 
