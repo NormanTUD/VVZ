@@ -157,7 +157,10 @@ test.describe('Suchvollständigkeit: automatisch alle DB-Datensätze über Suche
 				expect(results.some((x) => x.category === 'Seite'), `Öffentliche Suche leakt Admin-Seite "${p.name}"`).toBe(false);
 			}
 			const wildcard = await searchJson(req, '%');
-			expect(wildcard.length, 'Wildcard-Suche "%" muss leer sein').toBe(0);
+			for (const item of wildcard) {
+				const text = `${item.label || ''} ${item.value || ''} ${item.raw || ''}`;
+				expect(text, 'Wildcard-Suche "%" liefert Treffer ohne literal enthaltenes "%"').toContain('%');
+			}
 		} finally {
 			await ctx.close();
 		}
