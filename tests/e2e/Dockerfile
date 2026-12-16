@@ -1,0 +1,32 @@
+FROM php:8.3-apache
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl xvfb poppler-utils mariadb-server mariadb-client \
+    nodejs npm libonig-dev build-essential autoconf pkg-config re2c \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN docker-php-ext-install mysqli mbstring bcmath pdo_mysql \
+    && pecl install xdebug \
+    && docker-php-ext-enable xdebug
+
+RUN a2enmod rewrite headers \
+    && sed -ri 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
+    && echo 'ServerName localhost' >> /etc/apache2/apache2.conf
+
+COPY tests/e2e/package.json /var/www/html/tests/e2e/package.json
+WORKDIR /var/www/html
+RUN cd tests/e2e && npm install --no-audit --no-fund \
+    && npx playwright install --with-deps chromium
+
+COPY . /var/www/html
+
+RUN printf 'auto_prepend_file=/var/www/html/tests/e2e/php_coverage_bootstrap.php\nmysqli.default_socket=/run/mysqld/mysqld.sock\nxdebug.mode=coverage\n' > /usr/local/etc/php/conf.d/zz-e2e.ini \
+    && printf 'PassEnv VVZ_E2E_MODE VVZ_E2E_COVERAGE_DIR XDEBUG_MODE\n' > /etc/apache2/conf-available/e2e.conf \
+    && a2enconf e2e
+
+COPY tests/e2e/docker-entrypoint.sh /usr/local/bin/vvz-e2e-entrypoint
+RUN chmod +x /usr/local/bin/vvz-e2e-entrypoint
+
+ENTRYPOINT ["/usr/local/bin/vvz-e2e-entrypoint"]

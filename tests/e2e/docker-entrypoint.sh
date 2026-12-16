@@ -1,0 +1,77 @@
+#!/bin/bash
+set -euo pipefail
+
+mkdir -p /run/mysqld /var/www/html/e2e-artifacts/php-coverage /var/www/html/e2e-artifacts/js-coverage
+chown -R mysql:mysql /run/mysqld /var/lib/mysql
+if [ ! -d /var/lib/mysql/mysql ]; then
+	mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db >/dev/null
+fi
+
+mariadbd --user=mysql --datadir=/var/lib/mysql --socket=/run/mysqld/mysqld.sock --bind-address=127.0.0.1 --port=3306 >/tmp/mariadb.log 2>&1 &
+for i in $(seq 1 60); do
+	if mysqladmin --socket=/run/mysqld/mysqld.sock -uroot ping >/dev/null 2>&1; then break; fi
+	sleep 1
+done
+mariadb --socket=/run/mysqld/mysqld.sock -uroot <<'SQL' || true
+ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('rootpw');
+CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY 'rootpw';
+GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;
+FLUSH PRIVILEGES;
+SQL
+echo -n rootpw > /etc/vvzdbpw
+chmod 600 /etc/vvzdbpw
+
+XDEBUG_MODE=off php -r '
+$dbh = mysqli_connect("127.0.0.1", "root", "rootpw", "", 3306);
+if(!$dbh) { fwrite(STDERR, "Cannot connect to MariaDB\n"); exit(1); }
+mysqli_query($dbh, "CREATE DATABASE IF NOT EXISTS startpage");
+'
+XDEBUG_MODE=off php /var/www/html/tests/e2e/seed_fake_uni.php >/tmp/seed.log 2>&1 || { cat /tmp/seed.log; exit 1; }
+cat /tmp/seed.log
+
+export VVZ_E2E_MODE=1
+export VVZ_E2E_COVERAGE_DIR=/var/www/html/e2e-artifacts/php-coverage
+export E2E_JS_COVERAGE_DIR=/var/www/html/e2e-artifacts/js-coverage
+export E2E_HTML_REPORT=/var/www/html/e2e-artifacts/playwright-report
+export E2E_OUTPUT_DIR=/var/www/html/e2e-artifacts/playwright-artifacts
+export E2E_JSON_REPORT=/var/www/html/e2e-artifacts/playwright-report.json
+export E2E_BASE_URL=http://127.0.0.1
+export XDEBUG_MODE=coverage
+chmod -R a+rwX /var/www/html/e2e-artifacts /var/www/html/tests/e2e/generated
+
+apache2-foreground >/tmp/apache.log 2>&1 &
+for i in $(seq 1 60); do
+	if curl -fsS http://127.0.0.1/startseite >/dev/null 2>&1; then break; fi
+	sleep 1
+done
+
+cd /var/www/html/tests/e2e
+set +e
+npx playwright test "$@"
+STATUS=$?
+set -e
+
+php /var/www/html/tests/coverage/report.php \
+	--dir="$VVZ_E2E_COVERAGE_DIR" \
+	--summary=/var/www/html/e2e-artifacts/e2e-php-coverage-summary.md \
+	--html=/var/www/html/e2e-artifacts/e2e-php-html/index.html \
+	--json=/var/www/html/e2e-artifacts/e2e-php-coverage.json || true
+
+node js-coverage-report.mjs \
+	--dir="$E2E_JS_COVERAGE_DIR" \
+	--summary=/var/www/html/e2e-artifacts/js-coverage-summary.md \
+	--json=/var/www/html/e2e-artifacts/js-coverage.json || true
+
+if [ -f /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md ]; then cat /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md; fi
+if [ -f /var/www/html/e2e-artifacts/js-coverage-summary.md ]; then cat /var/www/html/e2e-artifacts/js-coverage-summary.md; fi
+
+if [ -d /out ]; then
+	mkdir -p /out
+	cp -r /var/www/html/e2e-artifacts/. /out/
+fi
+
+if [ "$STATUS" -ne 0 ]; then
+	echo "--- Apache log (tail) ---"
+	tail -100 /tmp/apache.log || true
+fi
+exit "$STATUS"

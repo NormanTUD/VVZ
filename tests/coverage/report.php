@@ -85,6 +85,11 @@ foreach (glob(rtrim($options['dir'], '/') . '/*.json') as $coverage_file) {
 		if (!is_array($lines)) {
 			continue;
 		}
+		if (strpos($file, '/var/www/html/') === 0) {
+			$file = $root_prefix . substr($file, strlen('/var/www/html/'));
+		} elseif (isset($file[0]) && $file[0] !== '/' && strpos($file, ':') === false) {
+			$file = $root_prefix . $file;
+		}
 		if (!isset($all[$file])) {
 			$all[$file] = array();
 		}

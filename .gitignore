@@ -1,3 +1,9 @@
 .*.sw*
 *~
 .env
+tests/e2e/node_modules/
+tests/e2e/generated/
+tests/e2e/playwright-report/
+tests/e2e/playwright-artifacts/
+tests/e2e/e2e-js-coverage/
+e2e-artifacts/

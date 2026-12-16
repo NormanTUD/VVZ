@@ -46,6 +46,13 @@
 		<meta name="viewport" content="width=device-width, user-scalable=yes">
 		<!--<script type="text/javascript" src="mathjax/es5/tex-chtml-full.js?config=TeX-AMS-MML_HTMLorMML"></script>-->
 <?php
+		if(getenv('VVZ_E2E_MODE') === '1' || (isset($_SERVER['VVZ_E2E_MODE']) && $_SERVER['VVZ_E2E_MODE'] === '1')) {
+?>
+		<script src="data/e2e_test_mode.js?e2e=1"></script>
+<?php
+		}
+?>
+<?php
 		if(is_demo()) {
 ?>
 			<meta name="robots" content="noindex" />

@@ -1,0 +1,190 @@
+(function () {
+	if (window.VVZ_E2E) return;
+	var state = { actions: [], fields: 0, clicked: 0 };
+	window.__VVZ_E2E_ACTIONS = state.actions;
+	function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+	function describe(el) {
+		if (!el) return 'unknown';
+		var tag = (el.tagName || '').toLowerCase();
+		var id = el.id ? '#' + el.id : '';
+		var name = el.getAttribute && el.getAttribute('name') ? '[name="' + el.getAttribute('name') + '"]' : '';
+		var text = (el.innerText || el.value || el.getAttribute && el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+		return tag + id + name + (text ? ' "' + text + '"' : '');
+	}
+	function ensureStyle() {
+		if (document.getElementById('vvz-e2e-style')) return;
+		var st = document.createElement('style');
+		st.id = 'vvz-e2e-style';
+		st.textContent = '#vvz-e2e-cursor{position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #ff3b30;background:rgba(255,59,48,.15);border-radius:4px;transition:all .12s ease;box-shadow:0 0 0 3px rgba(255,59,48,.18)}#vvz-e2e-activity{position:fixed;right:8px;bottom:8px;z-index:2147483647;max-width:360px;max-height:180px;overflow:auto;background:rgba(10,20,35,.92);color:#fff;font:11px/1.35 monospace;padding:6px 8px;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.35)}';
+		(document.head || document.documentElement).appendChild(st);
+		var cursor = document.createElement('div');
+		cursor.id = 'vvz-e2e-cursor';
+		cursor.style.display = 'none';
+		document.documentElement.appendChild(cursor);
+		var log = document.createElement('div');
+		log.id = 'vvz-e2e-activity';
+		log.textContent = 'VVZ E2E test mode';
+		document.documentElement.appendChild(log);
+	}
+	function logAction(type, target, detail) {
+		ensureStyle();
+		var entry = { type: type, target: describe(target), detail: detail || '', path: location.pathname + location.search, time: Date.now() };
+		state.actions.push(entry);
+		var log = document.getElementById('vvz-e2e-activity');
+		if (log) {
+			var line = document.createElement('div');
+			line.textContent = type + ': ' + entry.target;
+			log.appendChild(line);
+			while (log.childNodes.length > 14) log.removeChild(log.firstChild);
+			log.scrollTop = log.scrollHeight;
+		}
+		return entry;
+	}
+	function overlay(el, label) {
+		ensureStyle();
+		if (!el || !el.getBoundingClientRect) return;
+		try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) {}
+		var r = el.getBoundingClientRect();
+		var cur = document.getElementById('vvz-e2e-cursor');
+		if (cur) {
+			cur.style.display = 'block';
+			cur.style.left = Math.max(0, r.left - 2) + 'px';
+			cur.style.top = Math.max(0, r.top - 2) + 'px';
+			cur.style.width = Math.max(8, r.width + 4) + 'px';
+			cur.style.height = Math.max(8, r.height + 4) + 'px';
+			cur.setAttribute('data-label', label || '');
+		}
+	}
+	function isVisible(el) {
+		if (!el || !el.getBoundingClientRect) return false;
+		var style = window.getComputedStyle(el);
+		if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') === 0) return false;
+		var r = el.getBoundingClientRect();
+		return r.width > 0 && r.height > 0;
+	}
+	function find(selector) {
+		if (!selector) return null;
+		if (selector instanceof Element) return selector;
+		var el = document.querySelector(selector);
+		if (el) return el;
+		return this.findByText(selector);
+	}
+	function findByText(text, selector) {
+		var s = selector || 'a,button,input,label,select,textarea,h1,h2,h3,h4,summary,td,th,li,span,div';
+		var exact = (text || '').trim().toLowerCase();
+		var nodes = Array.prototype.slice.call(document.querySelectorAll(s));
+		var best = null;
+		var bestlen = 1e9;
+		nodes.forEach(function (el) {
+			if (!isVisible(el)) return;
+			var t = (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') ? (el.value || el.getAttribute('placeholder') || el.getAttribute('aria-label') || '') : (el.innerText || el.textContent || '');
+			t = t.trim().toLowerCase();
+			if (!t) return;
+			if (t === exact || t.indexOf(exact) !== -1) {
+				if (t.length < bestlen) { best = el; bestlen = t.length; }
+			}
+		});
+		return best;
+	}
+	var api = {
+		version: '1.0',
+		actions: state.actions,
+		find: find,
+		findByText: findByText,
+		overlay: overlay,
+		isVisible: isVisible,
+		click: function (target) {
+			var el = find.call(api, target);
+			if (!el) throw new Error('VVZ_E2E.click: not found: ' + target);
+			overlay(el, 'click');
+			logAction('click', el);
+			el.focus && el.focus();
+			el.click();
+			return true;
+		},
+		clickAt: function (target) {
+			var el = find.call(api, target);
+			if (!el) throw new Error('VVZ_E2E.clickAt: not found: ' + target);
+			var r = el.getBoundingClientRect();
+			overlay(el, 'clickAt');
+			logAction('clickAt', el);
+			window.__VVZ_E2E_LAST_CLICK = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+			el.click();
+			return true;
+		},
+		fill: function (target, value) {
+			var el = find.call(api, target);
+			if (!el) throw new Error('VVZ_E2E.fill: not found: ' + target);
+			overlay(el, 'fill');
+			el.focus && el.focus();
+			if (el.tagName === 'SELECT') {
+				el.value = value;
+			} else {
+				el.value = value == null ? '' : String(value);
+			}
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+			el.dispatchEvent(new Event('change', { bubbles: true }));
+			logAction('fill', el, String(value));
+			return true;
+		},
+		select: function (target, value) {
+			var el = find.call(api, target);
+			if (!el) throw new Error('VVZ_E2E.select: not found: ' + target);
+			overlay(el, 'select');
+			el.focus && el.focus();
+			if (value !== undefined && value !== null) {
+				var opts = Array.prototype.slice.call(el.options || []);
+				var match = opts.find(function (o) { return o.value == value || (o.text || '').trim() === String(value); });
+				if (match) el.value = match.value;
+			}
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+			el.dispatchEvent(new Event('change', { bubbles: true }));
+			logAction('select', el, String(el.value));
+			return true;
+		},
+		check: function (target, checked) {
+			var el = find.call(api, target);
+			if (!el) throw new Error('VVZ_E2E.check: not found: ' + target);
+			overlay(el, 'check');
+			el.focus && el.focus();
+			if (!!el.checked !== !!checked) el.click();
+			logAction('check', el, checked ? 'true' : 'false');
+			return true;
+		},
+		search: function (text) {
+			var input = document.querySelector('#filter_vltitel, input[name="vltitel"], input[type="search"], input[name="term"]');
+			if (!input) throw new Error('VVZ_E2E.search: no search input found');
+			return api.fill(input, text);
+		},
+		exerciseControls: function () {
+			ensureStyle();
+			var controls = Array.prototype.slice.call(document.querySelectorAll('input,textarea,select,button'));
+			var total = 0;
+			var clicked = 0;
+			controls.forEach(function (el) {
+				if (!isVisible(el) || el.disabled) return;
+				var tag = el.tagName.toLowerCase();
+				var type = (el.getAttribute('type') || '').toLowerCase();
+				if (type === 'hidden' || type === 'submit' || type === 'reset' || type === 'button' || type === 'file') return;
+				total++;
+				overlay(el, 'field');
+				if (el.focus) el.focus();
+				if (tag === 'textarea' || tag === 'select') {
+					try { el.click(); } catch (e) {}
+				} else if (['text', 'search', 'email', 'password', 'number', 'url', 'tel', 'date', 'time', 'datetime-local', 'month', 'week'].indexOf(type) !== -1) {
+					try { el.click(); } catch (e) {}
+				}
+				logAction('field', el, type || tag);
+				clicked++;
+			});
+			state.fields += total;
+			state.clicked += clicked;
+			return { fields: total, clicked: clicked, actions: state.actions.length };
+		},
+		snapshot: function () {
+			return { fields: state.fields, clicked: state.clicked, actions: state.actions.slice() };
+		}
+	};
+	window.VVZ_E2E = api;
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureStyle); else ensureStyle();
+})();

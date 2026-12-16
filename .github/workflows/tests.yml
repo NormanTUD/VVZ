@@ -182,12 +182,42 @@ jobs:
           echo "=========================================="
           php tests/run_request_tests.php
 
+  e2e:
+    name: Playwright E2E (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and run Playwright tests in Docker
+        run: |
+          tests/e2e/run-docker.sh --ci
+          test -f e2e-artifacts/e2e-php-coverage-summary.md
+          test -f e2e-artifacts/js-coverage-summary.md
+
+      - name: Upload E2E artifacts and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: |
+            e2e-artifacts/php-coverage
+            e2e-artifacts/js-coverage
+            e2e-artifacts/e2e-php-coverage-summary.md
+            e2e-artifacts/js-coverage-summary.md
+            e2e-artifacts/e2e-php-coverage.json
+            e2e-artifacts/js-coverage.json
+            e2e-artifacts/playwright-report
+          if-no-files-found: warn
+
   # Dedicated coverage job. It runs the full DB suite and the pure suite
   # with Xdebug coverage enabled, merges the raw data and posts a coverage
   # table to the workflow run summary (GITHUB_STEP_SUMMARY). The HTML
   # report is uploaded as an artifact.
   coverage:
     name: Coverage (PHP 8.5)
+    needs: [e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -213,6 +243,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+
+      - name: Download E2E artifacts
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: e2e-artifacts
+          path: e2e-artifacts
 
       - name: Setup PHP 8.5 with Xdebug
         uses: shivammathur/setup-php@v2
@@ -316,6 +354,17 @@ jobs:
           echo "$status" > "$RUNNER_TEMP/requests.exit"
           echo "run_request_tests.php exit code: $status"
           exit 0
+
+      - name: Merge browser PHP coverage into CI coverage data
+        if: always()
+        run: |
+          mkdir -p "$VVZ_COVERAGE_DIR"
+          if [ -d e2e-artifacts/php-coverage ]; then
+            cp e2e-artifacts/php-coverage/*.json "$VVZ_COVERAGE_DIR"/ || true
+          fi
+          for f in e2e-artifacts/e2e-php-coverage-summary.md e2e-artifacts/js-coverage-summary.md; do
+            if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
 
       - name: Generate coverage report
         if: always()
