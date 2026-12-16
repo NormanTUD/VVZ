@@ -266,7 +266,6 @@
 			header('Content-Type: text/calendar; charset=utf-8');
 			header('Content-Disposition: '.$disposition.'; filename="'.str_replace('"', '', $response['filename']).'"');
 			header('Cache-Control: public, max-age=900');
-			header('X-Content-Type-Options: nosniff');
 			print $response['body'];
 		}
 	}
