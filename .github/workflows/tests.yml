@@ -498,7 +498,7 @@ jobs:
   # access to the base repo's tags.
   tag-success:
     name: Tag successful run
-    needs: [test, coverage]
+    needs: [test, coverage, quality, smoke]
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
     permissions:
