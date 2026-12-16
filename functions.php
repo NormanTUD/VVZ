@@ -8881,6 +8881,8 @@ SE 1/2 oder BZW
 	}
 
 	function add_next_year_to_wintersemester ($semestertype, $year) {
+		$semestertype = $semestertype === null ? '' : (string)$semestertype;
+		$year = $year === null ? '' : (string)$year;
 		if(preg_match('/^\d+(\/\d+)?$/', $semestertype)) {
 			$tmp = $year;
 			$year = $semestertype;
@@ -8888,7 +8890,7 @@ SE 1/2 oder BZW
 		}
 
 		// Ziemlich schmutziger Hack; irgendwo wird das nächste Jahr bereits eingetragen, aber ich finde es nicht...
-		$year = preg_replace('/\/.*$/', '', $year);
+		$year = preg_replace('/\/.*$/', '', (string)$year);
 
 		if($semestertype == 'Wintersemester') {
 			$next_year = $year + 1;

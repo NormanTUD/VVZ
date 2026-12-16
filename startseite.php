@@ -335,11 +335,23 @@
 
 	$GLOBALS['this_semester'] = null;
 
-	if(get_get("semester") && preg_match('/^\d+$/', get_get('semester'))) {
-		$GLOBALS['this_semester'] = get_semester(get_get('semester'), 0);
+	// Einzelne Filterparameter müssen Skalare sein; Arrays sind ungültig und
+	// dürfen keine TypeError-/Undefined-Key-Meldungen in der Ansicht erzeugen.
+	foreach (array('semester', 'institut', 'studiengang', 'vltitel', 'dozent', 'gebaeude', 'veranstaltung', 'pruefungsnummer_id', 'bereich', 'opal_zwingend') as $scalar_param) {
+		if (isset($_GET[$scalar_param]) && !is_scalar($_GET[$scalar_param])) {
+			unset($_GET[$scalar_param]);
+		}
 	}
 
-	if(!isset($GLOBALS['this_semester'])) {
+	$requested_semester = get_get('semester');
+	if($requested_semester !== null && preg_match('/^\d+$/', (string)$requested_semester)) {
+		$requested_semester_data = get_semester($requested_semester, 0);
+		if(is_array($requested_semester_data) && isset($requested_semester_data[0]) && $requested_semester_data[0] !== null && $requested_semester_data[0] !== '') {
+			$GLOBALS['this_semester'] = $requested_semester_data;
+		}
+	}
+
+	if(!is_array($GLOBALS['this_semester']) || !array_key_exists(0, $GLOBALS['this_semester'])) {
 		$GLOBALS['this_semester'] = get_this_semester();
 		if(!$GLOBALS['this_semester']) {
 			$GLOBALS['this_semester'] = get_and_create_this_semester(1);
@@ -358,11 +370,11 @@
 
 	$GLOBALS['shown_etwa'] = 0;
 
-	$GLOBALS['institute'] = table_exists($GLOBALS["dbname"], "institut") == 1 ? create_institute_array($GLOBALS["this_semester"][0], 1) : Array();
+	$GLOBALS['institute'] = table_exists($GLOBALS["dbname"], "institut") == 1 ? create_institute_array($GLOBALS["this_semester"][0] ?? null, 1) : Array();
 
 	$GLOBALS['this_institut'] = null;
 
-	if(get_get("institut") && preg_match('/^\d+$/', get_get('institut'))) {
+	if(get_get("institut") !== null && preg_match('/^\d+$/', (string)get_get('institut'))) {
 		$GLOBALS['this_institut'] = get_get('institut');
 	} else {
 		if(!$GLOBALS['this_institut']) {
@@ -371,7 +383,7 @@
 					$GLOBALS['this_institut'] = $GLOBALS['institute'][0][0];
 				}
 				if(!$GLOBALS['this_institut']) {
-					$GLOBALS['this_institut'] = key($institute);
+					$GLOBALS['this_institut'] = key($GLOBALS['institute']);
 				}
 			} else {
 				if(table_exists($GLOBALS["dbname"], "institut")) {

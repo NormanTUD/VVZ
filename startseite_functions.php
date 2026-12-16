@@ -1682,7 +1682,7 @@
 	}
 
 	function show_semester_selector () {
-		$semester_array = table_exists($GLOBALS["dbname"], "semester") ? create_semester_array(1, 0, array(get_get('semester'), $GLOBALS['this_semester'][0])) : array();
+		$semester_array = table_exists($GLOBALS["dbname"], "semester") ? create_semester_array(1, 0, array(get_get('semester'), $GLOBALS['this_semester'][0] ?? null)) : array();
 		if(count($semester_array) >= 2) {
 ?>
 			<form method="get">
@@ -1795,7 +1795,7 @@
 
 	function show_studiengaenge_uebersicht () {
 		$width_determining_class = "";
-		$rows = create_studiengaenge_mit_veranstaltungen_array($GLOBALS['this_semester'][0], isset($GLOBALS['this_institut']) ? $GLOBALS['this_institut'] : null);
+		$rows = create_studiengaenge_mit_veranstaltungen_array($GLOBALS['this_semester'][0] ?? null, isset($GLOBALS['this_institut']) ? $GLOBALS['this_institut'] : null);
 		if(count($rows)) {
 ?>
 			<div class="row">
@@ -1896,7 +1896,7 @@
 ?>
 					<h2 class="text-center"><?php print isset($GLOBALS['this_institut']) ? htmlentities(get_institut_name($GLOBALS['this_institut']) ?? "") : ''; ?></h2>
 					<h3 class="text-center"><?php 
-						print table_exists($GLOBALS["dbname"], "semester") ? add_next_year_to_wintersemester($GLOBALS['this_semester'][1], $GLOBALS['this_semester'][2]) : ''; 
+						print table_exists($GLOBALS["dbname"], "semester") ? add_next_year_to_wintersemester($GLOBALS['this_semester'][1] ?? '', $GLOBALS['this_semester'][2] ?? '') : ''; 
 					?></h3>
 					<p class="text-center"><?php print table_exists($GLOBALS["dbname"], "studiengang") ? htmlentities(get_studiengang_name(get_get('studiengang') ?? "") ?? "") : ""; ?></p>
 <?php
