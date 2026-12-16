@@ -42,7 +42,7 @@ test.describe('Autorisierungs-Angriffsmatrix: eingeschränkte Rolle auf allen Ad
 			expect(roleRows.length, 'Testrolle nicht angelegt').toBe(1);
 			roleId = roleRows[0].id;
 			await dbQuery(`INSERT INTO role_to_page (role_id, page_id) VALUES (${Number(roleId)}, ${Number(allowedPageId)})`);
-			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(userName)}, ${sqlStr(hash)}, ${sqlStr(salt)}, 1, 1, '1', '1', '1')`);
+			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(userName)}, ${sqlStr(hash)}, ${sqlStr(salt)}, NULL, 1, '1', '1', '1')`);
 			const userRows = await dbLookup('users', { username: userName });
 			expect(userRows.length, 'Testbenutzer nicht angelegt').toBe(1);
 			userId = userRows[0].id;

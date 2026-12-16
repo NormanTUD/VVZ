@@ -42,7 +42,7 @@ test.describe('Auth-Lebenszyklus und Routing-Grenzfälle', () => {
 		}
 		const contexts = [];
 		try {
-			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(username)}, ${sqlStr(hash)}, ${sqlStr(salt)}, 1, 1, '0', '1', '1')`);
+			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(username)}, ${sqlStr(hash)}, ${sqlStr(salt)}, NULL, 1, '0', '1', '1')`);
 			const users = await dbLookup('users', { username });
 			expect(users.length, 'Temp-Benutzer nicht angelegt').toBe(1);
 			userId = Number(users[0].id);

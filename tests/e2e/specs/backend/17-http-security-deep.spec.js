@@ -108,7 +108,7 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 		};
 		const contexts = [];
 		try {
-			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(username)}, ${sqlStr(hash)}, ${sqlStr(salt)}, 1, 1, '1', '1', '1')`);
+			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(username)}, ${sqlStr(hash)}, ${sqlStr(salt)}, NULL, 1, '1', '1', '1')`);
 			const userRows = await dbLookup('users', { username });
 			expect(userRows.length, 'Session-Testbenutzer nicht angelegt').toBe(1);
 			userId = Number(userRows[0].id);
