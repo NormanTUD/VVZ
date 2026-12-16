@@ -2062,7 +2062,7 @@ declare(ticks=1);
 
 				// Wenn der User die Seite aufrufen darf, dann darf er auch die Rechte der Funktionen nutzen
 				if(!$return) {
-					$query = 'select 1 from function_right_to_page rp join function_right fr on rp.function_right_id = fr.id where rp.page_id = '.esc(get_get('page')).' and fr.function_name = '.esc($function);
+					$query = 'select 1 from function_right_to_page rp join function_right fr on rp.function_right_id = fr.id where rp.page_id = '.esc(get_get_scalar('page')).' and fr.function_name = '.esc($function);
 					$result = rquery($query);
 					$rights_id = null;
 					
@@ -2242,7 +2242,7 @@ declare(ticks=1);
 			$str .= "\t<ul>\n";
 			while ($row = mysqli_fetch_row($result)) {
 				if(show_in_current_page($row[2])) {
-					if($row[2] == get_get('page')) {
+					if($row[2] == get_get_scalar('page')) {
 						$str .= "\t\t<li class='font_weight_bold'><a href='admin?page=".$row[2]."'>&rarr; $row[0]</a></li>\n";
 						$subnav_selected = 1;
 					} else {
@@ -6553,7 +6553,7 @@ INSERT INTO
 				$str .= "</tr>\n";
 			}
 			$str .= "<tbody>\n";
-			$str .= '<input type="hidden" value="'.htmlentities(get_get('studiengang') ?? "").'" name="studiengang">';
+			$str .= '<input type="hidden" value="'.htmlentities(get_get_scalar('studiengang') ?? "").'" name="studiengang">';
 			$str .= "</table><input id='submit_button_aenderungen' class='display_none' type='submit' value='&Auml;nderungen speichern'></form>\n";
 
 			if(count($unscheduled_events)) {
@@ -8121,8 +8121,9 @@ $ret_string .= '</table>';
 
 			$this_institut = null;
 
-			if(preg_match('/^\d+$/', get_get('institut') ?? "")) {
-				$this_institut = get_get('institut');
+			$requested_institut = get_get_scalar('institut');
+			if(preg_match('/^\d+$/', $requested_institut ?? "")) {
+				$this_institut = $requested_institut;
 			} else {
 				if(!$this_institut) {
 					if(count($institute)) {
@@ -8981,8 +8982,9 @@ SE 1/2 oder BZW
 		$return = null;
 
 		// Falls $file = aktuelle Seite, dann einfach &page=... zurückgeben
-		if(get_get('page') && get_page_file_by_id(get_get('page')) == $file) {
-			$return = get_get('page');
+		$current_page_id = get_get_scalar('page');
+		if($current_page_id !== null && $current_page_id !== '' && get_page_file_by_id($current_page_id) == $file) {
+			$return = $current_page_id;
 		} else {
 			$query = 'SELECT `id` FROM `page` WHERE `file` = '.esc($file);
 			$result = rquery($query);
