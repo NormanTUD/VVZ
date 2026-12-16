@@ -54,9 +54,10 @@ test.describe('Backend-API: alle öffentlichen Endpunkte + DB-Abgleich', () => {
 		const buildingsResp = await request.get(`api.php?auth_code=${auth}&gebaeude_liste=1`);
 		const buildings = JSON.parse(await buildingsResp.text());
 		const strings = collectStrings(buildings);
-		const dbBuildings = await dbQuery('SELECT name FROM gebaeude ORDER BY id LIMIT 10');
+		const dbBuildings = await dbQuery('SELECT name, abkuerzung FROM gebaeude ORDER BY id LIMIT 10');
 		for (const b of dbBuildings) {
-			expect(strings, `Gebäude ${b.name} fehlt in API-Antwort`).toContain(String(b.name));
+			const expected = `${b.abkuerzung} (${b.name})`;
+			expect(strings, `Gebäude ${b.name} fehlt im API-Format "${expected}" in API-Antwort`).toContain(String(expected));
 		}
 		const instResp = await request.get(`api.php?auth_code=${auth}&institute_liste=1`);
 		const instStrings = collectStrings(JSON.parse(await instResp.text()));
