@@ -532,7 +532,8 @@
 
 		if(get_get('vltitel')) {
 			if($where) { $where .= " AND "; }
-			$where .= '`v`.`name` LIKE '.esc("%".get_get('vltitel')."%");
+			$term_like = addcslashes((string)get_get('vltitel'), '%_\\');
+			$where .= '`v`.`name` LIKE '.esc("%".$term_like."%");
 		}
 
 		if(get_get('pruefungsnummer_id')) {
