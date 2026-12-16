@@ -57,6 +57,82 @@ function failureArtifactDir() {
 	return process.env.E2E_FAILURE_DIR || path.resolve(__dirname, '../../e2e-artifacts/failure-screenshots');
 }
 
+async function annotateFailureScreenshot(page, testInfo) {
+	try {
+		await page.evaluate((errorText) => {
+			const styleId = 'vvz-failure-annotation-style';
+			if (!document.getElementById(styleId)) {
+				const st = document.createElement('style');
+				st.id = styleId;
+				st.textContent = '.vvz-failure-mark{position:absolute;z-index:2147483646;pointer-events:none;border:3px solid rgba(220,38,38,.45);background:rgba(220,38,38,.10);border-radius:6px;box-sizing:border-box}.vvz-failure-arrow{position:absolute;z-index:2147483647;pointer-events:none;opacity:.20;filter:drop-shadow(0 2px 4px rgba(0,0,0,.1))}';
+				(document.head || document.documentElement).appendChild(st);
+			}
+			const visible = (el) => {
+				if (!el || !el.getBoundingClientRect) return false;
+				const r = el.getBoundingClientRect();
+				const cs = getComputedStyle(el);
+				return r.width > 2 && r.height > 2 && cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0;
+			};
+			const errRx = /fatal error|warning:|notice:|deprecated:|exception|mysqli_sql|undefined array|undefined variable|undefined index|darf nicht|konnte nicht|existierte bereits|fehler|error/i;
+			let target = null;
+			const candidates = Array.from(document.querySelectorAll('.square, .toast-error, .toast-warning, .password_change_warning, .error_text, .warning_text, .error, .warning, pre, [class*="error"], [class*="warning"]')).filter(visible);
+			target = candidates.find((el) => errRx.test((el.innerText || el.textContent || '').trim()));
+			if (!target && candidates.length) target = candidates[0];
+			if (!target && errorText) {
+				const nodes = Array.from(document.querySelectorAll('h1,h2,h3,p,pre,li,td,div')).filter(visible);
+				target = nodes.find((el) => errRx.test((el.innerText || '').trim()) && el.getBoundingClientRect().height < window.innerHeight * 0.8);
+			}
+			if (!target) {
+				const active = document.activeElement;
+				if (active && active !== document.body && active !== document.documentElement && visible(active)) target = active;
+			}
+			if (!target) return;
+			const rect = target.getBoundingClientRect();
+			const sx = window.scrollX || window.pageXOffset || 0;
+			const sy = window.scrollY || window.pageYOffset || 0;
+			const x = rect.left + sx;
+			const y = rect.top + sy;
+			const mark = document.createElement('div');
+			mark.className = 'vvz-failure-mark';
+			mark.style.left = Math.max(0, x - 6) + 'px';
+			mark.style.top = Math.max(0, y - 6) + 'px';
+			mark.style.width = (rect.width + 12) + 'px';
+			mark.style.height = (rect.height + 12) + 'px';
+			document.body.appendChild(mark);
+			const size = 64;
+			const startX = Math.max(8, x - 72);
+			const startY = Math.max(8, y - 54);
+			const endX = Math.max(0, x);
+			const endY = Math.max(0, y);
+			const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+			arrow.setAttribute('class', 'vvz-failure-arrow');
+			arrow.setAttribute('width', size + 80);
+			arrow.setAttribute('height', size + 60);
+			arrow.style.left = Math.max(0, Math.min(startX, endX) - 8) + 'px';
+			arrow.style.top = Math.max(0, Math.min(startY, endY) - 8) + 'px';
+			const ox = 8 + Math.max(0, startX - Math.min(startX, endX));
+			const oy = 8 + Math.max(0, startY - Math.min(startY, endY));
+			const ex = 8 + Math.max(0, endX - Math.min(startX, endX));
+			const ey = 8 + Math.max(0, endY - Math.min(startY, endY));
+			const ang = Math.atan2(ey - oy, ex - ox);
+			const head = 16;
+			const p1x = ex - head * Math.cos(ang - 0.45);
+			const p1y = ey - head * Math.sin(ang - 0.45);
+			const p2x = ex - head * Math.cos(ang + 0.45);
+			const p2y = ey - head * Math.sin(ang + 0.45);
+			const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+			path.setAttribute('d', `M ${ox} ${oy} L ${ex} ${ey} M ${ex} ${ey} L ${p1x} ${p1y} M ${ex} ${ey} L ${p2x} ${p2y}`);
+			path.setAttribute('fill', 'none');
+			path.setAttribute('stroke', '#dc2626');
+			path.setAttribute('stroke-width', '6');
+			path.setAttribute('stroke-linecap', 'round');
+			path.setAttribute('stroke-linejoin', 'round');
+			arrow.appendChild(path);
+			document.body.appendChild(arrow);
+		}, testInfo && Array.isArray(testInfo.errors) ? testInfo.errors.map((e) => e && (e.message || String(e))).join('\n') : '');
+	} catch (e) {}
+}
+
 async function saveFailureArtifacts(page, testInfo, label) {
 	const dir = failureArtifactDir();
 	fs.mkdirSync(dir, { recursive: true });
@@ -95,6 +171,7 @@ async function saveFailureArtifacts(page, testInfo, label) {
 			syntheticErrorPage = true;
 		} catch (e) {}
 	}
+	await annotateFailureScreenshot(page, testInfo);
 	try {
 		await page.screenshot({ path: pngPath, fullPage: true, timeout: 15000, animations: 'disabled' });
 		fs.copyFileSync(pngPath, latestPng);

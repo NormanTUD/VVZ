@@ -1,0 +1,58 @@
+const { test, expect } = require('../../fixtures');
+const { meta, assertNoPhpFailure, dbLookup, dbQuery } = require('../../helpers');
+
+test.describe('Frontend: öffentliche GUI stimmt mit DB und API überein', () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+
+	test('Startseite zeigt Universität, Veranstaltungen und Event-Details konsistent zur DB', async ({ page }) => {
+		test.setTimeout(180000);
+		const kunde = await dbQuery('SELECT universitaet, name FROM vvz_global.kundendaten LIMIT 1');
+		const resp = await page.goto('startseite', { waitUntil: 'domcontentloaded' });
+		await assertNoPhpFailure(page, resp);
+		const text = await page.locator('body').innerText();
+		if (kunde.length) {
+			expect(text).toContain(kunde[0].universitaet);
+		}
+		const rows = dbLookup('veranstaltung', { name: 'E2E Real Veranstaltung Frontend EDIT' });
+		const event = rows.length ? rows[0] : { id: meta.fake.veranstaltungId };
+		const ev = (await dbLookup('veranstaltung', { id: event.id }))[0];
+		expect(ev).toBeTruthy();
+		expect(text).toContain(ev.name);
+		const detail = await page.goto(`startseite?veranstaltung=${ev.id}`, { waitUntil: 'domcontentloaded' });
+		await assertNoPhpFailure(page, detail);
+		const detailText = await page.locator('body').innerText();
+		expect(detailText).toContain(ev.name);
+		const dozent = await dbLookup('dozent', { id: ev.dozent_id });
+		if (dozent.length) expect(detailText).toContain(String(dozent[0].last_name));
+		const vtype = await dbLookup('veranstaltungstyp', { id: ev.veranstaltungstyp_id });
+		if (vtype.length && vtype[0].name) expect(detailText).toContain(String(vtype[0].name));
+		const metaRows = await dbLookup('veranstaltung_metadaten', { veranstaltung_id: ev.id });
+		if (metaRows.length && metaRows[0].hinweis) expect(detailText).toContain(String(metaRows[0].hinweis));
+	});
+
+	test('FAQ-Seite zeigt alle DB-Fragen und -Antworten', async ({ page }) => {
+		const faqRows = await dbQuery('SELECT frage, antwort FROM faq ORDER BY id');
+		expect(faqRows.length).toBeGreaterThan(0);
+		const resp = await page.goto('faq', { waitUntil: 'domcontentloaded' });
+		await assertNoPhpFailure(page, resp);
+		const text = await page.locator('body').innerText();
+		for (const row of faqRows) {
+			expect(text, `FAQ-Frage fehlt öffentlich: ${row.frage}`).toContain(String(row.frage));
+			expect(text, `FAQ-Antwort fehlt öffentlich: ${row.antwort}`).toContain(String(row.antwort));
+		}
+	});
+
+	test('Öffentliche Seiten und Startseiten-Filter liefern konsistente Inhalte', async ({ page }) => {
+		const paths = ['startseite', 'faq', 'docs', 'kontakt', 'impressum', 'zeitraster'];
+		for (const p of paths) {
+			const resp = await page.goto(p, { waitUntil: 'domcontentloaded' });
+			await assertNoPhpFailure(page, resp);
+			const text = await page.locator('body').innerText();
+			expect(text.length, `${p} leer`).toBeGreaterThan(50);
+			expect(text).not.toMatch(/Fatal error|Warning:|Undefined array key|Undefined variable/i);
+		}
+		const resp = await page.goto(`startseite?vltitel=${encodeURIComponent(meta.fake.veranstaltungName)}`, { waitUntil: 'domcontentloaded' });
+		await assertNoPhpFailure(page, resp);
+		expect(await page.locator('body').innerText()).toContain(meta.fake.veranstaltungName);
+	});
+});
