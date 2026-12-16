@@ -2,7 +2,18 @@
 	$php_start = microtime(true);
 	include_once("functions.php");
 
-	$query_string = $_SERVER['QUERY_STRING'];
+	if (!empty($_GET)) {
+		foreach ($_GET as $e2e_k => $e2e_v) {
+			if (is_array($e2e_v)) {
+				http_response_code(400);
+				header('Content-Type: application/json; charset=utf-8');
+				print json_encode(array('error' => 'Ungültiger Parameter: ' . (string)$e2e_k));
+				exit(0);
+			}
+		}
+	}
+
+	$query_string = $_SERVER['QUERY_STRING'] ?? '';
 	$log_data = array(
 		'error' => 1,
 		'parameters' => $query_string,
@@ -10,6 +21,9 @@
 	);
 
 	function api_emit_json ($data) {
+		if (!headers_sent()) {
+			header('Content-Type: application/json; charset=utf-8');
+		}
 		print json_encode(api_sanitize_data($data), JSON_PRETTY_PRINT|JSON_FORCE_OBJECT);
 	}
 
