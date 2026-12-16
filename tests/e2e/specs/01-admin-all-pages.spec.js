@@ -28,10 +28,10 @@ test.describe('Admin: alle Unterseiten', () => {
 			expect(bodyText, `No access for ${entry.file}`).not.toContain('Sie haben keine Rechte');
 			const pageDelay = entry.isSystem ? 0 : stepDelay;
 			if (pageDelay > 0) await page.waitForTimeout(pageDelay);
-			await page.evaluate((d) => { window.__VVZ_E2E_STEP_DELAY = d; }, pageDelay);
+			await page.evaluate(({ d, skip }) => { window.__VVZ_E2E_STEP_DELAY = d; window.__VVZ_E2E_SKIP_CHECKBOXES = skip; }, { d: pageDelay, skip: !!entry.isSystem });
 			const stats = await page.evaluate(async () => {
 				if (!window.VVZ_E2E) return { loaded: false, fields: 0, clicked: 0 };
-				const result = await window.VVZ_E2E.exerciseControls();
+				const result = await window.VVZ_E2E.exerciseControls({ skipCheckboxes: !!window.__VVZ_E2E_SKIP_CHECKBOXES });
 				return { loaded: true, ...result };
 			});
 			expect(stats.loaded, 'E2E test-mode JS must be loaded').toBe(true);

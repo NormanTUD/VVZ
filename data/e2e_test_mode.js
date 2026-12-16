@@ -159,11 +159,13 @@
 			if (!input) throw new Error('VVZ_E2E.search: no search input found');
 			return api.fill(input, text);
 		},
-		exerciseControls: async function () {
+		exerciseControls: async function (options) {
 			ensureStyle();
+			options = options || {};
 			var allControls = Array.prototype.slice.call(document.querySelectorAll('input,textarea,select,button')).filter(function (el) {
 				if (!isVisible(el) || el.disabled) return false;
 				var type = (el.getAttribute('type') || '').toLowerCase();
+				if (options.skipCheckboxes && type === 'checkbox') return false;
 				return type !== 'hidden' && type !== 'submit' && type !== 'reset' && type !== 'button' && type !== 'file';
 			});
 			var groups = {};
@@ -185,9 +187,27 @@
 			sampled.sort(function (a, b) { return a.idx - b.idx; });
 			var total = 0;
 			var clicked = 0;
+			var filled = 0;
 			var skipped = allControls.length - sampled.length;
 			var baseDelay = Number(window.__VVZ_E2E_STEP_DELAY || 0);
 			var delay = baseDelay > 0 ? Math.min(baseDelay, Math.floor(8000 / Math.max(1, sampled.length))) : 0;
+			function sampleValue(el, tag, type) {
+				var name = (el.getAttribute('name') || '').toLowerCase();
+				if (name.indexOf('email') !== -1 || type === 'email') return 'e2e-test@example.org';
+				if (name.indexOf('pass') !== -1 || type === 'password') return 'E2Epass123!';
+				if (type === 'number' || type === 'range') return '42';
+				if (type === 'date') return '2099-12-31';
+				if (type === 'time') return '12:00';
+				if (type === 'datetime-local') return '2099-12-31T12:00';
+				if (type === 'month') return '2099-12';
+				if (type === 'week') return '2099-W01';
+				if (type === 'url' || name.indexOf('url') !== -1) return 'https://example.org/e2e';
+				if (type === 'search') return 'E2E Suche';
+				if (tag === 'textarea') return 'E2E Testtext ' + (name || 'feld');
+				if (/(datum|termin|date)/.test(name)) return '2099-12-31';
+				if (/(nummer|_nr$|count|order|stunde|woche|semester|jahr)/.test(name)) return '42';
+				return 'E2E ' + (name || 'Test');
+			}
 			for (var idx = 0; idx < sampled.length; idx++) {
 				var el = sampled[idx].el;
 				var tag = el.tagName.toLowerCase();
@@ -195,13 +215,37 @@
 				total++;
 				overlay(el, 'field ' + total + '/' + sampled.length);
 				if (el.focus) el.focus();
-				if (tag === 'textarea' || tag === 'select') {
-					try { el.click(); } catch (e) {}
-				} else if (['text', 'search', 'email', 'password', 'number', 'url', 'tel', 'date', 'time', 'datetime-local', 'month', 'week'].indexOf(type) !== -1) {
-					try { el.click(); } catch (e) {}
+				if (type === 'checkbox' || type === 'radio') {
+					if (type === 'radio') {
+						try { el.click(); } catch (e) {}
+					} else if (!!el.checked !== !el.defaultChecked) {
+						try { el.click(); } catch (e) {}
+					}
+					logAction('check', el, el.checked ? 'true' : 'false');
+					clicked++;
+				} else if (tag === 'select') {
+					var opts = Array.prototype.slice.call(el.options || []).filter(function (o) { return !o.disabled; });
+					var pick = opts.find(function (o) { return o.value && o.value !== el.value; }) || opts[0];
+					if (pick) {
+						try { el.value = pick.value; } catch (e) {}
+						el.dispatchEvent(new Event('input', { bubbles: true }));
+						el.dispatchEvent(new Event('change', { bubbles: true }));
+						logAction('fill', el, String(el.value));
+						filled++;
+					}
+					clicked++;
+				} else if (tag === 'textarea' || ['text', 'search', 'email', 'password', 'number', 'url', 'tel', 'date', 'time', 'datetime-local', 'month', 'week', 'range'].indexOf(type) !== -1) {
+					var val = sampleValue(el, tag, type);
+					try { el.value = val; } catch (e) {}
+					el.dispatchEvent(new Event('input', { bubbles: true }));
+					el.dispatchEvent(new Event('change', { bubbles: true }));
+					logAction('fill', el, val);
+					filled++;
+					clicked++;
+				} else {
+					logAction('field', el, type || tag);
+					clicked++;
 				}
-				logAction('field', el, type || tag);
-				clicked++;
 				if (delay > 0) await new Promise(function (resolve) { setTimeout(resolve, delay); });
 				else await Promise.resolve();
 			}
@@ -210,7 +254,7 @@
 			try {
 				console.info('[VVZ_E2E] fields exercised: ' + total + ' (smart sampled from ' + allControls.length + ' controls, ' + skipped + ' gleiche Typen übersprungen)');
 			} catch (e) {}
-			return { fields: total, clicked: clicked, actions: state.actions.length, totalControls: allControls.length, skipped: skipped };
+			return { fields: total, clicked: clicked, filled: filled, actions: state.actions.length, totalControls: allControls.length, skipped: skipped };
 		},
 		snapshot: function () {
 			return { fields: state.fields, clicked: state.clicked, actions: state.actions.slice() };
