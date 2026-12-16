@@ -19,7 +19,11 @@
 		}
 	}
 
-	setcookie($GLOBALS["cookie_hash"].'_session_id', '', 0, "/");
+	$cookie_options = array('expires' => time() - 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax');
+	if(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+		$cookie_options['secure'] = true;
+	}
+	setcookie($GLOBALS["cookie_hash"].'_session_id', '', $cookie_options);
 	
 	$protocol = stripos($_SERVER['SERVER_PROTOCOL'],'https') === true ? 'https://' : 'http://';
 	
