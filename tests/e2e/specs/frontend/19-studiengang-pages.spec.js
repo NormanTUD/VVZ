@@ -57,7 +57,10 @@ test.describe('Öffentliche Studiengangs-, Prüfungs- und Stundenplanseiten', ()
 
 	test('Startseite: Studiengangslink führt zur Studiengangsansicht und Filter bleiben erhalten', async ({ page }) => {
 		test.setTimeout(180000);
-		await page.goto('startseite', { waitUntil: 'domcontentloaded' });
+		const popRows = await dbQuery('SELECT i.id FROM institut i JOIN veranstaltung v ON v.institut_id = i.id ORDER BY i.id LIMIT 1');
+		const instituteId = popRows.length ? popRows[0].id : meta.fake.instituteId;
+		const overviewUrl = `startseite?semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(instituteId)}`;
+		await page.goto(overviewUrl, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page);
 		const hrefs = await page.evaluate(() => {
 			const out = [];

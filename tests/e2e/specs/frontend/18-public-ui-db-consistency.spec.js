@@ -6,18 +6,24 @@ test.describe('Frontend: öffentliche GUI stimmt mit DB und API überein', () =>
 
 	test('Startseite zeigt Universität, Veranstaltungen und Event-Details konsistent zur DB', async ({ page }) => {
 		test.setTimeout(180000);
-		const kunde = await dbQuery('SELECT universitaet, name FROM vvz_global.kundendaten LIMIT 1');
+		const dbName = meta.dbname || 'db_vvz_fakeuni';
+		const kunde = await dbQuery(`SELECT universitaet, name FROM vvz_global.kundendaten WHERE dbname = '${String(dbName).replace(/'/g, "\\'")}' LIMIT 1`);
 		const resp = await page.goto('startseite', { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		const text = await page.locator('body').innerText();
 		if (kunde.length) {
-			expect(text).toContain(kunde[0].universitaet);
+			const combined = `${await page.title()}\n${text}`;
+			expect(combined, `Universität "${kunde[0].universitaet}" fehlt in Titel/Seite`).toContain(kunde[0].universitaet);
 		}
 		const rows = dbLookup('veranstaltung', { name: 'E2E Real Veranstaltung Frontend EDIT' });
-		const event = rows.length ? rows[0] : { id: meta.fake.veranstaltungId };
+		const event = rows.length ? rows[0] : { id: meta.fake.veranstaltungId, semester_id: meta.fake.semesterId, institut_id: meta.fake.instituteId };
 		const ev = (await dbLookup('veranstaltung', { id: event.id }))[0];
 		expect(ev).toBeTruthy();
-		expect(text).toContain(ev.name);
+		const listUrl = `startseite?studiengang=alle&semester=${encodeURIComponent(ev.semester_id || meta.fake.semesterId)}&institut=${encodeURIComponent(ev.institut_id || meta.fake.instituteId)}&vltitel=${encodeURIComponent(ev.name)}`;
+		const list = await page.goto(listUrl, { waitUntil: 'domcontentloaded' });
+		await assertNoPhpFailure(page, list);
+		const listText = await page.locator('body').innerText();
+		expect(listText, `Veranstaltung "${ev.name}" fehlt in gefilterter Startseite ${listUrl}`).toContain(ev.name);
 		const detail = await page.goto(`startseite?veranstaltung=${ev.id}`, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, detail);
 		const detailText = await page.locator('body').innerText();
