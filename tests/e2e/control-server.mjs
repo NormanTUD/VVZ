@@ -1,5 +1,6 @@
 import http from 'http';
 import fs from 'fs';
+import path from 'path';
 import { fileURLToPath } from 'url';
 
 const PORT = Number(process.env.E2E_CONTROL_PORT || 6081);
@@ -10,6 +11,9 @@ const PAUSE_FILE = '/tmp/vvz-e2e-paused';
 const FINISH_FILE = '/tmp/vvz-e2e-finish';
 const KEEP_OPEN = process.env.E2E_KEEP_OPEN === '1';
 const BACKGROUND_FILE = fileURLToPath(new URL('./vnc-background.html', import.meta.url));
+const FAILURE_DIR = process.env.E2E_FAILURE_DIR || path.join(path.dirname(PROGRESS_FILE), 'failure-screenshots');
+const FAILURE_PNG = path.join(FAILURE_DIR, 'latest-failure.png');
+const FAILURE_META = path.join(FAILURE_DIR, 'latest-failure.json');
 let stoppedPid = null;
 
 function cors(res) {
@@ -27,6 +31,33 @@ function readProgress() {
 }
 function readLiveProgress() {
 	try { return JSON.parse(fs.readFileSync(LIVE_PROGRESS_FILE, 'utf8')); } catch (e) { return null; }
+}
+function readFailure() {
+	try {
+		const stat = fs.statSync(FAILURE_PNG);
+		if (!stat.isFile()) return { available: false };
+		let meta = null;
+		try { meta = JSON.parse(fs.readFileSync(FAILURE_META, 'utf8')); } catch (e) {}
+		const summary = meta && typeof meta === 'object' ? {
+			time: meta.time || '',
+			title: meta.title || '',
+			specFile: meta.specFile || '',
+			line: meta.line || '',
+			status: meta.status || 'failed',
+			url: meta.url || '',
+			pageTitle: meta.pageTitle || '',
+			firstErrorLine: meta.diagnosis && meta.diagnosis.firstErrorLine ? meta.diagnosis.firstErrorLine : ''
+		} : null;
+		return {
+			available: true,
+			mtimeMs: Math.round(stat.mtimeMs),
+			size: stat.size,
+			url: `/latest-failure.png?ts=${Math.round(stat.mtimeMs)}`,
+			meta: summary
+		};
+	} catch (e) {
+		return { available: false };
+	}
 }
 function stateData(extra = {}) {
 	const progress = readProgress();
@@ -48,6 +79,7 @@ function stateData(extra = {}) {
 		finished: fs.existsSync(FINISH_FILE),
 		progress,
 		live,
+		failure: readFailure(),
 		...extra
 	};
 }
@@ -97,6 +129,32 @@ const server = http.createServer((req, res) => {
 		} catch (e) {
 			res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
 			res.end('Background page missing');
+		}
+		return;
+	}
+	if (url.pathname === '/latest-failure.png' && req.method === 'GET') {
+		try {
+			const stat = fs.statSync(FAILURE_PNG);
+			if (!stat.isFile()) throw new Error('not a file');
+			cors(res);
+			res.writeHead(200, {
+				'Content-Type': 'image/png',
+				'Content-Length': stat.size,
+				'Cache-Control': 'no-store'
+			});
+			fs.createReadStream(FAILURE_PNG).pipe(res);
+		} catch (e) {
+			cors(res);
+			res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+			res.end(JSON.stringify({ error: 'no latest failure screenshot' }));
+		}
+		return;
+	}
+	if (url.pathname === '/latest-failure.json' && req.method === 'GET') {
+		try {
+			json(res, 200, JSON.parse(fs.readFileSync(FAILURE_META, 'utf8')));
+		} catch (e) {
+			json(res, 404, { error: 'no latest failure metadata' });
 		}
 		return;
 	}

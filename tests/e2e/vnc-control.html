@@ -14,6 +14,8 @@
 	#stage.vnc-ready #vnc-overlay { opacity: 0; pointer-events: none; visibility: hidden; }
 	#vnc-overlay .spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #253a56; border-top-color: #62b6ff; animation: vvz-spin 1s linear infinite; }
 	@keyframes vvz-spin { to { transform: rotate(360deg); } }
+	#vnc-failure-img { display: none; max-width: 92%; max-height: 72vh; border: 2px solid #b62324; border-radius: 8px; background: #fff; object-fit: contain; box-shadow: 0 10px 40px rgba(0,0,0,.45); }
+	#vnc-failure-meta { display: none; max-width: 86%; color: #ffb4ae; font-size: 13px; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
 	#side { height: 100vh; box-sizing: border-box; overflow-y: auto; background: #0c1828; border-right: 1px solid #35567f; padding: 10px 12px 20px; color: #fff; font-size: 12px; scrollbar-width: thin; scrollbar-color: #35567f transparent; }
 	#side::-webkit-scrollbar { width: 8px; }
 	#side::-webkit-scrollbar-thumb { background: #35567f; border-radius: 999px; }
@@ -117,8 +119,10 @@
 	<div id="stage" class="vnc-wait">
 		<iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
 		<div id="vnc-overlay" role="status" aria-live="polite">
-			<div class="spinner" aria-hidden="true"></div>
+			<div class="spinner" id="vnc-spinner" aria-hidden="true"></div>
 			<div id="vnc-overlay-text">VNC verbindet ...</div>
+			<img id="vnc-failure-img" alt="Letzter Fehler">
+			<div id="vnc-failure-meta"></div>
 		</div>
 	</div>
 </div>
@@ -129,6 +133,9 @@
 	var frame = document.getElementById('vvz-vnc-frame');
 	var stageEl = document.getElementById('stage');
 	var overlayTextEl = document.getElementById('vnc-overlay-text');
+	var spinnerEl = document.getElementById('vnc-spinner');
+	var failureImgEl = document.getElementById('vnc-failure-img');
+	var failureMetaEl = document.getElementById('vnc-failure-meta');
 	btn.addEventListener('click', function () {
 		bar.remove();
 		frame.removeAttribute('inert');
@@ -272,6 +279,7 @@
 		keepOpen = !!(state && state.keepOpen);
 		finished = !!(state && state.finished);
 		serverOnline = true;
+		applyFailureState(state && state.failure ? state.failure : null);
 		hud.classList.toggle('paused', paused);
 		pauseBtn.textContent = paused ? 'Fortsetzen' : 'Pause';
 		finishBtn.style.display = keepOpen ? '' : 'none';
@@ -396,9 +404,64 @@
 		}
 	}
 	function vncIsDisconnected() { return vncStatusInfo().disconnected; }
+	var cachedFailure = null;
+	var lastWaitMessage = 'VNC verbindet ...';
+	function buildFailureInfo(meta) {
+		if (!meta) return 'Letzter Fehler';
+		var parts = [];
+		if (meta.title) parts.push(String(meta.title));
+		var loc = String(meta.specFile || '') + (meta.line ? ':' + meta.line : '');
+		if (loc) parts.push(loc);
+		if (meta.time) {
+			try { parts.push(new Date(meta.time).toLocaleTimeString()); } catch (e) {}
+		}
+		var text = 'Letzter Fehler: ' + parts.join(' · ');
+		if (meta.firstErrorLine) text += ' — ' + String(meta.firstErrorLine).slice(0, 300);
+		return text;
+	}
+	function refreshOverlayContent(message) {
+		if (message) lastWaitMessage = message;
+		if (cachedFailure && cachedFailure.url) {
+			if (failureImgEl.getAttribute('src') !== cachedFailure.url) failureImgEl.src = cachedFailure.url;
+			failureImgEl.style.display = 'block';
+			failureMetaEl.style.display = 'block';
+			failureMetaEl.textContent = cachedFailure.infoText;
+			if (spinnerEl) spinnerEl.style.display = 'none';
+			overlayTextEl.textContent = 'Verbindung verloren – letzter Fehlerstand:';
+		} else {
+			if (failureImgEl) failureImgEl.style.display = 'none';
+			if (failureMetaEl) failureMetaEl.style.display = 'none';
+			if (spinnerEl) spinnerEl.style.display = '';
+			overlayTextEl.textContent = lastWaitMessage;
+		}
+	}
+	function applyFailureState(failure) {
+		if (!failure || !failure.available) return;
+		var version = String(failure.mtimeMs || '') + '|' + String((failure.meta && failure.meta.time) || '');
+		if (cachedFailure && cachedFailure.version === version) {
+			cachedFailure.meta = failure.meta || cachedFailure.meta;
+			cachedFailure.infoText = buildFailureInfo(cachedFailure.meta);
+			if (stageEl && !stageEl.classList.contains('vnc-ready')) refreshOverlayContent();
+			return;
+		}
+		var ts = encodeURIComponent(String(failure.mtimeMs || Date.now()));
+		fetch(api + '/latest-failure.png?ts=' + ts, { cache: 'no-store' }).then(function (r) {
+			if (!r.ok) throw new Error('HTTP ' + r.status);
+			return r.blob();
+		}).then(function (blob) {
+			if (cachedFailure && cachedFailure.url) { try { URL.revokeObjectURL(cachedFailure.url); } catch (e) {} }
+			cachedFailure = {
+				version: version,
+				url: URL.createObjectURL(blob),
+				meta: failure.meta || null,
+				infoText: buildFailureInfo(failure.meta)
+			};
+			if (stageEl && !stageEl.classList.contains('vnc-ready')) refreshOverlayContent();
+		}).catch(function () {});
+	}
 	function setVncReady(ready, message) {
 		if (stageEl) stageEl.classList.toggle('vnc-ready', !!ready);
-		if (!ready && overlayTextEl && message) overlayTextEl.textContent = message;
+		if (!ready) refreshOverlayContent(message || lastWaitMessage);
 	}
 	function reconnectVnc() {
 		if (vncReconnectBusy) return;
