@@ -21,6 +21,11 @@ ErrorDocument 500 /500.php
         Deny from all
 </Files>
 
+# Dotfiles wie .env, .gitignore, .dockerignore, .htaccess nicht ausliefern.
+<FilesMatch "^\.">
+        Require all denied
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
         DirectoryIndex startseite.php
         RewriteEngine On
