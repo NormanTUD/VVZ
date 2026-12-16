@@ -23,6 +23,7 @@ cleanup() {
 trap cleanup INT TERM
 
 mkdir -p /run/mysqld /var/www/html/e2e-artifacts/php-coverage /var/www/html/e2e-artifacts/js-coverage
+printf 'post_max_size=32M\nupload_max_filesize=16M\n' > /usr/local/etc/php/conf.d/zz-e2e-uploads.ini
 chown -R mysql:mysql /run/mysqld /var/lib/mysql
 if [ ! -d /var/lib/mysql/mysql ]; then
 	mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db >/dev/null

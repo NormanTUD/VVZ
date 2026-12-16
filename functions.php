@@ -43,7 +43,9 @@ declare(ticks=1);
 
 	include_once("config.php");
 
-	header_remove("X-Powered-By"); // Serverinfos entfernen
+	if(!headers_sent()) {
+		header_remove("X-Powered-By"); // Serverinfos entfernen
+	}
 	if(file_exists("/etc/no_cache")) {
 		header("Cache-Control: no-cache, must-revalidate");
 	}

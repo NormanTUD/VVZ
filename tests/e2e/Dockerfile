@@ -28,7 +28,7 @@ RUN npm install --no-audit --no-fund \
 ENV NODE_PATH=/opt/e2e/node_modules
 WORKDIR /var/www/html
 
-RUN printf 'auto_prepend_file=/var/www/html/tests/e2e/php_coverage_bootstrap.php\nmysqli.default_socket=/run/mysqld/mysqld.sock\nxdebug.mode=coverage\n' > /usr/local/etc/php/conf.d/zz-e2e.ini \
+RUN printf 'auto_prepend_file=/var/www/html/tests/e2e/php_coverage_bootstrap.php\nmysqli.default_socket=/run/mysqld/mysqld.sock\nxdebug.mode=coverage\npost_max_size=32M\nupload_max_filesize=16M\n' > /usr/local/etc/php/conf.d/zz-e2e.ini \
     && printf 'PassEnv VVZ_E2E_MODE VVZ_E2E_COVERAGE_DIR XDEBUG_MODE REDIRECT_URL\n' > /etc/apache2/conf-available/e2e.conf \
     && a2enconf e2e
 

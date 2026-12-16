@@ -160,7 +160,11 @@ touch /etc/hardcore_debugging
 set +e
 sed -i 's/PrivateTmp/#PrivateTmp/' /etc/systemd/system/multi-user.target.wants/apache2.service
 
-sed 's/\(\(post_max_size\|upload_max_filesize\) = \).M/\16M/g' /etc/php/*/apache2/php.ini
+for ini in /etc/php/*/apache2/php.ini; do
+	[ -f "$ini" ] || continue
+	sed -i -E 's/^post_max_size = .*/post_max_size = 32M/' "$ini"
+	sed -i -E 's/^upload_max_filesize = .*/upload_max_filesize = 16M/' "$ini"
+done
 set -e
 
 if [[ $(grep -L "curl -s localhost" /etc/crontab ) ]]; then
