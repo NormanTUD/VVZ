@@ -182,6 +182,54 @@ jobs:
           echo "=========================================="
           php tests/run_request_tests.php
 
+  quality:
+    name: Code Quality & Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mysqli, mbstring, bcmath, pdo_mysql
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run code quality and tooling smoke checks
+        run: bash tests/quality/run-quality.sh
+
+  smoke:
+    name: Docker Smoke (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build image and run Docker smoke tests in parallel
+        env:
+          E2E_SKIP_TLS_EXTERNAL: '1'
+        run: |
+          tests/e2e/run-docker.sh --ci --backend specs/backend/00-ready-seed.spec.js specs/backend/08-security-hardening.spec.js
+
+      - name: Upload smoke artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-artifacts
+          path: |
+            e2e-artifacts/playwright-report
+            e2e-artifacts/failure-screenshots
+            e2e-artifacts/last-failed-test.json
+          if-no-files-found: ignore
+
   tls:
     name: External TLS Security Audit
     runs-on: ubuntu-latest

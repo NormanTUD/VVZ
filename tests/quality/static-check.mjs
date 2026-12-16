@@ -22,9 +22,10 @@ try {
 	walk(root);
 }
 
-const skip = /^(?:e2e-artifacts|node_modules|vendor|Classes|\.git)\//;
+const skip = /^(?:e2e-artifacts|vendor|Classes|\.git)\//;
+const skipPath = /(?:^|\/)(?:node_modules|e2e-artifacts|vendor|Classes|\.git)\//;
 for (const rel of tracked) {
-	if (skip.test(rel)) continue;
+	if (skip.test(rel) || skipPath.test(rel)) continue;
 	let content;
 	try { content = fs.readFileSync(rel, 'utf8'); } catch (e) { continue; }
 	if (/^(?:<{7}|={7}|>{7})(?: |$)/m.test(content)) issues.push(`${rel}: Merge-Konfliktmarker gefunden`);
