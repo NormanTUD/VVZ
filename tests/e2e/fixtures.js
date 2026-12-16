@@ -28,8 +28,13 @@ function attachConsole(page, testInfo) {
 	page.on('pageerror', (err) => fail('ERROR', err && err.stack ? err.stack : String(err)));
 	page.on('requestfailed', (req) => {
 		const failureText = req.failure() ? req.failure().errorText : '';
-		// Downloads (ICS/PDF/Exporte) brechen die Navigation in Chromium normal mit ERR_ABORTED ab.
-		if (/ERR_ABORTED/i.test(failureText) && /(?:event_file\.php|ical\.php|download|export|\.pdf(?:\?|$)|\.ics(?:\?|$)|\.csv(?:\?|$)|\.xlsx?(?:\?|$)|\.zip(?:\?|$))/i.test(req.url())) {
+		const resourceType = String(req.resourceType ? req.resourceType() : '').toLowerCase();
+		// Downloads (ICS/PDF/Exporte) und normale Subressourcen (Bild/CSS/JS/Font/Media)
+		// brechen bei Seitenwechseln in Chromium regulär mit ERR_ABORTED ab.
+		if (/ERR_ABORTED/i.test(failureText) && (
+			/(?:event_file\.php|ical\.php|download|export|\.pdf(?:\?|$)|\.ics(?:\?|$)|\.csv(?:\?|$)|\.xlsx?(?:\?|$)|\.zip(?:\?|$))/i.test(req.url())
+			|| ['image', 'stylesheet', 'script', 'font', 'media'].includes(resourceType)
+		)) {
 			return;
 		}
 		page.__vvzE2ERequestFailures.push(`${req.method()} ${req.url()} ${failureText}`);
