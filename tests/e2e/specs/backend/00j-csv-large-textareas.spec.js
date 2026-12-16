@@ -107,13 +107,13 @@ test.describe('CSV-Importe und große Textareas: Fehlerdaten, Injection, XSS, Gr
 			expect(await hasControlValue(page, huge), `${cfg.table} großer Text nicht nach Reload sichtbar`).toBe(true);
 			expect(await page.evaluate(() => window.__xss)).toBeUndefined();
 			expect((await dbQuery('SHOW TABLES LIKE "users"')).length).toBeGreaterThan(0);
-			await submitTextareaRow(page, 'edit_page_info.php', cfg.ta, original);
-			if (oldRows.length) {
-				const restored = dbLookup(cfg.table, { page_id: id });
-				expect(String(restored[0][cfg.col])).toBe(original);
-			} else if (cfg.table === 'hinweise' && /^\d+$/.test(String(id))) {
+			if (cfg.table === 'hinweise' && (!oldRows.length || original === '')) {
 				await dbQuery(`DELETE FROM hinweise WHERE page_id = ${Number(id)}`);
 				expect(dbLookup('hinweise', { page_id: id }).length).toBe(0);
+			} else {
+				await submitTextareaRow(page, 'edit_page_info.php', cfg.ta, original);
+				const restored = dbLookup(cfg.table, { page_id: id });
+				if (oldRows.length) expect(String(restored[0][cfg.col])).toBe(original);
 			}
 			console.log(`[large-textarea][${cfg.table}] ${huge.length} Zeichen gespeichert, Reload + DB + Restore OK`);
 		}

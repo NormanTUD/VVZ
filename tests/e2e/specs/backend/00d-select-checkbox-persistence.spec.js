@@ -18,11 +18,12 @@ test.describe('Selects und Checkboxen: auswählen, speichern, neu laden, exakt p
 	test('Settings: alle sicheren Ja/Nein-Selects ändern, Reload + DB prüfen, zurücksetzen', async ({ page }) => {
 		test.setTimeout(360000);
 		await gotoAdminPage(page, 'settings.php');
-		const settings = await page.evaluate(() => Array.from(document.querySelectorAll('form.update_setting')).map((f) => {
-			const sel = f.querySelector('select[name="value"]');
-			if (!sel) return null;
+		const settings = await page.evaluate(() => Array.from(document.querySelectorAll('tr')).map((tr) => {
+			const nameInput = tr.querySelector('input[name="name"]');
+			const sel = tr.querySelector('select[name="value"]');
+			if (!nameInput || !sel) return null;
 			return {
-				name: (f.querySelector('input[name="name"]') || {}).value || '',
+				name: nameInput.value || '',
 				current: sel.value,
 				options: Array.from(sel.options).map((o) => o.value)
 			};
