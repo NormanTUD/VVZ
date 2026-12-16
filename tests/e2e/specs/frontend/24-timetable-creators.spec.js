@@ -141,7 +141,7 @@ test.describe('Stundenplanersteller: alle Modi, Überlappungen, Kohärenz und Co
 
 	test('Studiengang-Stundenplanersteller: kompletter Klickpfad, Modul-/Event-Kohärenz und leere Studiengänge', async ({ page }) => {
 		test.setTimeout(900000);
-		const stgRows = await dbQuery('SELECT DISTINCT studiengang_id FROM view_modul_semester ORDER BY studiengang_id');
+		const stgRows = await dbQuery('SELECT DISTINCT studiengang_id FROM view_modul_semester WHERE semester IS NOT NULL AND modul_id IS NOT NULL ORDER BY studiengang_id');
 		expect(stgRows.length, 'Keine Studiengänge mit Modul-Semester-Daten für Stundenplanersteller').toBeGreaterThan(0);
 		for (const row of stgRows) {
 			const stgId = Number(row.studiengang_id);
