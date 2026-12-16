@@ -1068,16 +1068,20 @@ declare(ticks=1);
 				error('Jede Institut muss einen Namen haben.');
 			}
 
-			if(get_post('create_gebaeude')) {
-				if(get_post('new_gebaeude_name') && get_post('new_abkuerzung')) {
-					create_gebaeude(get_post('new_gebaeude_name'), get_post('new_abkuerzung'));
-				} else if(get_post('new_gebaeude_name') && !get_post('new_abkuerzung')) {
-					create_gebaeude(get_post('new_gebaeude_name'), get_post('new_gebaeude_name'));
-				} else if(!get_post('new_gebaeude_name') && get_post('new_abkuerzung')) {
-					create_gebaeude(get_post('new_abkuerzung'), get_post('new_abkuerzung'));
-				} else if(!get_post('new_gebaeude_name') && !get_post('new_abkuerzung')) {
+			if(get_post_scalar('create_gebaeude')) {
+				$new_gebaeude_name = get_post_scalar('new_gebaeude_name');
+				$new_gebaeude_abkuerzung = get_post_scalar('new_abkuerzung');
+				if($new_gebaeude_name && $new_gebaeude_abkuerzung) {
+					create_gebaeude($new_gebaeude_name, $new_gebaeude_abkuerzung);
+				} else if($new_gebaeude_name && !$new_gebaeude_abkuerzung) {
+					create_gebaeude($new_gebaeude_name, $new_gebaeude_name);
+				} else if(!$new_gebaeude_name && $new_gebaeude_abkuerzung) {
+					create_gebaeude($new_gebaeude_abkuerzung, $new_gebaeude_abkuerzung);
+				} else if(!$new_gebaeude_name && !$new_gebaeude_abkuerzung) {
 					message('Gebäude müssen Namen und optionalerweise eine Abkürzung haben.');
 				}
+			} else if(array_key_exists('create_gebaeude', $_POST)) {
+				warning('Ungültige Anfrage für ein neues Gebäude.');
 			}
 
 			if(get_post('create_language')) {
