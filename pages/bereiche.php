@@ -14,7 +14,7 @@
 <?php
 			include_once('hinweise.php');
 ?>
-			<?php simple_edit(array('name'), 'bereich', array('Name', 'Speichern', 'Löschen'), $GLOBALS['this_page_number'], array('id', 'name'), 0, array(), null, 0, 0, 0, array(700)); ?>
+			<?php simple_edit(array('name'), 'bereich', array('Name', 'Speichern', 'Löschen'), $GLOBALS['this_page_number'], array('id', 'name'), 0, 1, null, 0, 0, 0, array(700)); ?>
 
 			<h2>Importiere Bereiche aus einer Liste:</h2>
 			<p>Format:</p>

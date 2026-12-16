@@ -27,14 +27,34 @@ const PUBLIC_ROUTES = [
 function dangerousParam(name) {
 	return /^(delete|loeschen|löschen|delete_for_sure|reset|initialdatensatz|new_demo_uni|action|submit|confirm|abmelden|logout)/i.test(String(name));
 }
+function relevantSnippet(body, index, length, radius = 400) {
+	const start = Math.max(0, index - radius);
+	const end = Math.min(body.length, index + length + radius);
+	return `${start > 0 ? '…' : ''}${body.slice(start, end)}${end < body.length ? '…' : ''}`;
+}
+function expectNotMatch(body, pattern, label) {
+	const rx = new RegExp(pattern.source, pattern.flags.replace(/g/g, ''));
+	const m = rx.exec(body);
+	if (m) {
+		const snippet = relevantSnippet(body, m.index, m[0].length);
+		expect(snippet, `${label} (Ausschnitt um Treffer, gesamt ${body.length} Zeichen)`).not.toMatch(pattern);
+	}
+}
+function expectNotContain(body, needle, label) {
+	const index = body.indexOf(needle);
+	if (index !== -1) {
+		const snippet = relevantSnippet(body, index, needle.length);
+		expect(snippet, `${label} (Ausschnitt um Treffer, gesamt ${body.length} Zeichen)`).not.toContain(needle);
+	}
+}
 function expectSafe(resp, body, label) {
 	expect(resp.status(), `${label}: HTTP-Status`).toBeLessThan(500);
-	expect(body, `${label}: PHP-/SQL-/Stack-Fehler`).not.toMatch(BAD_RESPONSE);
-	expect(body, `${label}: Pfad-/Quellcode-Leak`).not.toMatch(/root:x:0:0|<\?php|\/var\/www\//i);
-	expect(body, `${label}: Command-Injection-Ausgabe`).not.toMatch(/\buid=\d+\(/);
-	expect(body, `${label}: CSS-Injection unescaped`).not.toMatch(new RegExp(`<style[^>]*>[^<]*${CSS_MARKER}`, 'i'));
-	expect(body, `${label}: CSS-Injection Markup unescaped`).not.toContain(`<div id="${CSS_MARKER}"`);
-	expect(body, `${label}: XSS unescaped`).not.toMatch(/<script[^>]*>window\.__xss=1<\/script>|<img src=x onerror="window\.__xss=1"|<svg\/onload="window\.__xss=1"/i);
+	expectNotMatch(body, BAD_RESPONSE, `${label}: PHP-/SQL-/Stack-Fehler`);
+	expectNotMatch(body, /root:x:0:0|<\?php|\/var\/www\//i, `${label}: Pfad-/Quellcode-Leak`);
+	expectNotMatch(body, /\buid=\d+\(/, `${label}: Command-Injection-Ausgabe`);
+	expectNotMatch(body, new RegExp(`<style[^>]*>[^<]*${CSS_MARKER}`, 'i'), `${label}: CSS-Injection unescaped`);
+	expectNotContain(body, `<div id="${CSS_MARKER}"`, `${label}: CSS-Injection Markup unescaped`);
+	expectNotMatch(body, /<script[^>]*>window\.__xss=1<\/script>|<img src=x onerror="window\.__xss=1"|<svg\/onload="window\.__xss=1"/i, `${label}: XSS unescaped`);
 	const h = resp.headers();
 	expect(h['x-e2e-injected'], `${label}: Header-Injection`).toBeUndefined();
 	expect(String(h['set-cookie'] || ''), `${label}: Cookie-Injection`).not.toContain('vvz_e2e_pwn=1');
