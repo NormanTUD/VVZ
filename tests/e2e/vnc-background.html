@@ -36,7 +36,9 @@
 		var s = Math.round(ms / 1000);
 		return Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's';
 	}
+	var pollTimer = null;
 	async function update() {
+		var delay = 500;
 		try {
 			var r = await fetch('/state', { cache: 'no-store' });
 			if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -58,11 +60,14 @@
 				liveEl.textContent = '';
 			}
 		} catch (e) {
-			testEl.textContent = 'Fortschrittsserver nicht erreichbar';
+			testEl.textContent = 'Fortschrittsserver nicht erreichbar · versuche Reconnect ...';
+			delay = 2000;
+		} finally {
+			if (pollTimer) clearTimeout(pollTimer);
+			pollTimer = setTimeout(update, delay);
 		}
 	}
 	update();
-	setInterval(update, 500);
 })();
 </script>
 </body>

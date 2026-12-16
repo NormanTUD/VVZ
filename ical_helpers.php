@@ -417,7 +417,15 @@
 				$lower_bound = $erster_termin;
 			}
 			if($lower_bound > $semester_end) {
-				return array();
+				// Termin liegt außerhalb des Semesterfensters (z.B. bewusst weit in der Zukunft gesetzter erster Termin):
+				// trotzdem ab dem ersten Termin einen gültigen Kalendereintrag erzeugen.
+				if($erster_termin === null) {
+					return array();
+				}
+				$semester_start = $erster_termin;
+				$fallback_end = ical_next_date($erster_termin, 180);
+				$semester_end = $fallback_end !== null ? $fallback_end : $erster_termin;
+				$lower_bound = $erster_termin;
 			}
 
 			try {

@@ -64,6 +64,12 @@
 	var keepOpen = false;
 	var finished = false;
 	var busy = false;
+	var pollTimer = null;
+	var vncReconnectBusy = false;
+	var vncLoadedOnce = false;
+	var vncBaseSrc = frame.getAttribute('data-base-src') || 'vnc.html?autoconnect=true&resize=scale&path=websockify';
+	frame.setAttribute('data-base-src', vncBaseSrc);
+	frame.addEventListener('load', function () { vncLoadedOnce = true; });
 
 	function formatDuration(ms) {
 		if (!Number.isFinite(ms) || ms < 0) return '–';
@@ -114,18 +120,75 @@
 			liveEl.textContent = '';
 		}
 	}
+	function schedulePoll(ms) {
+		if (pollTimer) clearTimeout(pollTimer);
+		pollTimer = setTimeout(poll, ms);
+	}
 	async function poll() {
+		var delay = 700;
 		try {
-			var r = await fetch(api + '/state', { cache: 'no-store' });
+			var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+			var timer = controller ? setTimeout(function () { try { controller.abort(); } catch (e) {} }, 1500) : null;
+			var r = await fetch(api + '/state', { cache: 'no-store', signal: controller ? controller.signal : undefined });
+			if (timer) clearTimeout(timer);
 			if (!r.ok) throw new Error('HTTP ' + r.status);
 			render(await r.json());
 			pauseBtn.disabled = false;
 		} catch (e) {
 			pauseBtn.disabled = true;
 			finishBtn.style.display = 'none';
-			textEl.textContent = 'Fortschrittsserver nicht erreichbar (' + api + ')';
+			textEl.textContent = 'Fortschrittsserver nicht erreichbar (' + api + ') · versuche Reconnect ...';
+			delay = 2000;
+		} finally {
+			schedulePoll(delay);
 		}
 	}
+	function vncIsDisconnected() {
+		if (!vncLoadedOnce) return false;
+		try {
+			var doc = frame.contentDocument;
+			if (!doc) return false;
+			var status = doc.getElementById('noVNC_status');
+			if (status) {
+				var cls = String(status.className || '');
+				var text = String(status.textContent || '').toLowerCase();
+				if (/noVNC_status_(?:error|warn)/i.test(cls)) return true;
+				if (/(?:disconnected|connection (?:closed|lost|failed)|failed to connect|reconnect|offline)/i.test(text)) return true;
+			}
+			var connectBtn = doc.getElementById('noVNC_connect_button');
+			if (connectBtn && connectBtn.offsetParent !== null) return true;
+			if (!status && !doc.getElementById('noVNC_screen') && !doc.getElementById('noVNC_container')) {
+				return true;
+			}
+		} catch (e) {
+			return false;
+		}
+		return false;
+	}
+	function reconnectVnc() {
+		if (vncReconnectBusy) return;
+		vncReconnectBusy = true;
+		try {
+			var sep = vncBaseSrc.indexOf('?') === -1 ? '?' : '&';
+			frame.src = vncBaseSrc + sep + 'reconnect=' + Date.now();
+			textEl.textContent = 'VNC-Verbindung getrennt – versuche Reconnect ...';
+		} catch (e) {}
+		setTimeout(function () { vncReconnectBusy = false; }, 2500);
+	}
+	setInterval(function () {
+		if (navigator.onLine === false) {
+			textEl.textContent = 'Netzwerk offline – versuche Reconnect ...';
+			return;
+		}
+		if (vncIsDisconnected()) reconnectVnc();
+	}, 2000);
+	window.addEventListener('offline', function () {
+		textEl.textContent = 'Netzwerk offline – versuche Reconnect ...';
+	});
+	window.addEventListener('online', function () {
+		if (vncIsDisconnected()) reconnectVnc();
+		poll();
+	});
 	pauseBtn.addEventListener('click', async function () {
 		if (busy) return;
 		busy = true;
@@ -152,7 +215,6 @@
 		busy = false;
 	});
 	poll();
-	setInterval(poll, 700);
 })();
 </script>
 </body>
