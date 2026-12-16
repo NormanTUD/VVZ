@@ -81,9 +81,9 @@ async function assertNoPhpFailure(page, response, options = {}) {
 	if (response && response.status() >= 500) {
 		throw new Error(`HTTP ${response.status()} auf ${url}\n${diag}\nMögliche Ursache: PHP-Fatal/Exception oder Apache-Fehler; Apache-Log/PHP-Log prüfen.\nStack:\n${stack}`);
 	}
-	const bad = body.match(/Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined function|mysqli_sql_exception/i);
+	const bad = body.match(/Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined function|mysqli_sql_exception|Undefined array key|Undefined variable|Undefined property|Undefined index|Trying to access array offset on|Cannot access offset|Attempt to read property|foreach\(\) argument must be of type|count\(\): Argument #1|implode\(\): Argument #1/i);
 	if (bad) {
-		const lines = body.split(/\r?\n/).filter((line) => /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught|Call to undefined|mysqli_sql_exception/i.test(line));
+		const lines = body.split(/\r?\n/).filter((line) => /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught|Call to undefined|mysqli_sql_exception|Undefined array key|Undefined variable|Undefined property|Undefined index|array offset|Cannot access offset|Attempt to read property|argument must be of type/i.test(line));
 		const loc = (lines.join(' ').match(/(?:in \/|on line )([^\s]+)/i) || [])[0] || '';
 		let hint = 'Ursache: PHP-Meldung; die genannte Datei/Zeile und den auslösenden Request prüfen.';
 		if (/mysqli_sql|SQL/i.test(bad[0])) hint = 'Ursache: Datenbankfehler/SQL; Query und DB-Schema prüfen (Werte müssen escaped werden).';
@@ -139,7 +139,7 @@ async function collectPageDiagnostics(page, context = '') {
 	try {
 		const body = await page.locator('body').innerText();
 		const lines = body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-		const rx = /fehler|error|warning|warnung|notice|deprecated|fatal|konnte nicht|darf nicht|existierte|ungültig|nicht gefunden|sql/i;
+		const rx = /fehler|error|warning|warnung|notice|deprecated|fatal|konnte nicht|darf nicht|existierte|ungültig|nicht gefunden|sql|undefined array|undefined variable|undefined property|undefined index|array offset|attempt to read property/i;
 		info.snippets = lines.filter((l) => rx.test(l)).slice(0, 20);
 		info.html = body.slice(0, 2500);
 	} catch (e) {}
