@@ -33,7 +33,7 @@ test.describe('Frontend-Sicherheit', () => {
 	});
 
 	test('Geschützte Admin-Seite ohne Login zeigt keine Verwaltungsdaten', async ({ browser }) => {
-		const ctx = await browser.newContext({ baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/' });
+		const ctx = await browser.newContext({ baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/', storageState: { cookies: [], origins: [] } });
 		const p = await ctx.newPage();
 		try {
 			const resp = await p.goto('admin?page=1', { waitUntil: 'domcontentloaded' });

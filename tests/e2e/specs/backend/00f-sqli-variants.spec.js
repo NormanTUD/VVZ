@@ -78,7 +78,7 @@ test.describe('SQL-Injection-Varianten mit einfachen/doppelten Anführungszeiche
 	test('SQLi im Login (doppelte + einfache Anführungszeichen) wird abgelehnt', async ({ page, browser }) => {
 		test.setTimeout(120000);
 		const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/';
-		const ctx = await browser.newContext({ baseURL });
+		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		const p = await ctx.newPage();
 		try {
 			await p.goto('admin', { waitUntil: 'domcontentloaded' });
