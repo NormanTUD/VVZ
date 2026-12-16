@@ -502,12 +502,17 @@ const test = base.test.extend({
 		}
 	}, { auto: true }],
 	_jsCoverage: [async ({ page }, use, testInfo) => {
-		const enabled = process.env.E2E_JS_COVERAGE !== '0';
+		const specRel = path.relative(path.resolve(__dirname, 'specs'), testInfo.file || '').replace(/\\/g, '/');
+		const coverageScope = process.env.E2E_JS_COVERAGE_ALL === '1' || specRel.startsWith('frontend/');
+		const enabled = process.env.E2E_JS_COVERAGE !== '0' && coverageScope;
 		if (enabled) {
 			await page.coverage.startJSCoverage({ resetOnNavigation: false, reportAnonymousScripts: false });
 		}
 		await use();
 		const shouldSaveCoverage = enabled && testInfo.status === 'passed';
+		if (enabled && !shouldSaveCoverage) {
+			try { await page.coverage.stopJSCoverage(); } catch (e) {}
+		}
 		if (shouldSaveCoverage) {
 			try {
 				const entries = await page.coverage.stopJSCoverage();
