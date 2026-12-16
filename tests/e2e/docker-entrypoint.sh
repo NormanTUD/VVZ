@@ -264,6 +264,23 @@ if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
 			exit 2
 		fi
 	fi
+	if [ "${E2E_COMPLETE:-0}" != "1" ]; then
+		FILTERED_RESUME=()
+		SKIPPED_RESUME_COMPLETE=0
+		for spec in "${RESUME_FILES[@]}"; do
+			if is_complete_spec "$spec"; then
+				SKIPPED_RESUME_COMPLETE=$((SKIPPED_RESUME_COMPLETE + 1))
+				echo "[Complete] Übersprungen (mit --complete ausführen): $spec"
+			else
+				FILTERED_RESUME+=("$spec")
+			fi
+		done
+		RESUME_FILES=("${FILTERED_RESUME[@]}")
+		if [ "${#RESUME_FILES[@]}" -eq 0 ]; then
+			echo "[Complete] Keine schnellen Folge-Specs mehr – zum Fortsetzen inkl. Complete-Specs --complete verwenden."
+			exit 0
+		fi
+	fi
 	echo "[Resume] Setze fort ab ${RESUME_SPEC} (${#RESUME_FILES[@]} Spec-Dateien, inkl. fehlgeschlagenem Test: ${RESUME_TITLE})"
 	PLAY_ARGS+=("${RESUME_FILES[@]}")
 	fi
