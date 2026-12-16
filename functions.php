@@ -6262,6 +6262,9 @@ INSERT INTO
 	}
 
 	function create_stundenplan ($veranstaltungen, $show_pruefungsleistungen = 1, $show_gebaeudeliste = 1, $bereich = null, $excel = 0, $studiengang_id = null, $dozent = null, $semester = null) {
+		if(!is_array($veranstaltungen)) {
+			$veranstaltungen = ($veranstaltungen === null || $veranstaltungen === '') ? array() : array($veranstaltungen);
+		}
 		$stundenplan = array(
 			'Mo' => array('', '', '', '', '', '', '', '', ''),
 			'Di' => array('', '', '', '', '', '', '', '', ''),

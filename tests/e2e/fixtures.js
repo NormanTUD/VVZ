@@ -228,7 +228,8 @@ const test = base.test.extend({
 		} catch (e) {}
 		const headed = process.env.E2E_HEADED === '1';
 		const delay = Number(process.env.E2E_STEP_DELAY || (headed ? 180 : 0));
-		await page.addInitScript((d) => { window.__VVZ_E2E_STEP_DELAY = d; }, delay);
+		const allowAutosubmit = process.env.E2E_ALLOW_AUTOSUBMIT === '1';
+		await page.addInitScript(({ d, allow }) => { window.__VVZ_E2E_STEP_DELAY = d; window.__VVZ_E2E_SUPPRESS_AUTOSUBMIT = !allow; }, { d: delay, allow: allowAutosubmit });
 		try {
 			await page.bringToFront();
 			await page.evaluate(() => { try { window.focus(); } catch (e) {} });

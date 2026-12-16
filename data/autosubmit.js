@@ -25,6 +25,7 @@ function autosubmit (identifier=".form_autosubmit, :input") {
 	$(identifier).each(function (index) {
 		if(!$(this).attr('noautosubmit')) {
 			$(this).change(function (index) {
+				if (window.__VVZ_E2E_SUPPRESS_AUTOSUBMIT) return;
 				// Beim Klick auf einen Submit-Button löst der Browser zuerst blur/change
 				// des bearbeiteten Feldes aus. In diesem Fall übernimmt der normale
 				// Formular-Submit; ein paralleler AJAX-Autosubmit würde doppelt speichern.

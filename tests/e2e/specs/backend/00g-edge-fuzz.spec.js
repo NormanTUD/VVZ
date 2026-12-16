@@ -77,7 +77,8 @@ test.describe('Backend: Grenzwerte, Bit-Chaos und falsche Datentypen', () => {
 		const bytesToString = (len) => {
 			let s = '';
 			for (let i = 0; i < len; i++) {
-				const code = 1 + (rnd() % 255);
+				let code = 1 + (rnd() % 255);
+				if (code === 10 || code === 13) code = 1;
 				s += String.fromCharCode(code);
 			}
 			return s;

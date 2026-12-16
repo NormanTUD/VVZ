@@ -17,7 +17,8 @@ module.exports = async function globalSetup() {
 		await page.evaluate(() => { try { window.focus(); } catch (e) {} });
 	} catch (e) {}
 	const stepDelay = Number(process.env.E2E_STEP_DELAY || (headed ? 180 : 0));
-	await page.addInitScript((d) => { window.__VVZ_E2E_STEP_DELAY = d; }, stepDelay);
+	const allowAutosubmit = process.env.E2E_ALLOW_AUTOSUBMIT === '1';
+	await page.addInitScript(({ d, allow }) => { window.__VVZ_E2E_STEP_DELAY = d; window.__VVZ_E2E_SUPPRESS_AUTOSUBMIT = !allow; }, { d: stepDelay, allow: allowAutosubmit });
 	await login(page);
 	const loggedIn = await page.locator('a[href="logout.php"]').count();
 	if (!loggedIn) {

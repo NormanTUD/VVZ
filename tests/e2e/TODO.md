@@ -1,38 +1,33 @@
 # VVZ E2E TODO
 
-- [x] ETA in `vvz-control.html` anzeigen (aus erledigten Tests, Restzeit, Durchschnitt) und im Progress-Reporter berechnen. (Code eingebaut)
+## Offen (muss noch im echten Docker-/Browser-Lauf verifiziert/abgeschlossen werden)
+- [ ] Kompletten Backend-Lauf ausführen: `tests/e2e/run-docker.sh --headed --backend` (bis alle Backend-Specs grün sind).
+- [ ] Kompletten Frontend-Lauf ausführen: `tests/e2e/run-docker.sh --headed --frontend`.
+- [ ] Gesamtlauf ausführen: `tests/e2e/run-docker.sh --headed` (Backend zuerst, danach Frontend).
+- [ ] Bei jedem weiteren Fehlschlag Ursache trennen: Test-Harness vs. echter App-Bug; App-Bugs sauber in Produktion beheben.
+- [ ] VNC/Control im echten Fenster prüfen: Live-Bild sofort sichtbar, Maus/Tastatur bis Klick auf „Steuerung aktivieren“, Fortschritt + ETA, Pause/Fortsetzen, Verbindung bleibt erhalten.
+- [ ] `--keep-open` im echten Lauf prüfen.
+- [ ] `--only-failed` und `--continue_from_failed` mit echtem Fehlerlauf prüfen (Snapshot-Zeitpunkt, übersprungene Tests, Befehlsausgabe am Ende).
+- [ ] Coverage-Statistik im echten Lauf prüfen: PHP + Browser-JS + Seitenaufrufe, Reports auch bei Fehlschlag, HTML/JSON/Markdown.
+- [ ] CI-Workflow prüfen: E2E-Artefakte, Failure-Screenshots, JS-Coverage-Merge in Hauptreport.
 
-## Neu / gerade umgesetzt (noch im echten Lauf verifizieren)
-- [x] Docker-Image Layout 2 / Live-Mount umgesetzt (einmaliger Build beim nächsten Start nötig).
-- [x] `run-docker.sh`: Auto-Build bei fehlendem/veraltetem Label, `--rebuild`/`--no-cache` (Code eingebaut).
-- [ ] Mounts prüfen: Repo → `/var/www/html`, `e2e-artifacts` → `/var/www/html/e2e-artifacts`, Entrypoint live gemountet.
-- [x] VNC `vvz-control.html`: Live-Bild sichtbar, `inert` bis Bestätigung (Code eingebaut).
-- [x] VNC-Fortschrittsanzeige inkl. ETA, Progressbar, Pause/Fortsetzen (Code eingebaut).
-- [x] Pause-Steuerung per Control-Server/Port 6081/SIGSTOP (Code eingebaut).
-- [x] `--keep-open` umgesetzt.
-- [x] `--only-failed` + Befehlsausgabe am Laufende umgesetzt.
-- [x] `--continue_from_failed` + Resume-Gate + DB-Snapshot nach jedem bestandenen Test umgesetzt.
-- [ ] Frischer normaler Lauf darf keinen alten DB-Snapshot wiederherstellen; erfolgreicher Gesamtlauf löscht Resume-Dateien.
-- [ ] Adressleiste: `bringToFront()`/`window.focus()` in Global-Setup und Fixture verifizieren.
+## Umgesetzt (Code vorhanden; im nächsten Lauf bestätigen)
+- [x] Docker-Layout 2: Abhängigkeiten unter `/opt/e2e`, App-Code/Entrypoint/Artefakte live gemountet, kein Rebuild bei Codeänderungen; Auto-Build bei fehlendem/veraltetem Image-Label, `--rebuild`/`--no-cache`.
+- [x] VNC `vvz-control.html`: Live-Ansicht sofort, `inert` bis Bestätigung, keine Verbindungs-Neuerstellung.
+- [x] VNC-Fortschritt: erledigt/gesamt/offen, Progressbar, aktueller Test, ETA aus Durchschnittsdauer; Pause/Fortsetzen-Button.
+- [x] Control-Server Port 6081 + SIGSTOP/SIGCONT der Playwright-Prozessgruppe.
+- [x] `--scope`-Schalter `--backend` / `--frontend` / alle; Reihenfolge Backend vor Frontend.
+- [x] `--continue_from_failed` mit Resume-Gate (überspringt erledigte Tests), DB-Snapshot nach jedem bestandenen Test, Start-Snapshot; normaler Lauf stellt nichts wieder her.
+- [x] `--only-failed` + Copy-Paste-Befehle am Fehlerende; Resume-Dateien werden bei erfolgreichem Gesamtlauf gelöscht.
+- [x] Fehler-Screenshot + Metadaten/HTML + `last-failed-test.json` in `e2e-artifacts/failure-screenshots/`.
+- [x] Adressleiste: Seite wird per `bringToFront()`/`window.focus()` fokussiert.
+- [x] Versions-/Startdaten: Demo-Institut-Studiengang, Modul, Bereich, Veranstaltungstyp, Prüfungstyp, Zeitraum automatisch geseedet; `00-ready-seed.spec.js`.
+- [x] Coverage: PHP-Coverage + Browser-JS-Coverage + `page-visits.log`, Merge in Hauptreport, Report auch bei Fehlschlag.
+- [x] Random-Bits/Fuzz/SQLi/XSS/Sicherheits-/Konsistenztests sowie echte Veranstaltungsanlage über Admin-UI.
+- [x] App-Fixes: Validierungsabbrüche in `create_title`/`create_language`/`create_fach`/`create_pruefungsamt`/`create_pruefung_zeitraum`/`create_api`; Fächer-Handler; Autosubmit-Doppel-POST.
+- [x] Test-Fixes: FAQ-Leerfall, API-Leerfall, Accounts wählt freien Dozenten (keine Dozent-Account-Warnung), XSS-DOM-Prüfung, Random-Byte-Längen, ETA, Autosubmit im E2E-Modus unterdrücken.
+- [x] Weitere App-Fixes: `create_stundenplan()` normalisiert skalare `veranstaltung`-Parameter (verhindert TypeError bei `startseite?veranstaltung=...`); Verzeichnislisting per `.htaccess` (`Options -Indexes`) deaktiviert.
 
-## Zu prüfen / nachzuholen
-- [ ] Kompletten Backend-Lauf (`run-docker.sh --headed --backend`) bis Ende durchlaufen lassen.
-- [ ] Kompletten Frontend-Lauf (`run-docker.sh --headed --frontend`) bis Ende durchlaufen lassen.
-- [ ] Gesamtlauf (`run-docker.sh --headed`) mit Backend vor Frontend.
-- [ ] Nach jedem Fehler: Ursache unterscheiden Test-Harness vs. echter App-Bug; App-Bugs sauber fixen.
-- [ ] Prüfen, dass Startmeldungen (Demo-Institut-Studiengänge, fehlende Bereiche/Typen/Module usw.) nicht mehr erscheinen (`00-ready-seed.spec.js`).
-- [ ] `00b-input-types.spec.js`: FAQ/API/Accounts/Settings-Fälle bis Ende verifizieren.
-- [ ] `00c` Checkboxen, `00d` Selects/Accounts, `00e` Studiengang/Modul, `00f` SQLi, `00g` Edge/Fuzz, `00h` Random-Bits/APIs laufen lassen.
-- [ ] `02-admin-crud`, `02b-navigation`, `03-real-data` (echte Veranstaltung anlegen/bearbeiten), `04-consistency` verifizieren.
-- [ ] Frontend: `10-public-features`, `11-test-mode-js`, `12-navigation`, `13-filter-sqli`, `14-security`, `15-edge-filter-fuzz`, `16-consistency`.
-- [ ] SQLi-Varianten inkl. doppelter Anführungszeichen, UNION, Kommentare, Backslash; XSS/Path-Traversal/Verzeichnisschutz prüfen.
-- [ ] Random-Bits-Tests mit echten `crypto.randomBytes`: Formulare + `search.php` + `api.php` + `ical.php` + `submit.php`.
-- [ ] Coverage: PHP-Coverage + Browser-JS-Coverage + Seitenaufruf-Log (`page-visits.log`) in Summary/HTML/JSON; auch bei Fehlschlag Reports erzeugen.
-- [ ] CI-Workflow: E2E-Artefakte inkl. `failure-screenshots`, JS-Coverage-Merge in Hauptreport, Fehler-Screenshot-Upload.
-- [ ] Fehler-Screenshot + letzter Teststand werden in `e2e-artifacts/failure-screenshots/` bzw. `last-failed-test.json` gespeichert.
-- [ ] Sicherstellen, dass `e2e-artifacts/` durch `.gitignore` ignoriert bleibt.
-
-## Behobene App-Bugs (Stichprobe, beim Lauf bestätigen)
-- [x] `create_title()`/`create_language()`/`create_fach()`/`create_pruefungsamt()`/`create_pruefung_zeitraum()` brachen bei fehlgeschlagener Validierung nicht ab.
-- [x] Fächer-Handler `create_fach` vs. `create_pruefungsnummer_fach`.
-- [x] Autosubmit-Doppel-POST beim Klick auf Speichern (`data/autosubmit.js`).
+## Zuletzt offen gewordene Test-Fixes (noch Lauf abwarten)
+- [ ] Accounts-Test mit freiem Dozenten (`00b`, `00d`) im nächsten Lauf bestätigen.
+- [ ] Restliche Specs `00c`–`00h`, `02`, `02b`, `03`, `04` sowie `10`–`16` erstmals vollständig durchlaufen lassen.
