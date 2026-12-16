@@ -162,10 +162,21 @@
 		exerciseControls: async function (options) {
 			ensureStyle();
 			options = options || {};
+			function triggersNavigation(el) {
+				if (options.allowAutoNavigate) return false;
+				var attrs = ['onchange', 'onclick', 'oninput'];
+				for (var i = 0; i < attrs.length; i++) {
+					var code = el.getAttribute(attrs[i]) || '';
+					if (/submit\s*\(|(?:window\.|document\.)?location(?:\.[A-Za-z_$][\w$]*)?\s*=|location\.(?:assign|replace)\s*\(|window\.open\s*\(/i.test(code)) return true;
+				}
+				if (el.form && /(?:^|\s)(?:form_autosubmit|autosubmit)(?:\s|$)/.test(el.form.className || '')) return true;
+				return false;
+			}
 			var allControls = Array.prototype.slice.call(document.querySelectorAll('input,textarea,select,button')).filter(function (el) {
 				if (!isVisible(el) || el.disabled) return false;
 				var type = (el.getAttribute('type') || '').toLowerCase();
 				if (options.skipCheckboxes && type === 'checkbox') return false;
+				if (triggersNavigation(el)) return false;
 				return type !== 'hidden' && type !== 'submit' && type !== 'reset' && type !== 'button' && type !== 'file';
 			});
 			var groups = {};
