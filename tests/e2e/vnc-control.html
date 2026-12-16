@@ -68,9 +68,10 @@
 	var vncReconnectBusy = false;
 	var vncDisconnectedChecks = 0;
 	var vncLoadedOnce = false;
+	var vncStartedAt = Date.now();
 	var vncBaseSrc = frame.getAttribute('data-base-src') || 'vnc.html?autoconnect=true&resize=scale&path=websockify';
 	frame.setAttribute('data-base-src', vncBaseSrc);
-	frame.addEventListener('load', function () { vncLoadedOnce = true; });
+	frame.addEventListener('load', function () { vncLoadedOnce = true; vncStartedAt = Date.now(); vncDisconnectedChecks = 0; });
 
 	function formatDuration(ms) {
 		if (!Number.isFinite(ms) || ms < 0) return '–';
@@ -145,18 +146,28 @@
 		}
 	}
 	function vncIsDisconnected() {
-		if (!vncLoadedOnce) return false;
+		if (!vncLoadedOnce) {
+			return Date.now() - vncStartedAt > 4000;
+		}
 		try {
 			var doc = frame.contentDocument;
-			if (!doc) return false;
+			if (!doc) return true;
 			var status = doc.getElementById('noVNC_status');
-			if (!status) return false;
-			var cls = String(status.className || '');
-			var text = String(status.textContent || '').trim().toLowerCase();
-			if (/noVNC_status_error/i.test(cls)) return true;
-			if (/^(?:disconnected|disconnected from server|connection (?:closed|lost)|failed to connect|connection failed|error:)/i.test(text)) return true;
+			if (status) {
+				var cls = String(status.className || '');
+				var text = String(status.textContent || '').trim().toLowerCase();
+				if (/noVNC_status_error/i.test(cls)) return true;
+				if (/^(?:disconnected|disconnected from server|connection (?:closed|lost)|failed to connect|connection failed|error:)/i.test(text)) return true;
+				return false;
+			}
+			var hasNoVnc = doc.getElementById('noVNC_screen') || doc.getElementById('noVNC_container') || doc.querySelector('[id^="noVNC_"]');
+			if (!hasNoVnc) {
+				var html = doc.documentElement ? String(doc.documentElement.innerHTML || '').slice(0, 4000) : '';
+				var bodyText = doc.body ? String(doc.body.innerText || doc.body.textContent || '') : '';
+				if (!/noVNC/i.test(html) || !bodyText.trim() || /(?:ERR_|can't reach|refused|unavailable|502|503|failed to load)/i.test(bodyText)) return true;
+			}
 		} catch (e) {
-			return false;
+			return true;
 		}
 		return false;
 	}
@@ -168,7 +179,7 @@
 			frame.src = vncBaseSrc + sep + 'reconnect=' + Date.now();
 			textEl.textContent = 'VNC-Verbindung getrennt – versuche Reconnect ...';
 		} catch (e) {}
-		setTimeout(function () { vncReconnectBusy = false; }, 2500);
+		setTimeout(function () { vncReconnectBusy = false; }, 1500);
 	}
 	setInterval(function () {
 		if (navigator.onLine === false) {
@@ -177,8 +188,9 @@
 		}
 		if (vncIsDisconnected()) {
 			vncDisconnectedChecks++;
-			if (vncDisconnectedChecks >= 2) {
+			if (vncDisconnectedChecks >= 1) {
 				vncDisconnectedChecks = 0;
+				vncStartedAt = Date.now();
 				reconnectVnc();
 			}
 		} else {
