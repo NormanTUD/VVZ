@@ -67,6 +67,7 @@
 	);
 
 	$id = get_get('id');
+	if(!is_scalar($id)) { $id = null; }
 	if(!is_null($id) && get_get('save_cookies')) {
 		foreach ($_GET as $key => $value) {
 			if(array_key_exists($id, $dokumente)) {
@@ -98,8 +99,9 @@
 		<h1>Dokumente</h1>
 <?php
 		$id = get_get('id');
+		if(!is_scalar($id)) { $id = null; }
 
-		if(array_key_exists($id, $dokumente)) {
+		if(!is_null($id) && array_key_exists($id, $dokumente)) {
 			$dokument = $dokumente[$id];
 			$title = $dokument['title'];
 			$fields = $dokument['fields'];
