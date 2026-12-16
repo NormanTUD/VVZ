@@ -10384,7 +10384,7 @@ order by
 		$query = 'select videolink from veranstaltung_metadaten where veranstaltung_id = '.esc($v_id);
 		$row = get_single_row_from_query($query);
 		if($row) {
-			return "&nbsp;<a class='no_link' target='_blank' href='".htmlentities($row)."'>".get_camera_icon()."</a>";
+			return "&nbsp;<a class='no_link' target='_blank' rel='noopener noreferrer' href='".htmlentities($row)."'>".get_camera_icon()."</a>";
 		}
 		return "";
 	}

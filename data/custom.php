@@ -1,10 +1,10 @@
 <?php
+	header("Content-type: text/css");
 	include_once("../config.php");
 	include_once("../kundenkram.php");
 	include_once("../functions.php");
 	include_once("../selftest.php");
 
-	header("Content-type: text/css");
 
 	$sql = "select classname, property, val from customizations order by classname, property, val";
 	$res = rquery($sql);

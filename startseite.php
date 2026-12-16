@@ -32,8 +32,8 @@
 				<a href="#kunden" class="header_link">Aktuelle Kunden</a> |
 				<a href="#testimonies" class="header_link">Testimonies</a> |
 				<a href="#uebersicht" class="header_link">Übersicht</a> |
-				<a href="https://tu-dresden.de/impressum" target="_blank" class="header_link">Impressum</a> |
-				<a href="https://tu-dresden.de/tu-dresden/organisation/gremien-und-beauftragte/beauftragte/datenschutzbeauftragter" target="_blank" class="header_link">Datenschutzerklärung</a>
+				<a href="https://tu-dresden.de/impressum" target="_blank" rel="noopener noreferrer" class="header_link">Impressum</a> |
+				<a href="https://tu-dresden.de/tu-dresden/organisation/gremien-und-beauftragte/beauftragte/datenschutzbeauftragter" target="_blank" rel="noopener noreferrer" class="header_link">Datenschutzerklärung</a>
 			</div>
 
 <?php
@@ -44,7 +44,7 @@
 				<div class="caption">
 					<span class="border">
 						Vorlesungsverzeichnis<br>
-						&nbsp;<a target="_blank" href='?new_demo_uni=1'><button>Kostenlose Demo ohne Verpflichtungen ausprobieren</button></a>
+						&nbsp;<a target="_blank" rel="noopener noreferrer" href='?new_demo_uni=1'><button>Kostenlose Demo ohne Verpflichtungen ausprobieren</button></a>
 					</span>
 				</div>
 			</div>
@@ -70,7 +70,7 @@
 			$page_str .= "Das Beste: die Dozenten verwalten sich selbst. Jeder Dozent kann sehr einfach seine Veranstaltungen erstellen und bearbeiten, und alle Änderungen sind sofort live.<br>";
 			$page_str .= "Und das allerbeste? Sie können in weniger als 2 Minuten loslegen.<br>";
 			$page_str .= "<br>";
-			$page_str .= '<a target="_blank" href="?new_demo_uni=1"><button>Kostenlose Demo ohne Verpflichtungen ausprobieren</button></a>';
+			$page_str .= '<a target="_blank" rel="noopener noreferrer" href="?new_demo_uni=1"><button>Kostenlose Demo ohne Verpflichtungen ausprobieren</button></a>';
 
 			$page_str .= "<center><h2 id='testimonies'>Testimonies:</h2></center>";
 			$page_str .= "<img style='width: 50%; max-width: 250px' src='norbert_engemaier.jpg' /><br>";
@@ -104,7 +104,7 @@
 						$desc = "<img loading='lazy' height=100 src='logo.php?kunde_id=".htmlentities($kunde_id)."' />";
 					}
 
-					$str_contents .= "<li class='display_inline'><a target='_blank' href='".htmlentities($urlname)."/'>$desc</a></li>";
+					$str_contents .= "<li class='display_inline'><a target='_blank' rel='noopener noreferrer' href='".htmlentities($urlname)."/'>$desc</a></li>";
 				}
 			}
 
@@ -286,7 +286,7 @@
 						</tr>
 						<tr>
 							<td>Plan wählen</td>
-							<td><a target="_blank" href="?new_demo_uni=1"><button>Demo ausprobieren</button></a></td>
+							<td><a target="_blank" rel="noopener noreferrer" href="?new_demo_uni=1"><button>Demo ausprobieren</button></a></td>
 							<td>A</td>
 							<td>B</td>
 							<td>C</td>
@@ -300,7 +300,7 @@
 			</div>
 
 			
-			<div class="footer_link"><a target="_blank" href="https://tu-dresden.de/impressum">Impressum</a> | <a target="_blank" href="https://tu-dresden.de/tu-dresden/organisation/gremien-und-beauftragte/beauftragte/datenschutzbeauftragter">Datenschutzerklärung</a></div>
+			<div class="footer_link"><a target="_blank" rel="noopener noreferrer" href="https://tu-dresden.de/impressum">Impressum</a> | <a target="_blank" rel="noopener noreferrer" href="https://tu-dresden.de/tu-dresden/organisation/gremien-und-beauftragte/beauftragte/datenschutzbeauftragter">Datenschutzerklärung</a></div>
 		</div> 
 <?php
 

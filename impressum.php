@@ -16,7 +16,7 @@
 ?>
 		<h2>Impressum</h2>
 <p>
-Es gilt das <a href="<?php print $GLOBALS['impressum_university_page']; ?>" target="_blank">Impressum der <?php print $GLOBALS['university_name']; ?></a> 
+Es gilt das <a href="<?php print $GLOBALS['impressum_university_page']; ?>" target="_blank" rel="noopener noreferrer">Impressum der <?php print $GLOBALS['university_name']; ?></a> 
 mit folgenden Änderungen:
 </p>
 
