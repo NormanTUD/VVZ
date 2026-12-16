@@ -3,7 +3,7 @@ FROM php:8.3-apache-bookworm
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl xvfb poppler-utils mariadb-server mariadb-client \
+    ca-certificates curl xvfb x11vnc novnc websockify poppler-utils mariadb-server mariadb-client \
     nodejs npm libonig-dev build-essential autoconf pkg-config re2c \
     libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
     libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \

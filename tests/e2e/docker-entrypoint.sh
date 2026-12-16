@@ -39,6 +39,15 @@ export E2E_BASE_URL=http://127.0.0.1
 export XDEBUG_MODE=coverage
 chmod -R a+rwX /var/www/html/e2e-artifacts /var/www/html/tests/e2e/generated
 
+if [ "${E2E_HEADED:-0}" = "1" ]; then
+	export DISPLAY=:99
+	Xvfb :99 -screen 0 1600x1100x24 -ac >/tmp/xvfb.log 2>&1 &
+	sleep 1
+	x11vnc -display :99 -forever -shared -nopw -listen 127.0.0.1 -rfbport 5900 >/tmp/x11vnc.log 2>&1 &
+	websockify --web /usr/share/novnc 6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
+	echo "Headed browser view: http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=1&resize=scale"
+fi
+
 apache2-foreground >/tmp/apache.log 2>&1 &
 for i in $(seq 1 60); do
 	if curl -fsS http://127.0.0.1/startseite >/dev/null 2>&1; then break; fi

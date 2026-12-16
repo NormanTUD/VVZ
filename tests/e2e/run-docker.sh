@@ -23,10 +23,9 @@ fi
 
 RUN_ARGS=(--rm -v "$OUT:/out")
 if [ "$HEADED" = "1" ]; then
-	RUN_ARGS+=(-e "DISPLAY=${DISPLAY:-:0}" -e E2E_HEADED=1 -v /tmp/.X11-unix:/tmp/.X11-unix:rw)
-	if [ -n "${XAUTHORITY:-}" ] && [ -f "${XAUTHORITY}" ]; then
-		RUN_ARGS+=(-v "${XAUTHORITY}:/root/.Xauthority:ro" -e XAUTHORITY=/root/.Xauthority)
-	fi
+	VNC_PORT="${E2E_VNC_PORT:-6080}"
+	RUN_ARGS+=(-e E2E_HEADED=1 -e "E2E_HOST_VNC_PORT=${VNC_PORT}" -p "${VNC_PORT}:6080")
+	echo "Headed browser view: http://localhost:${VNC_PORT}/vnc.html?autoconnect=1&resize=scale"
 fi
 
 docker run "${RUN_ARGS[@]}" vvz-e2e "${PLAY_ARGS[@]}"
