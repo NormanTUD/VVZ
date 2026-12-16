@@ -27,8 +27,13 @@ function attachConsole(page, testInfo) {
 	});
 	page.on('pageerror', (err) => fail('ERROR', err && err.stack ? err.stack : String(err)));
 	page.on('requestfailed', (req) => {
-		page.__vvzE2ERequestFailures.push(`${req.method()} ${req.url()} ${req.failure() ? req.failure().errorText : ''}`);
-		fail('REQUESTFAILED', `${req.method()} ${req.url()} ${req.failure() ? req.failure().errorText : ''}`);
+		const failureText = req.failure() ? req.failure().errorText : '';
+		// Downloads (ICS/PDF/Exporte) brechen die Navigation in Chromium normal mit ERR_ABORTED ab.
+		if (/ERR_ABORTED/i.test(failureText) && /(?:event_file\.php|ical\.php|download|export|\.pdf(?:\?|$)|\.ics(?:\?|$)|\.csv(?:\?|$)|\.xlsx?(?:\?|$)|\.zip(?:\?|$))/i.test(req.url())) {
+			return;
+		}
+		page.__vvzE2ERequestFailures.push(`${req.method()} ${req.url()} ${failureText}`);
+		fail('REQUESTFAILED', `${req.method()} ${req.url()} ${failureText}`);
 	});
 }
 

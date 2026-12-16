@@ -91,12 +91,19 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 		for (const href of links) {
 			await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 		await openFilter(page);
-			const nav = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
+			const isDownload = /event_file\.php|ical\.php|[?&]download=|\/(?:export|download)|\.ics(?:\?|$)|\.pdf(?:\?|$)/i.test(href);
+			const downloadPromise = isDownload ? page.waitForEvent('download', { timeout: 4000 }).catch(() => null) : null;
+			const nav = isDownload ? null : page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
 			await page.evaluate((h) => {
 				const a = Array.from(document.querySelectorAll('a[href]')).find((el) => el.offsetParent && el.getAttribute('href') === h);
 				if (a) a.click();
 			}, href);
-			await nav;
+			if (downloadPromise) {
+				const dl = await downloadPromise;
+				if (dl) await dl.cancel().catch(() => {});
+			} else {
+				await nav;
+			}
 			await page.waitForLoadState('domcontentloaded').catch(() => {});
 			await assertNoPhpFailure(page);
 		}
