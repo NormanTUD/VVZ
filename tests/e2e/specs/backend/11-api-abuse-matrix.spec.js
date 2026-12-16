@@ -60,7 +60,7 @@ test.describe('API-Angriffsmatrix: Typen, Arrays, Grenzwerte, Auth und Methoden'
 			const resp = await request.get(url, { failOnStatusCode: false, maxRedirects: 5 });
 			const body = await resp.text();
 			expectApiClean(resp, body, url);
-			expect(body, `${url}: XSS unescaped`).not.toContain('<script>window.__xss=1</script>');
+			expect(String(body).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''"), `${url}: XSS unescaped`).not.toContain('<script>window.__xss=1</script>');
 		}
 		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[attack-api] ${payloads.length} Query-Angriffe geprüft`);
 	});

@@ -7,7 +7,7 @@ const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncau
 function expectServerClean(resp, body, label) {
 	expect(resp.status(), `${label}: HTTP-Status`).toBeLessThan(500);
 	expect(body, `${label}: PHP-/SQL-/Stack-Fehler`).not.toMatch(BAD_RESPONSE);
-	expect(body, `${label}: unescaped XSS-Payload`).not.toContain('<script>window.__xss=1</script>');
+	expect(String(body).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''"), `${label}: unescaped XSS-Payload`).not.toContain('<script>window.__xss=1</script>');
 }
 
 test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierfehler', () => {

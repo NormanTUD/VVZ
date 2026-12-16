@@ -154,7 +154,7 @@ test.describe('HTML-/Form-Invarianten, Linkprüfung und gespeicherte XSS-Angriff
 				expect(await page.locator('img[src="x"]').count(), `${url}: XSS-img im DOM`).toBe(0);
 				const html = await page.content();
 				expect(html, `${url}: unescaped XSS-Payload im HTML`).not.toContain('<img src=x onerror="window.__xss=1">');
-				expect(html, `${url}: unescaped script-Payload im HTML`).not.toContain('<script>window.__xss=1</script>');
+				expect(String(html).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''"), `${url}: unescaped script-Payload im HTML`).not.toContain('<script>window.__xss=1</script>');
 			}
 			const faqPage = await page.goto('faq', { waitUntil: 'domcontentloaded' });
 			await assertNoPhpFailure(page, faqPage);

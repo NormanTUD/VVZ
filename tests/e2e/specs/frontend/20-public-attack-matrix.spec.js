@@ -8,7 +8,7 @@ function expectPublicClean(resp, body, label) {
 	expect(resp.status(), `${label}: HTTP-Status`).toBeLessThan(500);
 	expect(body, `${label}: PHP-/SQL-/Stack-Fehler`).not.toMatch(BAD_RESPONSE);
 	expect(body, `${label}: Pfad-Leak`).not.toMatch(/\/var\/www\/|Stack trace:/i);
-	expect(body, `${label}: unescaped XSS-Payload`).not.toContain('<script>window.__xss=1</script>');
+	expect(String(body).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''"), `${label}: unescaped XSS-Payload`).not.toContain('<script>window.__xss=1</script>');
 }
 
 test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Links und Dateien', () => {

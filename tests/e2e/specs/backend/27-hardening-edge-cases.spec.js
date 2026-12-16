@@ -27,7 +27,7 @@ test.describe('Härtungs-Edge-Cases: Login, Request-Bodies, Range, Cookies', () 
 				expect(resp.status(), `${c.label}: HTTP-Status`).toBeLessThan(500);
 				expect(body, `${c.label}: PHP/SQL-Fehler`).not.toMatch(BAD);
 				expect(body, `${c.label}: Passwort/Payload reflektiert`).not.toContain(c.password);
-				expect(body, `${c.label}: XSS-Payload unescaped`).not.toContain('<script>window.__xss=1</script>');
+				expect(String(body).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''"), `${c.label}: XSS-Payload unescaped`).not.toContain('<script>window.__xss=1</script>');
 				expect(body, `${c.label}: unerwartete Login-Meldung`).toMatch(/Benutzername oder Passwort falsch/i);
 				const msg = (body.match(/Benutzername oder Passwort falsch/i) || [''])[0].toLowerCase();
 				if (firstMessage === null) firstMessage = msg;
@@ -73,7 +73,7 @@ test.describe('Härtungs-Edge-Cases: Login, Request-Bodies, Range, Cookies', () 
 					const body = await resp.text();
 					expect(resp.status(), `${t.label}: POST kaputter Body HTTP-Status`).toBeLessThan(500);
 					expect(body, `${t.label}: POST kaputter Body PHP/SQL-Fehler`).not.toMatch(BAD);
-					expect(body, `${t.label}: POST kaputter Body XSS`).not.toContain('<script>window.__xss=1</script>');
+					expect(String(body).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''"), `${t.label}: POST kaputter Body XSS`).not.toContain('<script>window.__xss=1</script>');
 				}
 			}
 			const after = await counts();

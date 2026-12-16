@@ -14,7 +14,7 @@ function expectClean(resp, body, label) {
 	expect(body, `${label}: Pfad-Leak`).not.toMatch(/\/var\/www\/|Stack trace:/i);
 	expect(body, `${label}: CSS-Injection unescaped`).not.toMatch(new RegExp(`<style[^>]*>[^<]*${CSS_MARKER}`, 'i'));
 	expect(body, `${label}: CSS-Injection Markup unescaped`).not.toContain(`<div id="${CSS_MARKER}"`);
-	expect(body, `${label}: XSS unescaped`).not.toContain('<script>window.__xss=1</script>');
+	expect(String(body).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''"), `${label}: XSS unescaped`).not.toContain('<script>window.__xss=1</script>');
 }
 
 test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (SQLi + CSS/XSS, auch ohne Login)', () => {

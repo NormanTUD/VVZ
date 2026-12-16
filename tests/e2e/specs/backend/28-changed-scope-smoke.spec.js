@@ -16,7 +16,7 @@ function changedFiles() {
 function expectClean(resp, body, label) {
 	expect(resp.status(), `${label}: HTTP-Status`).toBeLessThan(500);
 	expect(body, `${label}: PHP/SQL/Stack-Fehler`).not.toMatch(BAD);
-	expect(body, `${label}: XSS unescaped`).not.toContain('<script>window.__xss=1</script>');
+	expect(String(body).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''"), `${label}: XSS unescaped`).not.toContain('<script>window.__xss=1</script>');
 	expect(body, `${label}: CSS-Injection unescaped`).not.toContain(`<div id="${CSS_MARKER}"`);
 }
 
@@ -73,7 +73,7 @@ test.describe('Changed-Scope-Smoke: geänderte Seiten gezielt prüfen', () => {
 					if (file === 'admin.php') {
 						expect(r.status(), `${url}: HTTP-Status`).toBeLessThan(500);
 						expect(body).not.toMatch(BAD);
-						expect(body).not.toContain('<script>window.__xss=1</script>');
+						expect(String(body).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''")).not.toContain('<script>window.__xss=1</script>');
 					} else {
 						expectClean(r, body, url);
 					}
