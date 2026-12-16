@@ -73,6 +73,7 @@ Wichtige Umgebungsvariablen:
   E2E_DEBUG_LOGS=1              Apache-/VNC-Logs bei Fehlern ausgeben
   E2E_VERBOSE_LOGS=1            Ausführlichere Testdiagnosen
   E2E_VERBOSE_CONSOLE=1         Zusätzliche Browser-Konsolenlogs
+  E2E_NO_SOUND=1                Kein Fehler-Sound bei fehlgeschlagenem Lauf
   E2E_SKIP_TLS_EXTERNAL=1       Externen TLS-Check überspringen
   E2E_TLS_HOST / E2E_TLS_PORT / E2E_TLS_TIMEOUT / E2E_TLS_REQUIRED
                                 Parameter für den TLS-Audit-Test
@@ -81,6 +82,28 @@ Hinweis:
   Unbekannte Argumente werden direkt an `playwright test` weitergegeben,
   z. B. Spec-Pfade, --grep, --max-failures oder --list.
 EOF
+}
+
+play_failure_sound() {
+	if [ -n "${CI:-}" ] || [ -n "${GITHUB_ACTIONS:-}" ] || [ -n "${GITLAB_CI:-}" ] || [ -n "${JENKINS_URL:-}" ] || [ "${E2E_NO_SOUND:-0}" = "1" ]; then
+		return 0
+	fi
+	for sound in \
+		/usr/share/sounds/freedesktop/stereo/dialog-error.oga \
+		/usr/share/sounds/freedesktop/stereo/bell.oga \
+		/usr/share/sounds/gnome/default/alerts/drip.ogg \
+		/usr/share/sounds/ubuntu/stereo/dialog-error.ogg \
+		/usr/share/sounds/ubuntu/stereo/bell.ogg \
+		/usr/share/sounds/alsa/Front_Center.wav; do
+		[ -f "$sound" ] || continue
+		if command -v paplay >/dev/null 2>&1 && paplay "$sound" >/dev/null 2>&1; then return 0; fi
+		if command -v pw-play >/dev/null 2>&1 && pw-play "$sound" >/dev/null 2>&1; then return 0; fi
+		if command -v aplay >/dev/null 2>&1 && aplay -q "$sound" >/dev/null 2>&1; then return 0; fi
+	done
+	if command -v canberra-gtk-play >/dev/null 2>&1 && canberra-gtk-play -i dialog-error >/dev/null 2>&1; then return 0; fi
+	if command -v play >/dev/null 2>&1 && play -q -n synth 0.18 sin 440 >/dev/null 2>&1; then return 0; fi
+	printf '\a' >/dev/tty 2>/dev/null || printf '\a'
+	return 0
 }
 
 for arg in "$@"; do
@@ -185,4 +208,11 @@ if [ "$HEADED" = "1" ]; then
 fi
 
 echo "E2E-Bereich: ${SCOPE} (backend = Admin/DB/Sicherheit, frontend = Startseite/öffentliche Seiten)"
+set +e
 docker run "${RUN_ARGS[@]}" vvz-e2e "${PLAY_ARGS[@]}"
+RUN_EXIT=$?
+set -e
+if [ "$RUN_EXIT" -ne 0 ] && [ "$RUN_EXIT" -ne 130 ] && [ "$RUN_EXIT" -ne 143 ]; then
+	play_failure_sound
+fi
+exit "$RUN_EXIT"
