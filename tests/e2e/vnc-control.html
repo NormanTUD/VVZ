@@ -378,7 +378,7 @@
 		}
 	}
 	function vncStatusInfo() {
-		if (!vncLoadedOnce) return { disconnected: Date.now() - vncStartedAt > 4000, ready: false };
+		if (!vncLoadedOnce) return { disconnected: Date.now() - vncStartedAt > 8000, ready: false };
 		try {
 			var doc = frame.contentDocument;
 			if (!doc) return { disconnected: true, ready: false };
@@ -473,7 +473,7 @@
 			vncLoadedOnce = false;
 			vncStartedAt = Date.now();
 		} catch (e) {}
-		setTimeout(function () { vncReconnectBusy = false; }, 1500);
+		setTimeout(function () { vncReconnectBusy = false; }, 5000);
 		poll();
 	}
 	setInterval(function () {
@@ -489,10 +489,10 @@
 			setVncReady(false, 'VNC verbindet ...');
 			if (info.disconnected) {
 				vncDisconnectedChecks++;
-				if (vncDisconnectedChecks >= 1) {
-					vncDisconnectedChecks = 0;
-					reconnectVnc();
-				}
+			if (vncDisconnectedChecks >= 8) {
+				vncDisconnectedChecks = 0;
+				reconnectVnc();
+			}
 			}
 		}
 	}, 500);

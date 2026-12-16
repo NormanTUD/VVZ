@@ -67,10 +67,26 @@ function stateData(extra = {}) {
 			progress.currentElapsedMs = Math.max(Number(progress.currentElapsedMs || 0), Math.max(0, Date.now() - started));
 		}
 	}
-	const live = readLiveProgress();
+	let live = readLiveProgress();
 	if (live && live.startedAt) {
 		const started = Date.parse(live.startedAt);
 		if (Number.isFinite(started)) live.elapsedMs = Math.max(Number(live.elapsedMs || 0), Math.max(0, Date.now() - started));
+	}
+	if (!live && progress && progress.current) {
+		const total = Number(progress.total || 0);
+		const done = Number(progress.completed || 0);
+		live = {
+			label: 'Aktueller Test',
+			current: done,
+			total,
+			percent: total > 0 ? Math.round(100 * done / total) : 0,
+			detail: progress.current,
+			elapsedMs: Number(progress.currentElapsedMs || 0),
+			etaMs: progress.etaMs ?? null,
+			startedAt: progress.currentStartedAt || progress.startedAt,
+			done: false,
+			fallback: true
+		};
 	}
 	return {
 		serverTime: new Date().toISOString(),
