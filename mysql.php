@@ -208,6 +208,7 @@
 				$caller_function = $debug_backtrace[1]['function'];
 			}
 			$start = microtime(true);
+			$result = false;
 			try {
 				$result = mysqli_query($GLOBALS['dbh'], $internalquery);
 			} catch (\Throwable $e) {
