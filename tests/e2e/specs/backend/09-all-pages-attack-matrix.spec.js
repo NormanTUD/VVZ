@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { pages, meta, assertNoPhpFailure, dbQuery } = require('../../helpers');
+const { pages, meta, assertNoPhpFailure, dbQuery, progressLogger } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|foreach\(\) argument must be of type|count\(\): Argument #1|implode\(\): Argument #1|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -42,6 +42,9 @@ test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierf
 		];
 
 		let count = 0;
+		const totalQueries = pages.length * variants.length;
+		console.log(`[progress] Admin-Query-Angriffsmatrix: ${pages.length} Seiten × ${variants.length} Varianten = ${totalQueries} Requests ...`);
+		const queryProgress = progressLogger('Admin-Query-Angriffe', totalQueries, Math.max(1, Math.ceil(totalQueries / 20)));
 		for (const p of pages) {
 			for (const variant of variants) {
 				const url = `admin?page=${p.id}${variant}`;
@@ -49,6 +52,7 @@ test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierf
 				const body = await resp.text();
 				expectServerClean(resp, body, `${p.file} ${variant}`);
 				count++;
+				queryProgress(count, `${p.file} ${variant}`);
 			}
 		}
 		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[attack-admin] ${pages.length} Admin-Seiten x ${variants.length} Query-Angriffe = ${count}`);
@@ -107,6 +111,8 @@ test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierf
 			const before = await counts();
 			const methods = ['HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'];
 			let count = 0;
+			const totalMethods = pages.length * methods.length;
+			const methodProgress = progressLogger('Admin-Methoden/Header', totalMethods, Math.max(1, Math.ceil(totalMethods / 10)));
 			for (const p of pages) {
 				for (const method of methods) {
 					const resp = await req.fetch(`admin?page=${p.id}`, {
@@ -125,6 +131,7 @@ test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierf
 					expect(resp.status(), `${p.file} ${method}: HTTP-Status`).toBeLessThan(500);
 					if (body) expectServerClean(resp, body, `${p.file} ${method}`);
 					count++;
+					methodProgress(count, `${p.file} ${method}`);
 				}
 			}
 			const after = await counts();
@@ -141,6 +148,8 @@ test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierf
 		const authReq = page.context().request;
 		try {
 			const publicReq = unauth.request;
+			const directProgress = progressLogger('Direkte pages/*.php', pages.length * 2, Math.max(1, Math.ceil((pages.length * 2) / 10)));
+			let directDone = 0;
 			for (const p of pages) {
 				const url = `pages/${p.file}`;
 				const resp = await publicReq.get(url, { failOnStatusCode: false, maxRedirects: 5 });
@@ -148,9 +157,13 @@ test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierf
 				expectServerClean(resp, body, `unauth ${url}`);
 				expect(body, `unauth ${url}: Admin-Markup/Formular geleakt`).not.toMatch(/logout\.php|name="create_|name="update_|Willkommen, Admin/i);
 
+				directDone++;
+				directProgress(directDone, `unauth ${p.file}`);
 				const authResp = await authReq.get(url, { failOnStatusCode: false, maxRedirects: 5 });
 				const authBody = await authResp.text();
 				expectServerClean(authResp, authBody, `auth ${url}`);
+				directDone++;
+				directProgress(directDone, `auth ${p.file}`);
 			}
 		} finally {
 			await unauth.close();
@@ -160,7 +173,11 @@ test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierf
 	test('alle Admin-Seiten: Security-Header und keine sensiblen Fehlerdaten', async ({ page }) => {
 		test.setTimeout(300000);
 		const req = page.context().request;
+		const headerProgress = progressLogger('Admin-Security-Header', pages.length, Math.max(1, Math.ceil(pages.length / 10)));
+		let headerDone = 0;
 		for (const p of pages) {
+			headerDone++;
+			headerProgress(headerDone, p.file);
 			const resp = await req.get(`admin?page=${p.id}`, { failOnStatusCode: false, maxRedirects: 5 });
 			const h = resp.headers();
 			expect(h['x-content-type-options'], `${p.file}: X-Content-Type-Options`).toBe('nosniff');
