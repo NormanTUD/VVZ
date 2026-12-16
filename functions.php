@@ -6354,7 +6354,8 @@ INSERT INTO
 		);
 
 		if(get_get('generate_cookie_stundenplan')) {
-			foreach (explode(',', get_cookie('additiver_stundenplan')) as $this_veranstaltung_cookie) {
+			$additiver_cookie_raw = get_cookie('additiver_stundenplan');
+			foreach (explode(',', $additiver_cookie_raw === null ? '' : (string)$additiver_cookie_raw) as $this_veranstaltung_cookie) {
 				if(preg_match('/^\d+$/', $this_veranstaltung_cookie)) {
 					$veranstaltungen[] = $this_veranstaltung_cookie;
 				}
@@ -6371,9 +6372,10 @@ INSERT INTO
 		} else if($veranstaltungen) {
 			$query .= ' AND `v`.`id` IN (';
 			$query .= join(", ", array_map('esc', $veranstaltungen));
-			if(get_cookie('additiver_stundenplan')) {
-				$deserialized = unserialize(get_cookie('additiver_stundenplan'));
-				if(count($deserialized)) {
+			$additiver_cookie_raw = get_cookie('additiver_stundenplan');
+			if($additiver_cookie_raw !== null && $additiver_cookie_raw !== '') {
+				$deserialized = is_string($additiver_cookie_raw) ? @unserialize($additiver_cookie_raw, array('allowed_classes' => false)) : false;
+				if(is_array($deserialized) && count($deserialized)) {
 					$query .= ', '.join(", ", array_map('esc', $veranstaltungen));
 				}
 			}
