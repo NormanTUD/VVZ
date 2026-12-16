@@ -258,7 +258,7 @@
 						'LEFT JOIN `dozent` `d` ON `d`.`id` = `v`.`dozent_id` '.
 						'LEFT JOIN `veranstaltungstyp` `vt` ON `vt`.`id` = `v`.`veranstaltungstyp_id` '.
 						'WHERE `v`.`name` LIKE '.esc('%'.$term.'%').' '.
-						'ORDER BY `s`.`id` DESC, `v`.`name` LIMIT '.esc($limit);
+						'ORDER BY `s`.`id` DESC, `v`.`name` LIMIT '.(int)$limit;
 					$result = rquery($query);
 					$hits = array();
 					while ($row = mysqli_fetch_row($result)) {
@@ -277,7 +277,7 @@
 					if($limit < 1) $limit = 1; if($limit > 200) $limit = 200;
 					$query = 'SELECT `id`, `last_name`, `first_name`, `titel_id`, `ausgeschieden` FROM `dozent` '.
 						'WHERE `last_name` LIKE '.esc('%'.$term.'%').' OR `first_name` LIKE '.esc('%'.$term.'%').' '.
-						'ORDER BY `last_name`, `first_name` LIMIT '.esc($limit);
+						'ORDER BY `last_name`, `first_name` LIMIT '.(int)$limit;
 					$result = rquery($query);
 					$hits = array();
 					while ($row = mysqli_fetch_row($result)) {
@@ -420,7 +420,7 @@
 						'LEFT JOIN `semester` `s` ON `s`.`id` = `v`.`semester_id` '.
 						'WHERE `v`.`last_change` IS NOT NULL ';
 					if($semester) $query .= 'AND `v`.`semester_id` = '.esc($semester).' ';
-					$query .= 'ORDER BY `v`.`last_change` DESC LIMIT '.esc($anzahl);
+					$query .= 'ORDER BY `v`.`last_change` DESC LIMIT '.(int)$anzahl;
 					$result = rquery($query);
 					$recent = array();
 					while ($row = mysqli_fetch_row($result)) {
