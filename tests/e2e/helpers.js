@@ -177,7 +177,7 @@ async function logPageReaction(page, context) {
 
 
 async function confirmDeletionIfNeeded(page, options = {}) {
-	const sure = page.locator('input[name="delete_for_sure"][value="1"], input[value="Ja, ich bin mir sicher!"]').first();
+	const sure = page.locator('input[type="submit"][value="Ja, ich bin mir sicher!"], input[type="submit"][name="delete_for_sure"], button:has-text("Ja, ich bin mir sicher!")').first();
 	if (!(await sure.count().catch(() => 0))) return false;
 	if (!(await sure.isVisible().catch(() => false))) return false;
 	await Promise.all([
