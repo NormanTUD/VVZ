@@ -51,8 +51,9 @@ test.describe('Frontend: öffentliche GUI stimmt mit DB und API überein', () =>
 			expect(text.length, `${p} leer`).toBeGreaterThan(50);
 			expect(text).not.toMatch(/Fatal error|Warning:|Undefined array key|Undefined variable/i);
 		}
-		const resp = await page.goto(`startseite?vltitel=${encodeURIComponent(meta.fake.veranstaltungName)}`, { waitUntil: 'domcontentloaded' });
+		const filterUrl = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}&vltitel=${encodeURIComponent(meta.fake.veranstaltungName)}`;
+		const resp = await page.goto(filterUrl, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
-		expect(await page.locator('body').innerText()).toContain(meta.fake.veranstaltungName);
+		expect(await page.locator('body').innerText(), `Suche nach "${meta.fake.veranstaltungName}" fehlt in ${filterUrl}`).toContain(meta.fake.veranstaltungName);
 	});
 });

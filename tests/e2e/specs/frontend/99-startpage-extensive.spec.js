@@ -143,7 +143,7 @@ test.describe('Startseite: ausführlicher Abschluss-Test (öffentlich)', () => {
 	test('Ausgewählte Veranstaltung erstellt Stundenplan ohne Fehler', async ({ page }) => {
 		test.setTimeout(180000);
 		const ev = (await dbLookup('veranstaltung', { id: meta.fake.veranstaltungId }))[0];
-		await page.goto(`startseite?vltitel=${encodeURIComponent(ev.name)}`, { waitUntil: 'domcontentloaded' });
+		await page.goto(`${FILTER_START}&vltitel=${encodeURIComponent(ev.name)}`, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page);
 		const checkbox = page.locator(`input[name="veranstaltung[]"][value="${ev.id}"]`).first();
 		if (!(await checkbox.count())) return;

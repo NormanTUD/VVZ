@@ -25,14 +25,17 @@ test.describe('Frontend-Konsistenz zwischen UI, DB und öffentlichen Daten', () 
 
 	test('Suche liefert Treffer für existierende und keine Treffer für Fantasienamen', async ({ page }) => {
 		const rows = dbLookup('veranstaltung', { name: 'E2E Real Veranstaltung Frontend EDIT' });
-		const event = rows.length ? rows[0] : { id: meta.fake.veranstaltungId, name: meta.fake.veranstaltungName };
-		let resp = await page.goto(`startseite?vltitel=${encodeURIComponent(event.name)}`, { waitUntil: 'domcontentloaded' });
+		const event = rows.length ? rows[0] : { id: meta.fake.veranstaltungId, name: meta.fake.veranstaltungName, semester_id: meta.fake.semesterId, institut_id: meta.fake.instituteId };
+		const sem = event.semester_id || meta.fake.semesterId;
+		const inst = event.institut_id || meta.fake.instituteId;
+		const base = `startseite?studiengang=alle&semester=${encodeURIComponent(sem)}&institut=${encodeURIComponent(inst)}`;
+		let resp = await page.goto(`${base}&vltitel=${encodeURIComponent(event.name)}`, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
-		expect(await page.locator('body').innerText()).toContain(event.name);
-		resp = await page.goto('startseite?vltitel=__DEFINITIV_NICHT_EXISTIEREND__', { waitUntil: 'domcontentloaded' });
+		expect(await page.locator('body').innerText(), `Suche nach "${event.name}" liefert keinen Treffer`).toContain(event.name);
+		resp = await page.goto(`${base}&vltitel=__DEFINITIV_NICHT_EXISTIEREND__`, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		const text = await page.locator('body').innerText();
-		expect(text).not.toContain(event.name);
+		expect(text, 'Fantasiesuche zeigt dennoch existierende Veranstaltung').not.toContain(event.name);
 	});
 
 	test('Öffentliche Kernseiten liefern konsistente Statuscodes und keine PHP-Fehler', async ({ page }) => {
