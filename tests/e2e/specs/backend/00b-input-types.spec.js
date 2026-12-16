@@ -1,7 +1,7 @@
 const { test, expect } = require('../../fixtures');
 const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, dbLookup, dbQuery, logPageReaction, hasControlValue, selectUnusedDozent } = require('../../helpers');
 
-async function submitForm(page, formSelector) {
+async function submitForm(page, formSelector, options = {}) {
 	const block = page.locator(formSelector).first();
 	expect(await block.count(), `Formularblock fehlt: ${formSelector}`).toBeGreaterThan(0);
 	await Promise.all([
@@ -9,7 +9,7 @@ async function submitForm(page, formSelector) {
 		block.locator('input[type="submit"][value="Speichern"], button[type="submit"]').first().click()
 	]);
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
-	await assertNoPhpFailure(page);
+	await assertNoPhpFailure(page, null, options);
 	const text = await page.locator('body').innerText();
 	await logPageReaction(page, 'Formular ' + formSelector);
 	return text;
@@ -103,7 +103,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 		}
 		const cb = userForm.locator('input[name="barrierefrei"]');
 		if (await cb.count()) await cb.check();
-		text = await submitForm(page, form);
+		text = await submitForm(page, form, { allowAlertRegex: 'Der Dozent hatte bereits einen Account\\.' });
 		expect(await hasControlValue(page, user), 'Neuer Benutzer nicht im Formular sichtbar').toBe(true);
 		const rows = dbLookup('users', { username: user });
 		expect(rows.length).toBeGreaterThan(0);
