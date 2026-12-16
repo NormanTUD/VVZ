@@ -25,13 +25,13 @@ test.describe('Autorisierungs-Angriffsmatrix: eingeschränkte Rolle auf allen Ad
 		let userId = null;
 		const cleanup = async () => {
 			try {
-				if (userId) await dbQuery(`DELETE FROM session_ids WHERE user_id = ${Number(userId)}`).catch(() => {});
-				if (userId) await dbQuery(`DELETE FROM role_to_user WHERE user_id = ${Number(userId)}`).catch(() => {});
-				if (roleId) await dbQuery(`DELETE FROM role_to_page WHERE role_id = ${Number(roleId)}`).catch(() => {});
-				if (userId) await dbQuery(`DELETE FROM users WHERE id = ${Number(userId)}`).catch(() => {});
-				if (roleId) await dbQuery(`DELETE FROM role WHERE id = ${Number(roleId)}`).catch(() => {});
+				if (userId) try { await dbQuery(`DELETE FROM session_ids WHERE user_id = ${Number(userId)}`); } catch (e) {}
+				if (userId) try { await dbQuery(`DELETE FROM role_to_user WHERE user_id = ${Number(userId)}`); } catch (e) {}
+				if (roleId) try { await dbQuery(`DELETE FROM role_to_page WHERE role_id = ${Number(roleId)}`); } catch (e) {}
+				if (userId) try { await dbQuery(`DELETE FROM users WHERE id = ${Number(userId)}`); } catch (e) {}
+				if (roleId) try { await dbQuery(`DELETE FROM role WHERE id = ${Number(roleId)}`); } catch (e) {}
 			} finally {
-				await dbQuery(`DELETE FROM gebaeude WHERE name IN (${sqlStr(markerUnauth)}, ${sqlStr(markerAllowed)})`).catch(() => {});
+				try { await dbQuery(`DELETE FROM gebaeude WHERE name IN (${sqlStr(markerUnauth)}, ${sqlStr(markerAllowed)})`); } catch (e) {}
 			}
 		};
 		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });

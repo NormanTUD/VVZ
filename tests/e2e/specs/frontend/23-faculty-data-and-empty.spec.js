@@ -16,7 +16,7 @@ test.describe('Fakultäts-/Institutauswahl: Daten-Fakultät per Name wählen und
 		const tempInstName = `E2E Leer Frontend ${stamp}`;
 		let tempInstId = null;
 		const cleanup = async () => {
-			if (tempInstId) await dbQuery(`DELETE FROM institut WHERE id = ${Number(tempInstId)}`).catch(() => {});
+			if (tempInstId) try { await dbQuery(`DELETE FROM institut WHERE id = ${Number(tempInstId)}`); } catch (e) {}
 		};
 		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		const page = await ctx.newPage();

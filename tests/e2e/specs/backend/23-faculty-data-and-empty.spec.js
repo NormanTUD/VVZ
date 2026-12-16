@@ -12,7 +12,7 @@ test.describe('Admin: richtige Fakultät mit Daten und leere Fakultäten überal
 		const tempInstName = `E2E Leer Admin ${stamp}`;
 		let tempInstId = null;
 		const cleanup = async () => {
-			if (tempInstId) await dbQuery(`DELETE FROM institut WHERE id = ${Number(tempInstId)}`).catch(() => {});
+			if (tempInstId) try { await dbQuery(`DELETE FROM institut WHERE id = ${Number(tempInstId)}`); } catch (e) {}
 		};
 		try {
 			const populatedRows = await dbQuery(`

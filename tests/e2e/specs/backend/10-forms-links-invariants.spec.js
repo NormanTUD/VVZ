@@ -121,9 +121,9 @@ test.describe('HTML-/Form-Invarianten, Linkprüfung und gespeicherte XSS-Angriff
 		const payload = `"><img src=x onerror="window.__xss=1"><script>window.__xss=1</script>`;
 		const abk = `X${stamp.slice(-6).toUpperCase()}`;
 		const cleanup = async () => {
-			await dbQuery(`DELETE FROM faq WHERE frage = ${sqlStr(markerFaq)}`).catch(() => {});
-			await dbQuery(`DELETE FROM gebaeude WHERE name = ${sqlStr(markerGeb + ' ' + payload)}`).catch(() => {});
-			await dbQuery(`DELETE FROM role WHERE name = ${sqlStr(markerRole + ' ' + payload)}`).catch(() => {});
+			try { await dbQuery(`DELETE FROM faq WHERE frage = ${sqlStr(markerFaq)}`); } catch (e) {}
+			try { await dbQuery(`DELETE FROM gebaeude WHERE name = ${sqlStr(markerGeb + ' ' + payload)}`); } catch (e) {}
+			try { await dbQuery(`DELETE FROM role WHERE name = ${sqlStr(markerRole + ' ' + payload)}`); } catch (e) {}
 		};
 		try {
 			await dbQuery(`INSERT INTO faq (frage, antwort, wie_oft_gestellt) VALUES (${sqlStr(markerFaq)}, ${sqlStr(payload)}, 0)`);

@@ -132,9 +132,9 @@ test.describe('Stundenplanersteller: alle Modi, Überlappungen, Kohärenz und Co
 			expect(icsHref, 'ICS-Link im Stundenplan fehlt').toBeTruthy();
 		} finally {
 			for (const id of tempIds) {
-				await dbQuery(`DELETE FROM veranstaltung_metadaten WHERE veranstaltung_id = ${Number(id)}`).catch(() => {});
-				await dbQuery(`DELETE FROM pruefung WHERE veranstaltung_id = ${Number(id)}`).catch(() => {});
-				await dbQuery(`DELETE FROM veranstaltung WHERE id = ${Number(id)}`).catch(() => {});
+				try { await dbQuery(`DELETE FROM veranstaltung_metadaten WHERE veranstaltung_id = ${Number(id)}`); } catch (e) {}
+				try { await dbQuery(`DELETE FROM pruefung WHERE veranstaltung_id = ${Number(id)}`); } catch (e) {}
+				try { await dbQuery(`DELETE FROM veranstaltung WHERE id = ${Number(id)}`); } catch (e) {}
 			}
 		}
 	});

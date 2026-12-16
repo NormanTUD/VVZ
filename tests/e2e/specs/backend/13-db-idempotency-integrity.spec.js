@@ -44,8 +44,8 @@ test.describe('DB-Integrität: Doppel-Submits, konkurrierende Requests, ungülti
 			const faqRows = await dbLookup('faq', { frage: faqFrage });
 			expect(faqRows.length, 'Doppelter FAQ-POST muss genau einen Datensatz erzeugen').toBe(1);
 		} finally {
-			await dbQuery(`DELETE FROM gebaeude WHERE name = ${sqlStr(gebName)}`).catch(() => {});
-			await dbQuery(`DELETE FROM faq WHERE frage = ${sqlStr(faqFrage)}`).catch(() => {});
+			try { await dbQuery(`DELETE FROM gebaeude WHERE name = ${sqlStr(gebName)}`); } catch (e) {}
+			try { await dbQuery(`DELETE FROM faq WHERE frage = ${sqlStr(faqFrage)}`); } catch (e) {}
 		}
 	});
 
@@ -88,8 +88,8 @@ test.describe('DB-Integrität: Doppel-Submits, konkurrierende Requests, ungülti
 			const modRows = await dbLookup('modul', { name: modulName });
 			expect(modRows.length, 'Modul mit ungültigem Studiengang wurde angelegt').toBe(0);
 		} finally {
-			await dbQuery(`DELETE FROM studiengang WHERE name = ${sqlStr(studiName)}`).catch(() => {});
-			await dbQuery(`DELETE FROM modul WHERE name = ${sqlStr(modulName)}`).catch(() => {});
+			try { await dbQuery(`DELETE FROM studiengang WHERE name = ${sqlStr(studiName)}`); } catch (e) {}
+			try { await dbQuery(`DELETE FROM modul WHERE name = ${sqlStr(modulName)}`); } catch (e) {}
 		}
 	});
 
@@ -116,8 +116,8 @@ test.describe('DB-Integrität: Doppel-Submits, konkurrierende Requests, ungülti
 			const leftovers = await dbQuery(`SELECT name FROM gebaeude WHERE name LIKE ${sqlStr(marker + '%')}`);
 			expect(leftovers.length, `Falsche Feldtypen haben Datensätze angelegt: ${JSON.stringify(leftovers)}`).toBe(0);
 		} finally {
-			await dbQuery(`DELETE FROM gebaeude WHERE name LIKE ${sqlStr(marker + '%')}`).catch(() => {});
-			await dbQuery(`DELETE FROM gebaeude WHERE name = 'Array'`).catch(() => {});
+			try { await dbQuery(`DELETE FROM gebaeude WHERE name LIKE ${sqlStr(marker + '%')}`); } catch (e) {}
+			try { await dbQuery(`DELETE FROM gebaeude WHERE name = 'Array'`); } catch (e) {}
 		}
 	});
 });

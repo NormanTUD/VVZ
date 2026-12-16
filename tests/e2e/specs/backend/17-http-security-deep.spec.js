@@ -101,9 +101,9 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 		};
 		const cleanup = async () => {
 			if (userId) {
-				await dbQuery(`DELETE FROM session_ids WHERE user_id = ${Number(userId)}`).catch(() => {});
-				await dbQuery(`DELETE FROM role_to_user WHERE user_id = ${Number(userId)}`).catch(() => {});
-				await dbQuery(`DELETE FROM users WHERE id = ${Number(userId)}`).catch(() => {});
+				try { await dbQuery(`DELETE FROM session_ids WHERE user_id = ${Number(userId)}`); } catch (e) {}
+				try { await dbQuery(`DELETE FROM role_to_user WHERE user_id = ${Number(userId)}`); } catch (e) {}
+				try { await dbQuery(`DELETE FROM users WHERE id = ${Number(userId)}`); } catch (e) {}
 			}
 		};
 		const contexts = [];

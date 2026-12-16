@@ -95,18 +95,18 @@ test.describe('Öffentliche Studiengangs-, Prüfungs- und Stundenplanseiten', ()
 		const created = { modulIds: [], pnIds: [], eventIds: [], tempStgIds: [] };
 		const cleanup = async () => {
 			for (const id of created.eventIds) {
-				await dbQuery(`DELETE FROM pruefung WHERE veranstaltung_id = ${Number(id)}`).catch(() => {});
-				await dbQuery(`DELETE FROM einzelne_termine WHERE veranstaltung_id = ${Number(id)}`).catch(() => {});
-				await dbQuery(`DELETE FROM veranstaltung_metadaten WHERE veranstaltung_id = ${Number(id)}`).catch(() => {});
-				await dbQuery(`DELETE FROM veranstaltung WHERE id = ${Number(id)}`).catch(() => {});
+				try { await dbQuery(`DELETE FROM pruefung WHERE veranstaltung_id = ${Number(id)}`); } catch (e) {}
+				try { await dbQuery(`DELETE FROM einzelne_termine WHERE veranstaltung_id = ${Number(id)}`); } catch (e) {}
+				try { await dbQuery(`DELETE FROM veranstaltung_metadaten WHERE veranstaltung_id = ${Number(id)}`); } catch (e) {}
+				try { await dbQuery(`DELETE FROM veranstaltung WHERE id = ${Number(id)}`); } catch (e) {}
 			}
-			for (const id of created.pnIds) await dbQuery(`DELETE FROM pruefung WHERE pruefungsnummer_id = ${Number(id)}`).catch(() => {});
-			for (const id of created.pnIds) await dbQuery(`DELETE FROM pruefungsnummer WHERE id = ${Number(id)}`).catch(() => {});
+			for (const id of created.pnIds) try { await dbQuery(`DELETE FROM pruefung WHERE pruefungsnummer_id = ${Number(id)}`); } catch (e) {}
+			for (const id of created.pnIds) try { await dbQuery(`DELETE FROM pruefungsnummer WHERE id = ${Number(id)}`); } catch (e) {}
 			for (const id of created.modulIds) {
-				await dbQuery(`DELETE FROM modul_nach_semester WHERE modul_id = ${Number(id)}`).catch(() => {});
-				await dbQuery(`DELETE FROM modul WHERE id = ${Number(id)}`).catch(() => {});
+				try { await dbQuery(`DELETE FROM modul_nach_semester WHERE modul_id = ${Number(id)}`); } catch (e) {}
+				try { await dbQuery(`DELETE FROM modul WHERE id = ${Number(id)}`); } catch (e) {}
 			}
-			for (const id of created.tempStgIds) await dbQuery(`DELETE FROM studiengang WHERE id = ${Number(id)}`).catch(() => {});
+			for (const id of created.tempStgIds) try { await dbQuery(`DELETE FROM studiengang WHERE id = ${Number(id)}`); } catch (e) {}
 		};
 		try {
 			for (const stg of allStg) {
@@ -119,7 +119,7 @@ test.describe('Öffentliche Studiengangs-, Prüfungs- und Stundenplanseiten', ()
 				expect(modRows.length, `Modul für Studiengang ${stg.name} nicht angelegt`).toBe(1);
 				const modId = Number(modRows[0].id);
 				created.modulIds.push(modId);
-				await dbQuery(`INSERT INTO modul_nach_semester (modul_id, semester) VALUES (${modId}, 1)`).catch(() => {});
+				try { await dbQuery(`INSERT INTO modul_nach_semester (modul_id, semester) VALUES (${modId}, 1)`); } catch (e) {}
 
 				await dbQuery(`INSERT INTO pruefungsnummer (pruefungsnummer,modul_id,pruefungstyp_id,bereich_id,pruefungsnummer_fach_id,modulbezeichnung,zeitraum_id) VALUES (${sqlStr(pnCode)}, ${modId}, ${Number(pnTemplate.pruefungstyp_id)}, ${Number(pnTemplate.bereich_id)}, ${Number(pnTemplate.pruefungsnummer_fach_id)}, ${sqlStr(modName)}, ${Number(pnTemplate.zeitraum_id)})`);
 				const pnRows = await dbLookup('pruefungsnummer', { pruefungsnummer: pnCode });
