@@ -106,6 +106,27 @@ play_failure_sound() {
 	return 0
 }
 
+play_success_sound() {
+	if [ -n "${CI:-}" ] || [ -n "${GITHUB_ACTIONS:-}" ] || [ -n "${GITLAB_CI:-}" ] || [ -n "${JENKINS_URL:-}" ] || [ "${E2E_NO_SOUND:-0}" = "1" ]; then
+		return 0
+	fi
+	for sound in \
+		/usr/share/sounds/freedesktop/stereo/complete.oga \
+		/usr/share/sounds/freedesktop/stereo/dialog-ok.oga \
+		/usr/share/sounds/freedesktop/stereo/message.oga \
+		/usr/share/sounds/ubuntu/stereo/dialog-ok.ogg \
+		/usr/share/sounds/ubuntu/stereo/message.ogg; do
+		[ -f "$sound" ] || continue
+		if command -v paplay >/dev/null 2>&1 && paplay "$sound" >/dev/null 2>&1; then return 0; fi
+		if command -v pw-play >/dev/null 2>&1 && pw-play "$sound" >/dev/null 2>&1; then return 0; fi
+		if command -v aplay >/dev/null 2>&1 && aplay -q "$sound" >/dev/null 2>&1; then return 0; fi
+	done
+	if command -v canberra-gtk-play >/dev/null 2>&1 && canberra-gtk-play -i complete >/dev/null 2>&1; then return 0; fi
+	if command -v play >/dev/null 2>&1 && play -q -n synth 0.12 sin 523 : synth 0.16 sin 659 >/dev/null 2>&1; then return 0; fi
+	printf '\a' >/dev/tty 2>/dev/null || printf '\a'
+	return 0
+}
+
 for arg in "$@"; do
 	case "$arg" in
 		-h|--help) HELP=1 ;;
@@ -212,7 +233,9 @@ set +e
 docker run "${RUN_ARGS[@]}" vvz-e2e "${PLAY_ARGS[@]}"
 RUN_EXIT=$?
 set -e
-if [ "$RUN_EXIT" -ne 0 ] && [ "$RUN_EXIT" -ne 130 ] && [ "$RUN_EXIT" -ne 143 ]; then
+if [ "$RUN_EXIT" -eq 0 ]; then
+	play_success_sound
+elif [ "$RUN_EXIT" -ne 130 ] && [ "$RUN_EXIT" -ne 143 ]; then
 	play_failure_sound
 fi
 exit "$RUN_EXIT"
