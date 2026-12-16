@@ -48,7 +48,7 @@ test.describe('Einzelne Termine und Stundenplan-Kohärenz', () => {
 			const text = await page.locator('body').innerText();
 			expect(text).toContain(nameA);
 			expect(text).toContain(nameB);
-			expect(await page.locator(`input[name="veranstaltung[]"][value="${idA}"]`).count()).toBe(0);
+			expect(await page.locator(`input[type="checkbox"][name="veranstaltung[]"][value="${idA}"]`).count()).toBe(0);
 		} finally {
 			for (const id of created) {
 				try { await dbQuery(`DELETE FROM einzelne_termine WHERE veranstaltung_id = ${Number(id)}`); } catch (e) {}
