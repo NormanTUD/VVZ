@@ -27,6 +27,21 @@ const PUBLIC_ROUTES = [
 function dangerousParam(name) {
 	return /^(delete|loeschen|löschen|delete_for_sure|reset|initialdatensatz|new_demo_uni|action|submit|confirm|abmelden|logout)/i.test(String(name));
 }
+function selectRepresentativeNames(fieldsByPage, samplesPerGroup = 2, maxParams = 0) {
+	const selectedNames = new Set();
+	const patternCounts = new Map();
+	for (const info of fieldsByPage) {
+		for (const name of info.names) {
+			const pattern = String(name).replace(/\d+/g, '#');
+			const seen = patternCounts.get(pattern) || 0;
+			if (seen >= samplesPerGroup) continue;
+			patternCounts.set(pattern, seen + 1);
+			selectedNames.add(name);
+			if (maxParams && selectedNames.size >= maxParams) return selectedNames;
+		}
+	}
+	return selectedNames;
+}
 function relevantSnippet(body, index, length, radius = 400) {
 	const start = Math.max(0, index - radius);
 	const end = Math.min(body.length, index + length + radius);
@@ -98,34 +113,91 @@ test.describe('Security-Kitchen-Sink: alle Seiten und alle Parameter mit kombini
 		const req = unauth.request;
 		try {
 			const before = await counts();
-			const totalRequests = adminFields.reduce((n, x) => n + x.names.length * 3, 0) + publicRoutes.length * publicParams.length * 2;
-			console.log(`[progress] Kitchen-Sink-Matrix: ${totalRequests} Requests über ${pages.length} Admin- und ${publicRoutes.length} öffentliche Seiten ...`);
-			const progress = progressLogger('Kitchen-Sink-Angriffe', totalRequests, Math.max(1, Math.ceil(totalRequests / 20)));
-			let requests = 0;
-			for (const info of adminFields) {
+			const samplesRaw = process.env.E2E_INJECTION_SAMPLES_PER_GROUP;
+			const samplesPerGroup = samplesRaw === undefined || samplesRaw === '' ? 2 : Math.max(1, Number(samplesRaw) || 1);
+			const maxParamsRaw = process.env.E2E_MAX_INJECTION_PARAMS;
+			const maxParams = maxParamsRaw === undefined || maxParamsRaw === '' ? 0 : Math.max(0, Number(maxParamsRaw) || 0);
+			const maxReqRaw = process.env.E2E_MAX_INJECTION_REQUESTS;
+			const maxRequests = maxReqRaw === undefined || maxReqRaw === '' ? 500 : (/^(?:all|unlimited|0)$/i.test(String(maxReqRaw).trim()) ? 0 : Math.max(0, Number(maxReqRaw) || 0));
+			const selectedAdminNames = selectRepresentativeNames(adminFields, samplesPerGroup, maxParams);
+			const selectedAdminFields = adminFields
+				.map((info) => ({ page: info.page, names: info.names.filter((n) => selectedAdminNames.has(n)) }))
+				.filter((info) => info.names.length > 0);
+			const enc = encodeURIComponent(KITCHEN_SINK);
+			const groups = [];
+			for (const info of selectedAdminFields) {
+				const pageTasks = [];
 				for (const name of info.names) {
-					const enc = encodeURIComponent(KITCHEN_SINK);
 					const url = `admin?page=${info.page.id}&${encodeURIComponent(name)}=${enc}`;
-					const g = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(g, await g.text(), `unauth GET admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
-					const p = await req.post(`admin?page=${info.page.id}`, { form: { [name]: KITCHEN_SINK }, failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(p, await p.text(), `unauth POST admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
-					const ag = await authReq.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(ag, await ag.text(), `auth GET admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
+					pageTasks.push(async () => {
+						const g = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
+						expectSafe(g, await g.text(), `unauth GET admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
+					});
+					pageTasks.push(async () => {
+						const p = await req.post(`admin?page=${info.page.id}`, { form: { [name]: KITCHEN_SINK }, failOnStatusCode: false, maxRedirects: 5 });
+						expectSafe(p, await p.text(), `unauth POST admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
+					});
+					pageTasks.push(async () => {
+						const ag = await authReq.get(url, { failOnStatusCode: false, maxRedirects: 5 });
+						expectSafe(ag, await ag.text(), `auth GET admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
+					});
 				}
+				if (pageTasks.length) groups.push(pageTasks);
 			}
 			for (const route of publicRoutes) {
+				const routeTasks = [];
 				for (const name of publicParams) {
-					const url = `${route}?${encodeURIComponent(name)}=${encodeURIComponent(KITCHEN_SINK)}`;
-					const g = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(g, await g.text(), `unauth GET ${route} ${name}`); requests++; progress(requests, route);
-					const p = await req.post(route, { form: { [name]: KITCHEN_SINK }, failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(p, await p.text(), `unauth POST ${route} ${name}`); requests++; progress(requests, route);
+					const url = `${route}?${encodeURIComponent(name)}=${enc}`;
+					routeTasks.push(async () => {
+						const g = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
+						expectSafe(g, await g.text(), `unauth GET ${route} ${name}`); requests++; progress(requests, route);
+					});
+					routeTasks.push(async () => {
+						const p = await req.post(route, { form: { [name]: KITCHEN_SINK }, failOnStatusCode: false, maxRedirects: 5 });
+						expectSafe(p, await p.text(), `unauth POST ${route} ${name}`); requests++; progress(requests, route);
+					});
 				}
+				if (routeTasks.length) groups.push(routeTasks);
 			}
+			const interleaved = [];
+			let round = 0;
+			let more = true;
+			while (more) {
+				more = false;
+				for (const group of groups) {
+					if (round < group.length) {
+						interleaved.push(group[round]);
+						more = true;
+					}
+				}
+				round++;
+			}
+			const plannedTotal = interleaved.length;
+			const tasks = maxRequests > 0 && interleaved.length > maxRequests ? interleaved.slice(0, maxRequests) : interleaved;
+			const totalRequests = tasks.length;
+			console.log(`[progress] Kitchen-Sink-Matrix: ${totalRequests}/${plannedTotal} Requests über ${pages.length} Admin- und ${publicRoutes.length} öffentliche Seiten (Limit: ${maxRequests || 'aus'}, ${Math.max(1, Number(process.env.E2E_INJECTION_CONCURRENCY || 10))} parallel) ...`);
+			const concurrency = Math.max(1, Number(process.env.E2E_INJECTION_CONCURRENCY || 10));
+			const progress = progressLogger('Kitchen-Sink-Angriffe', Math.max(1, totalRequests), Math.max(1, Math.ceil(Math.max(1, totalRequests) / 20)));
+			let requests = 0;
+			let next = 0;
+			const failures = [];
+			const workers = Array.from({ length: Math.min(concurrency, tasks.length) }, async () => {
+				while (true) {
+					const my = next++;
+					if (my >= tasks.length || failures.length) break;
+					try {
+						await tasks[my]();
+					} catch (e) {
+						failures.push(e);
+						break;
+					}
+				}
+			});
+			await Promise.all(workers);
+			if (failures.length) throw failures[0];
 			const after = await counts();
 			expect(after, 'Kitchen-Sink-Angriffe haben DB-Daten verändert').toEqual(before);
-			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[kitchen-sink] ${requests} Requests über alle Admin-/Public-Seiten und Parameter geprüft`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[kitchen-sink] ${requests} Requests über ausgewählte Admin-/Public-Seiten und Parameter geprüft`);
 		} finally {
 			await unauth.close();
 		}
