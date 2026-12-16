@@ -1087,6 +1087,8 @@ declare(ticks=1);
 
 				if($frage && $antwort) {
 					create_faq($frage, $antwort, $wie_oft_gestellt);
+				} else {
+					warning('Frage und Antwort dürfen nicht leer sein.');
 				}
 			}
 
