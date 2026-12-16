@@ -25,7 +25,7 @@
 
 		<form action="admin?page=<?php print htmlentities(get_get_scalar('page') ?? ""); ?>" method="post" enctype="multipart/form-data">
 			<input type="hidden" noautosubmit=1 value="1" name="delete_logo" />
-			<button>Logo löschen</button>
+			<button type="submit">Logo löschen</button>
 		</form>
 
 		<table><tr><td>
