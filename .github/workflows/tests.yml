@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: ['*']
   workflow_dispatch:
+    inputs:
+      complete:
+        description: 'Auch langsame/Complete-E2E-Specs ausführen'
+        required: false
+        type: boolean
+        default: false
 
 # Cancel in-progress runs for the same branch when a new commit is pushed.
 concurrency:
@@ -219,6 +225,13 @@ jobs:
         run: |
           tests/e2e/run-docker.sh --ci --backend specs/backend/00-ready-seed.spec.js specs/backend/08-security-hardening.spec.js
 
+      - name: Add Playwright test stats to job summary
+        if: always()
+        run: |
+          if [ -f e2e-artifacts/test-stats.md ]; then
+            cat e2e-artifacts/test-stats.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Upload smoke artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -226,8 +239,12 @@ jobs:
           name: smoke-artifacts
           path: |
             e2e-artifacts/playwright-report
+            e2e-artifacts/playwright-report.json
             e2e-artifacts/failure-screenshots
             e2e-artifacts/last-failed-test.json
+            e2e-artifacts/test-timings.jsonl
+            e2e-artifacts/test-stats.md
+            e2e-artifacts/test-stats.json
           if-no-files-found: ignore
 
   tls:
@@ -278,10 +295,22 @@ jobs:
       - name: Build and run Playwright tests in Docker
         env:
           E2E_SKIP_TLS_EXTERNAL: '1'
+          E2E_COMPLETE: ${{ inputs.complete && '1' || '0' }}
         run: |
-          tests/e2e/run-docker.sh --ci
+          if [ "${E2E_COMPLETE:-0}" = "1" ]; then
+            tests/e2e/run-docker.sh --ci --complete
+          else
+            tests/e2e/run-docker.sh --ci
+          fi
           test -f e2e-artifacts/e2e-php-coverage-summary.md
           test -f e2e-artifacts/js-coverage-summary.md
+
+      - name: Add E2E test stats to job summary
+        if: always()
+        run: |
+          if [ -f e2e-artifacts/test-stats.md ]; then
+            cat e2e-artifacts/test-stats.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload E2E artifacts and coverage
         if: always()
@@ -296,7 +325,11 @@ jobs:
             e2e-artifacts/e2e-php-coverage.json
             e2e-artifacts/js-coverage.json
             e2e-artifacts/playwright-report
+            e2e-artifacts/playwright-report.json
             e2e-artifacts/failure-screenshots
+            e2e-artifacts/test-timings.jsonl
+            e2e-artifacts/test-stats.md
+            e2e-artifacts/test-stats.json
           if-no-files-found: warn
 
   # Dedicated coverage job. It runs the full DB suite and the pure suite
