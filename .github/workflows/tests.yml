@@ -362,15 +362,16 @@ jobs:
           if [ -d e2e-artifacts/php-coverage ]; then
             cp e2e-artifacts/php-coverage/*.json "$VVZ_COVERAGE_DIR"/ || true
           fi
-          for f in e2e-artifacts/e2e-php-coverage-summary.md e2e-artifacts/js-coverage-summary.md; do
-            if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
-          done
+          if [ -f e2e-artifacts/e2e-php-coverage-summary.md ]; then cat e2e-artifacts/e2e-php-coverage-summary.md >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Generate coverage report
         if: always()
         run: |
+          JS_ARG=""
+          if [ -f e2e-artifacts/js-coverage.json ]; then JS_ARG="--js=e2e-artifacts/js-coverage.json"; fi
           php tests/coverage/report.php \
             --dir="$VVZ_COVERAGE_DIR" \
+            $JS_ARG \
             --summary="$RUNNER_TEMP/coverage-summary.md" \
             --html="$RUNNER_TEMP/coverage-report/index.html" \
             --json="$RUNNER_TEMP/coverage-report/coverage.json"

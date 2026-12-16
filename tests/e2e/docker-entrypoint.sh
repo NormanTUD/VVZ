@@ -133,19 +133,19 @@ if [ "$STATUS" -ne 0 ]; then
 	exit "$STATUS"
 fi
 
-php /var/www/html/tests/coverage/report.php \
-	--dir="$VVZ_E2E_COVERAGE_DIR" \
-	--summary=/var/www/html/e2e-artifacts/e2e-php-coverage-summary.md \
-	--html=/var/www/html/e2e-artifacts/e2e-php-html/index.html \
-	--json=/var/www/html/e2e-artifacts/e2e-php-coverage.json || true
-
 node js-coverage-report.mjs \
 	--dir="$E2E_JS_COVERAGE_DIR" \
 	--summary=/var/www/html/e2e-artifacts/js-coverage-summary.md \
 	--json=/var/www/html/e2e-artifacts/js-coverage.json || true
 
+php /var/www/html/tests/coverage/report.php \
+	--dir="$VVZ_E2E_COVERAGE_DIR" \
+	--js=/var/www/html/e2e-artifacts/js-coverage.json \
+	--summary=/var/www/html/e2e-artifacts/e2e-php-coverage-summary.md \
+	--html=/var/www/html/e2e-artifacts/e2e-php-html/index.html \
+	--json=/var/www/html/e2e-artifacts/e2e-php-coverage.json || true
+
 if [ -f /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md ]; then cat /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md; fi
-if [ -f /var/www/html/e2e-artifacts/js-coverage-summary.md ]; then cat /var/www/html/e2e-artifacts/js-coverage-summary.md; fi
 
 if [ -d /out ]; then
 	mkdir -p /out

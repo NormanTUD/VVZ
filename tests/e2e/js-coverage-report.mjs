@@ -26,7 +26,10 @@ if (fs.existsSync(dir)) {
 		for (const entry of data.entries || []) {
 			let url;
 			try { url = new URL(entry.url); } catch (e) { continue; }
-			const p = url.pathname.replace(/^\/+/, '');
+			let p = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+			// The E2E site is mounted under /v/<urlname>/; normalize it to the
+			// repository-relative asset path before matching first-party files.
+			p = p.replace(/^v\/[^/]+\//, '');
 			if (!(p.startsWith('js/') || p.startsWith('data/'))) continue;
 			if (!files.has(p)) files.set(p, { source: entry.source || '', ranges: [] });
 			const rec = files.get(p);

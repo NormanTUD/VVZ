@@ -23,6 +23,7 @@ $options = array(
 	'summary' => '',
 	'html' => '',
 	'json' => '',
+	'js' => getenv('VVZ_JS_COVERAGE_JSON') ?: '',
 );
 
 foreach (array_slice($argv, 1) as $arg) {
@@ -212,18 +213,66 @@ ksort($files);
 $total_percent = vvz_coverage_percent($total_covered, $total_statements);
 
 /* ------------------------------------------------------------------ */
+/* Optional browser/JS coverage produced by Playwright                 */
+/* ------------------------------------------------------------------ */
+
+$js = null;
+$js_file = $options['js'];
+if ($js_file === '') {
+	$candidates = array();
+	if ($options['summary'] !== '') $candidates[] = dirname($options['summary']) . '/js-coverage.json';
+	$candidates[] = rtrim($options['dir'], '/') . '/../js-coverage.json';
+	foreach ($candidates as $candidate) {
+		if (is_file($candidate)) { $js_file = $candidate; break; }
+	}
+}
+if ($js_file !== '' && is_file($js_file)) {
+	$decoded = json_decode((string) file_get_contents($js_file), true);
+	if (is_array($decoded) && isset($decoded['totalBytes'], $decoded['coveredBytes'], $decoded['files'])) {
+		$js = $decoded;
+	}
+}
+$js_total = $js ? (int) $js['totalBytes'] : 0;
+$js_covered = $js ? (int) $js['coveredBytes'] : 0;
+$js_percent = $js_total > 0 ? (100 * $js_covered / $js_total) : 0.0;
+$combined_total = $total_statements + $js_total;
+$combined_covered = $total_covered + $js_covered;
+$combined_percent = vvz_coverage_percent($combined_covered, $combined_total);
+
+/* ------------------------------------------------------------------ */
 /* Markdown for the GitHub Actions summary                             */
 /* ------------------------------------------------------------------ */
 
 $summary = "## Test coverage\n\n";
-$summary .= sprintf(
-	"**Overall first-party coverage: %.1f%%** (%s of %s executable lines in %d files)\n\n",
-	$total_percent,
-	number_format($total_covered, 0, ',', '.'),
-	number_format($total_statements, 0, ',', '.'),
-	count($files)
-);
+if ($js) {
+	$summary .= sprintf(
+		"**Overall first-party coverage (PHP + Browser JS): %.1f%%** (%s of %s units; %d PHP files, %d JS files)\n\n",
+		$combined_percent,
+		number_format($combined_covered, 0, ',', '.'),
+		number_format($combined_total, 0, ',', '.'),
+		count($files),
+		count($js['files'])
+	);
+	$summary .= sprintf(
+		"- PHP lines: **%.1f%%** (%s / %s executable lines)\n- Browser JS: **%.1f%%** (%s / %s bytes)\n\n",
+		$total_percent,
+		number_format($total_covered, 0, ',', '.'),
+		number_format($total_statements, 0, ',', '.'),
+		$js_percent,
+		number_format($js_covered, 0, ',', '.'),
+		number_format($js_total, 0, ',', '.')
+	);
+} else {
+	$summary .= sprintf(
+		"**Overall first-party coverage: %.1f%%** (%s of %s executable lines in %d files)\n\n",
+		$total_percent,
+		number_format($total_covered, 0, ',', '.'),
+		number_format($total_statements, 0, ',', '.'),
+		count($files)
+	);
+}
 
+$summary .= "### PHP coverage\n\n";
 if (count($files)) {
 	$summary .= "| File | Coverage | Covered / Total |\n";
 	$summary .= "|---|---:|---:|\n";
@@ -265,7 +314,22 @@ if (count($files)) {
 	$summary .= "\n</details>\n\n";
 }
 
-$summary .= "_Coverage is collected with Xdebug over the DB, pure, subpage and request-dispatcher test suites. Test files, third-party libraries and unreachable duplicate definitions are excluded._\n";
+if ($js) {
+	$summary .= "### Browser JS coverage (Playwright)\n\n";
+	$summary .= "| File | Coverage | Covered / Total |\n";
+	$summary .= "|---|---:|---:|\n";
+	foreach ($js['files'] as $jf) {
+		$summary .= sprintf(
+			"| `%s` | %.1f%% | %s / %s |\n",
+			$jf['file'],
+			(float) $jf['percent'],
+			number_format((int) $jf['covered'], 0, ',', '.'),
+			number_format((int) $jf['total'], 0, ',', '.')
+		);
+	}
+	$summary .= "\n";
+}
+$summary .= "_Coverage is collected with Xdebug over the DB, pure, subpage and request-dispatcher test suites plus browser PHP/JS coverage from Playwright E2E. Test files, third-party libraries and unreachable duplicate definitions are excluded._\n";
 
 if ($options['summary'] !== '') {
 	@mkdir(dirname($options['summary']), 0777, true);
@@ -282,14 +346,28 @@ print $summary;
 
 if ($options['json'] !== '') {
 	@mkdir(dirname($options['json']), 0777, true);
-	file_put_contents($options['json'], json_encode(array(
+	$json_report = array(
 		'total' => array(
 			'covered' => $total_covered,
 			'statements' => $total_statements,
 			'percent' => $total_percent,
 		),
 		'files' => array_values($files),
-	), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+		'combined' => array(
+			'covered' => $combined_covered,
+			'total' => $combined_total,
+			'percent' => $combined_percent,
+		),
+	);
+	if ($js) {
+		$json_report['browser_js'] = array(
+			'coveredBytes' => $js_covered,
+			'totalBytes' => $js_total,
+			'percent' => $js_percent,
+			'files' => $js['files'],
+		);
+	}
+	file_put_contents($options['json'], json_encode($json_report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 }
 
 /* ------------------------------------------------------------------ */
@@ -307,13 +385,34 @@ if ($options['html'] !== '') {
 	$html .= 'details{margin:.5rem 0}summary{cursor:pointer;font-weight:600}';
 	$html .= '</style></head><body>';
 	$html .= '<h1>VVZ coverage report</h1>';
-	$html .= sprintf(
-		'<p><strong>Overall first-party coverage: %.1f%%</strong> (%s of %s executable lines in %d files)</p>',
-		$total_percent,
-		number_format($total_covered, 0, ',', '.'),
-		number_format($total_statements, 0, ',', '.'),
-		count($files)
-	);
+	if ($js) {
+		$html .= sprintf(
+			'<p><strong>Overall first-party coverage (PHP + Browser JS): %.1f%%</strong> (%s of %s units; %d PHP files, %d JS files)</p>',
+			$combined_percent,
+			number_format($combined_covered, 0, ',', '.'),
+			number_format($combined_total, 0, ',', '.'),
+			count($files),
+			count($js['files'])
+		);
+		$html .= sprintf(
+			'<p>PHP lines: <strong>%.1f%%</strong> (%s / %s) &nbsp; Browser JS: <strong>%.1f%%</strong> (%s / %s bytes)</p>',
+			$total_percent,
+			number_format($total_covered, 0, ',', '.'),
+			number_format($total_statements, 0, ',', '.'),
+			$js_percent,
+			number_format($js_covered, 0, ',', '.'),
+			number_format($js_total, 0, ',', '.')
+		);
+	} else {
+		$html .= sprintf(
+			'<p><strong>Overall first-party coverage: %.1f%%</strong> (%s of %s executable lines in %d files)</p>',
+			$total_percent,
+			number_format($total_covered, 0, ',', '.'),
+			number_format($total_statements, 0, ',', '.'),
+			count($files)
+		);
+	}
+	$html .= '<h2>PHP coverage</h2>';
 	$html .= '<table><thead><tr><th>File</th><th>Coverage</th><th class="num">Covered</th><th class="num">Total</th><th>Missing lines</th></tr></thead><tbody>';
 	foreach ($files as $file) {
 		$class = $file['percent'] >= 80 ? 'good' : ($file['percent'] >= 50 ? 'medium' : 'bad');
@@ -326,7 +425,21 @@ if ($options['html'] !== '') {
 		$html .= '<td class="missing">' . ($missing !== '' ? htmlentities($missing) : '—') . '</td>';
 		$html .= '</tr>';
 	}
-	$html .= '</tbody></table></body></html>';
+	$html .= '</tbody></table>';
+	if ($js) {
+		$html .= '<h2>Browser JS coverage (Playwright)</h2>';
+		$html .= '<table><thead><tr><th>File</th><th>Coverage</th><th class="num">Covered bytes</th><th class="num">Total bytes</th></tr></thead><tbody>';
+		foreach ($js['files'] as $jf) {
+			$pct = (float) $jf['percent'];
+			$class = $pct >= 80 ? 'good' : ($pct >= 50 ? 'medium' : 'bad');
+			$html .= '<tr><td><code>' . htmlentities($jf['file']) . '</code></td>';
+			$html .= '<td><div class="bar"><span class="' . $class . '" style="width:' . sprintf('%.1f', $pct) . '%"></span></div>' . sprintf('%.1f%%', $pct) . '</td>';
+			$html .= '<td class="num">' . number_format((int) $jf['covered'], 0, ',', '.') . '</td>';
+			$html .= '<td class="num">' . number_format((int) $jf['total'], 0, ',', '.') . '</td></tr>';
+		}
+		$html .= '</tbody></table>';
+	}
+	$html .= '</body></html>';
 
 	@mkdir(dirname($options['html']), 0777, true);
 	file_put_contents($options['html'], $html);
