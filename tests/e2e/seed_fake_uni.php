@@ -157,12 +157,10 @@ $pnId = (int) get_single_row_from_query("SELECT id FROM pruefungsnummer WHERE pr
 
 $eventName = 'E2E Veranstaltung';
 if (!get_single_row_from_query("SELECT id FROM veranstaltung WHERE name = " . esc($eventName) . " LIMIT 1")) {
-	$eventInstitutId = $adminInstitutId ?: $instituteId;
-	e2e_sql("INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,gebaeudewunsch_id,raumwunsch_id,institut_id,raum_id,semester_id) VALUES (" . esc($veranstaltungstypId) . ',' . esc($eventName) . ',' . esc($dozentId) . ',' . esc($gebaeudeId) . ',' . esc($raumId) . ',' . esc($eventInstitutId) . ',' . esc($raumId) . ',' . esc($semesterId) . ")");
+	e2e_sql("INSERT INTO veranstaltung (veranstaltungstyp_id,name,dozent_id,gebaeudewunsch_id,raumwunsch_id,institut_id,raum_id,semester_id) VALUES (" . esc($veranstaltungstypId) . ',' . esc($eventName) . ',' . esc($dozentId) . ',' . esc($gebaeudeId) . ',' . esc($raumId) . ',' . esc($instituteId) . ',' . esc($raumId) . ',' . esc($semesterId) . ")");
 }
 $eventId = (int) get_single_row_from_query("SELECT id FROM veranstaltung WHERE name = " . esc($eventName) . " LIMIT 1");
-$eventInstitutId = $adminInstitutId ?: $instituteId;
-e2e_sql("UPDATE veranstaltung SET institut_id = " . esc($eventInstitutId) . ", semester_id = " . esc($semesterId) . " WHERE id = " . esc($eventId));
+e2e_sql("UPDATE veranstaltung SET semester_id = " . esc($semesterId) . " WHERE id = " . esc($eventId));
 e2e_sql("INSERT INTO veranstaltung_metadaten (veranstaltung_id,wochentag,stunde,woche,erster_termin,anzahl_hoerer,wunsch,hinweis,opal_link,abgabe_pruefungsleistungen,fester_bbb_raum,videolink) VALUES (" . esc($eventId) . ",'Mo','1','jede Woche','2099-04-01',42,'E2E Wunsch','E2E Hinweis','https://example.org/e2e','2099-05-01',0,'') ON DUPLICATE KEY UPDATE wochentag=VALUES(wochentag), stunde=VALUES(stunde), woche=VALUES(woche)");
 if ($pnId) {
 	e2e_sql("INSERT IGNORE INTO pruefung (veranstaltung_id,pruefungsnummer_id,date,raum_id) VALUES (" . esc($eventId) . ',' . esc($pnId) . ",'2099-05-01'," . esc($raumId) . ")");
