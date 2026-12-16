@@ -11,8 +11,8 @@
 		$page_title = 'Vorlesungsverzeichnis '.$GLOBALS['university_name'];
 	}
 
-	if(get_get("studiengang")) {
-		$page_title = "$page_title | ".get_studiengang_name(get_get('studiengang'));
+	if(get_get_scalar('studiengang')) {
+		$page_title = "$page_title | ".get_studiengang_name(get_get_scalar('studiengang'));
 	}
 
 	if(get_get("alle_pruefungsnummern")) {
@@ -62,9 +62,9 @@
 ?>
 			<title><?php
 				print htmlentities($page_title);
-				$chosen_page_id = get_get('page');
-				if(!$chosen_page_id) {
-					$chosen_page_id = get_get('show_items');
+				$chosen_page_id = get_get_scalar('page');
+				if($chosen_page_id === null || $chosen_page_id === '') {
+					$chosen_page_id = get_get_scalar('show_items');
 				}
 				if($chosen_page_id) {
 					if(check_page_rights($chosen_page_id, 0)) {
@@ -132,7 +132,7 @@
 		if($GLOBALS['show_comic_sans']) {
 			css("comicsans.css");
 
-			if(preg_match('/startseite/', $_SERVER['SCRIPT_NAME']) && (!get_get('studiengang') || is_null(get_get('studiengang')))) {
+			if(preg_match('/startseite/', $_SERVER['SCRIPT_NAME']) && (!get_get_scalar('studiengang') || is_null(get_get_scalar('studiengang')))) {
 				css("clippy.css");
 				js("clippy.js");
 				js("merlin.js");

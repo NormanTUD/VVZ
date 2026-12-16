@@ -93,7 +93,7 @@
 		<br><i>Die Seite ist deaktiviert, weil der x11_debugging_mode aktiv ist</i><br>
 		Geb 1:1 den Text "Ja, ich will Einstellungen aendern" hier ein und drücke Weiter:
 		<form method="get">
-			<input type="hidden" name="page" value="<?php print htmlentities((string)(get_get('page') ?? ''), ENT_QUOTES, 'UTF-8'); ?>" />
+			<input type="hidden" name="page" value="<?php print htmlentities(get_get_scalar('page') ?? '', ENT_QUOTES, 'UTF-8'); ?>" />
 			<input type="text" name="verification_text" value="" />
 			<input type="submit" value="Weiter" />
 		</form>

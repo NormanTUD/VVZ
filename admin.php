@@ -9,6 +9,8 @@ if(!headers_sent()) {
 }
 $filename = 'admin';
 $GLOBALS['adminpage'] = 1;
+$requested_page = get_get_scalar('page');
+$requested_show_items = get_get_scalar('show_items');
 $page_title = $GLOBALS['university_name']." | Administration";
 
 // AJAX-Bypass: Wenn eine explizite AJAX-Anfrage kommt (X-Requested-With oder ?ajax=1)
@@ -44,7 +46,7 @@ if($needs_ajax_bypass) {
 	// $GLOBALS['pages'] wird normalerweise unten aufgebaut; für AJAX hier vorziehen
 	if(!is_array($GLOBALS['pages']) || count($GLOBALS['pages']) === 0) {
 		$GLOBALS['pages'] = array();
-		$req_pn = (int)get_get('page');
+		$req_pn = (int)$requested_page;
 		if($req_pn > 0) {
 			$row = get_single_row_from_query_assoc('SELECT `name`, `file`, `id`, `show_in_navigation`, `parent` FROM `page` WHERE `id` = '.esc($req_pn).' LIMIT 1');
 			if(is_array($row) && isset($row['id'])) {
@@ -52,7 +54,7 @@ if($needs_ajax_bypass) {
 			}
 		}
 	}
-	$req_pn = (int)get_get('page');
+	$req_pn = (int)$requested_page;
 	$page_file = isset($GLOBALS['pages'][$req_pn]) ? $GLOBALS['pages'][$req_pn][1] : null;
 	if(!$page_file) {
 		header('Content-Type: application/json; charset=utf-8');
@@ -61,7 +63,7 @@ if($needs_ajax_bypass) {
 	}
 	$page_file = dirname(__FILE__).'/pages/'.$page_file;
 	if(file_exists($page_file)) {
-		$GLOBALS['this_page_number'] = (int)get_get('page');
+		$GLOBALS['this_page_number'] = (int)$requested_page;
 		include($page_file);
 	} else {
 		header('Content-Type: application/json; charset=utf-8');
@@ -328,7 +330,7 @@ if(!$GLOBALS['logged_in']) {
 ?>
 			<div class="height_5px"></div>
 				<ul class="topnav">
-					<li class="menu_item"><a class='menu_link <?php print (get_get('page') || get_get('show_items')) ? '' : 'selected_tab'; ?>' href="admin" ><?php print (get_get('page') || get_get('show_items')) ? '' : '&rarr; '; ?>Willkommen!</a></li>
+					<li class="menu_item"><a class='menu_link <?php print ($requested_page || $requested_show_items) ? '' : 'selected_tab'; ?>' href="admin" ><?php print ($requested_page || $requested_show_items) ? '' : '&rarr; '; ?>Willkommen!</a></li>
 <?php
 					if(count($GLOBALS['pages'])) {
 						foreach ($GLOBALS['pages'] as $this_page) {
@@ -338,7 +340,7 @@ if(!$GLOBALS['logged_in']) {
 								if($this_page[1]) { # Kein Dropdown
 									if(show_in_current_page($this_page[2])) {
 										if(!$this_page[4]) {
-											if($this_page[2] == get_get('page') || $this_page[2] == get_get('show_items')) {
+											if($this_page[2] == $requested_page || $this_page[2] == $requested_show_items) {
 												print "<li class='selected_tab menu_item'><a class='menu_link' href='admin?page=".$this_page[2]."'>&rarr; $this_page[0]</a></li>\n";
 											} else {
 												print "<li class='menu_item'><a class='menu_link' href='admin?page=".$this_page[2]."'>$this_page[0]</a></li>\n";
@@ -353,7 +355,7 @@ if(!$GLOBALS['logged_in']) {
 											<li class='selected_tab'><a class='menu_link' href='admin?show_items=<?php print $this_page[2];?>'>&rarr; <?php print $this_page[0]; ?> &darr;</a><?php print $subnav_data[1]; ?></li>
 <?php
 										} else {
-											if($this_page[2] == get_get('page') || $this_page[2] == get_get('show_items')) {
+											if($this_page[2] == $requested_page || $this_page[2] == $requested_show_items) {
 ?>
 												<li class="dropdown selected_tab menu_item"><a class='menu_link' href='admin?show_items=<?php print $this_page[2];?>'>&rarr; <?php print $this_page[0]; ?> &darr;</a><?php print $subnav_data[1]; ?></li>
 <?php
@@ -385,17 +387,17 @@ if(!$GLOBALS['logged_in']) {
 			}
 
 			if($GLOBALS['accepted_public_data']) {
-				$pagenr = get_get('page');
+				$pagenr = $requested_page;
 				if(!$pagenr) {
-					$pagenr = get_post('page');
+					$pagenr = get_post_scalar('page');
 				}
 
 				if(!preg_match('/^\d+$/', $pagenr ?? "")) {
 					$pagenr = null;
 				}
 
-				if(get_get('show_items')) {
-					$query = 'SELECT `id`, `name` FROM `page` WHERE `parent` = '.esc(get_get('show_items')).' AND `show_in_navigation` = "1" AND `id` IN (SELECT `page_id` FROM `role_to_page` WHERE `role_id` = '.esc($GLOBALS['user_role_id'][0]).') ';
+				if($requested_show_items) {
+					$query = 'SELECT `id`, `name` FROM `page` WHERE `parent` = '.esc($requested_show_items).' AND `show_in_navigation` = "1" AND `id` IN (SELECT `page_id` FROM `role_to_page` WHERE `role_id` = '.esc($GLOBALS['user_role_id'][0]).') ';
 					$query .= ' ORDER BY `name`';
 					$result = rquery($query);
 
@@ -409,8 +411,8 @@ if(!$GLOBALS['logged_in']) {
 							}
 						}
 						$subpage_texts = get_page_info_by_id($subpage_ids);
-						print "<h2>Untermenüs von <i>".htmlentities((string)(get_page_name_by_id(get_get('show_items')) ?? ''))."</i></h2>\n";
-						$GLOBALS['submenu_id'] = get_get('show_items');
+						print "<h2>Untermenüs von <i>".htmlentities((string)(get_page_name_by_id($requested_show_items) ?? ''))."</i></h2>\n";
+						$GLOBALS['submenu_id'] = $requested_show_items;
 						include('hinweise.php');
 						print "<ul class='submenu_ul'>\n";
 						foreach ($subpage_data as $row) {
@@ -524,10 +526,10 @@ if(!$GLOBALS['logged_in']) {
 				<p>Kontakt: <?php print get_kunde_name(); ?><br />
 				Mail: <?php print get_kunde_email(); ?><br />
 <?php
-				if(get_get('page') || get_get('show_items')) {
-					$id = get_get('page');
+				if($requested_page || $requested_show_items) {
+					$id = $requested_page;
 					if(!$id) {
-						$id = get_get('show_items');
+						$id = $requested_show_items;
 					}
 ?>
 					<p class="red_text">Die Seite &raquo;<?php print get_page_name_by_id($id); ?>&laquo; konnte nicht aufgerufen werden. Bitte stimmen
@@ -537,8 +539,8 @@ if(!$GLOBALS['logged_in']) {
 ?>
 				
 				<form>
-					<input type="hidden" name="page" value="<?php print htmlentities(get_get('page') ?? ""); ?>" />
-					<input type="hidden" name="show_items" value="<?php print htmlentities(get_get('show_items') ?? ""); ?>" />
+					<input type="hidden" name="page" value="<?php print htmlentities($requested_page ?? ""); ?>" />
+					<input type="hidden" name="show_items" value="<?php print htmlentities($requested_show_items ?? ""); ?>" />
 					Ankreuzeln, wenn einverstanden, dann &raquo;Akzeptieren&laquo; drücken! &rarr; <input type="checkbox" name="sdsg_einverstanden" value="1" />
 					<input type="submit" value="Akzeptieren" />
 				</form>
