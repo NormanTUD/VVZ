@@ -10,6 +10,7 @@
 - [ ] `--only-failed` und `--continue_from_failed` mit echtem Fehlerlauf prüfen (Snapshot-Zeitpunkt, übersprungene Tests, Befehlsausgabe am Ende).
 - [ ] Coverage-Statistik im echten Lauf prüfen: PHP + Browser-JS + Seitenaufrufe, Reports auch bei Fehlschlag, HTML/JSON/Markdown.
 - [ ] CI-Workflow prüfen: E2E-Artefakte, Failure-Screenshots, JS-Coverage-Merge in Hauptreport.
+- [x] CI-Reihenfolge: E2E-Job hängt jetzt an `needs: [test]`, schnelle PHP-Tests laufen zuerst.
 
 ## Umgesetzt (Code vorhanden; im nächsten Lauf bestätigen)
 - [x] Docker-Layout 2: Abhängigkeiten unter `/opt/e2e`, App-Code/Entrypoint/Artefakte live gemountet, kein Rebuild bei Codeänderungen; Auto-Build bei fehlendem/veraltetem Image-Label, `--rebuild`/`--no-cache`.
