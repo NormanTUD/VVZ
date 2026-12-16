@@ -31,8 +31,8 @@ ErrorDocument 500 /500.php
         DirectoryIndex startseite.php
         RewriteEngine On
 
-        # Test infrastructure and test suite must never be reachable via HTTP.
-        RewriteRule ^tests(/|$) - [F,L,NC]
+        # Test infrastructure, artifacts and internal logs must never be reachable via HTTP.
+        RewriteRule ^(tests|e2e-artifacts|debuglogs|tmp)(/|$) - [F,L,NC]
         RewriteRule ^(testsuite|testing|emoji_test)\.php$ - [F,L,NC]
 
         # Dynamische Base-URL ermitteln (funktioniert im Root und in Unterordnern)
@@ -78,6 +78,11 @@ ErrorDocument 500 /500.php
 
 # Testdateien auch ohne mod_rewrite sperren.
 <FilesMatch "^(testsuite|testing|emoji_test)\.php$">
+        Require all denied
+</FilesMatch>
+
+# Interne Includes/Bibliotheken dürfen nie direkt per HTTP ausgeführt werden.
+<FilesMatch "^(config|mysql|functions|kundenkram|selftest|sql_datenbanken|initialdatensatz|header|footer|error_page|vvz_bottom|ical_functions|ical_helpers|share_helpers|mein_tag_helpers|startseite_functions|qr_helpers|usability_helpers|emojis|php-sql-parser|query_analyzer|import_script)\.php$">
         Require all denied
 </FilesMatch>
 
