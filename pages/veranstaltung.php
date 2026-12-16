@@ -7,10 +7,10 @@
 	}
 
 	if(check_page_rights(get_page_id_by_filename(basename(__FILE__)))) { // Wichtig, damit Niemand ohne Anmeldung etwas ändern kann
-		$veranstaltung_id = get_get('id');
+		$veranstaltung_id = get_get_scalar('id');
 		$institut_id = null;
 		$stunden = create_stunden_array();
-		if(!preg_match('/^\d+$/', $veranstaltung_id ?? "")) {
+		if(!preg_match('/^\d+$/', (string)($veranstaltung_id ?? ""))) {
 			$veranstaltung_id = null;
 		}
 
@@ -57,12 +57,12 @@
 				if($GLOBALS['user_dozent_id'] != $dozent_id) {
 					$metainfos .= ", gehalten von ".get_dozent_name($dozent_id);
 				}
-				$veranstaltung_semester = get_veranstaltung_semester(get_get('id'));
+				$veranstaltung_semester = get_veranstaltung_semester($veranstaltung_id);
 				if($veranstaltung_semester != $GLOBALS['this_semester_id'][0]) {
 					$semester_data = get_semester($veranstaltung_semester);
 					$metainfos .= ', '.$semester_data[2].' '.$semester_data[1];
 				}
-				$query = 'SELECT DATE_FORMAT(`last_change`, "%d.%m.%Y %H:%i:%s") FROM `veranstaltung` WHERE `id` = '.esc(get_get('id'));
+				$query = 'SELECT DATE_FORMAT(`last_change`, "%d.%m.%Y %H:%i:%s") FROM `veranstaltung` WHERE `id` = '.esc($veranstaltung_id);
 				$result = rquery($query);
 				while ($row = mysqli_fetch_row($result)) {
 					$last_update = $row[0];
@@ -129,7 +129,7 @@
 							$this_data[$this_column] = '';
 						}
 
-						$query = 'SELECT `vm`.`wunsch`, `vm`.`hinweis`, `vm`.`opal_link`, `vm`.`wochentag`, `vm`.`stunde`, `vm`.`woche`, `vm`.`anzahl_hoerer`, `vm`.`erster_termin`, `vm`.`abgabe_pruefungsleistungen`, `v`.`raumwunsch_id`, `v`.`gebaeudewunsch_id`, `v`.`last_change`, `v`.`master_niveau`, null, `vm`.`related_veranstaltung`, `vm`.`fester_bbb_raum`, `vm`.`videolink` FROM `veranstaltung_metadaten` `vm` JOIN `veranstaltung` `v` ON `v`.`id` = `vm`.`veranstaltung_id` WHERE `veranstaltung_id` = '.esc(get_get('id'));
+						$query = 'SELECT `vm`.`wunsch`, `vm`.`hinweis`, `vm`.`opal_link`, `vm`.`wochentag`, `vm`.`stunde`, `vm`.`woche`, `vm`.`anzahl_hoerer`, `vm`.`erster_termin`, `vm`.`abgabe_pruefungsleistungen`, `v`.`raumwunsch_id`, `v`.`gebaeudewunsch_id`, `v`.`last_change`, `v`.`master_niveau`, null, `vm`.`related_veranstaltung`, `vm`.`fester_bbb_raum`, `vm`.`videolink` FROM `veranstaltung_metadaten` `vm` JOIN `veranstaltung` `v` ON `v`.`id` = `vm`.`veranstaltung_id` WHERE `veranstaltung_id` = '.esc($veranstaltung_id);
 						$result = rquery($query);
 						while ($row = mysqli_fetch_row($result)) {
 							$i = 0;
@@ -266,7 +266,7 @@
 								<th><button type="button" id="new_row_einzelner_termin">Neuen Termin hinzufügen</a></th>
 							</tr>
 <?php
-							$einzelne_termine_query = 'select e.start, e.end, g.id as gebaeude_id, r.raumnummer from einzelne_termine e left join raum r on e.raum_id = r.id left join gebaeude g on g.id = r.gebaeude_id  where veranstaltung_id = '.esc(get_get('id'));
+							$einzelne_termine_query = 'select e.start, e.end, g.id as gebaeude_id, r.raumnummer from einzelne_termine e left join raum r on e.raum_id = r.id left join gebaeude g on g.id = r.gebaeude_id  where veranstaltung_id = '.esc($veranstaltung_id);
 							$einzelne_termine_results = rquery($einzelne_termine_query);
 
 							while ($row = mysqli_fetch_row($einzelne_termine_results)) {
@@ -328,7 +328,7 @@
 								<th>Prüfungsnummern</th>
 							</tr>
 <?php
-							$checked_pruefungsnummern = get_checked_pruefungsnummern(get_get('id'));
+							$checked_pruefungsnummern = get_checked_pruefungsnummern($veranstaltung_id);
 
 							$last_studiengang = '';
 
@@ -450,7 +450,7 @@
 					</form>
 <?php
 						// create_veranstaltungen_array ($dozent = null,
-						$veranstaltungen = create_veranstaltungen_array($GLOBALS['user_role_id'] == 1 ? '' : $valid_to_edit_dozenten, get_get('id'), 100, null, $this_institut_id, 1);
+						$veranstaltungen = create_veranstaltungen_array($GLOBALS['user_role_id'] == 1 ? '' : $valid_to_edit_dozenten, $veranstaltung_id, 100, null, $this_institut_id, 1);
 						if(count($veranstaltungen)) {
 ?>
 						<form method="post" action="admin?page=<?php print htmlentities($GLOBALS['this_page_number']); ?>&id=<?php print htmlentities((string)($veranstaltung_id ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
