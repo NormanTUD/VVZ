@@ -100,8 +100,9 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 					}
 					if (dangerRx.test(text) || dangerRx.test(href) || dangerRx.test(onclick)) return;
 					if (el.getAttribute('aria-disabled') === 'true') return;
-					const key = [tag, href, onclick, text, type, el.id || ''].join('|');
-					out.push({ rawIndex, tag, type, text, href, onclick, key, isNav: !!href && !/^\s*#/.test(href) });
+					const target = (anchor ? anchor.getAttribute('target') : el.getAttribute('target')) || '';
+					const key = [tag, href, onclick, text, type, el.id || '', target].join('|');
+					out.push({ rawIndex, tag, type, text, href, onclick, key, target, isNav: !!href && !/^\s*#/.test(href) && !/^_blank$/i.test(target) });
 				});
 				return out;
 			}, CLICK_SELECTOR);
@@ -124,9 +125,12 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 				if (!marked) continue;
 				const loc = targetPage.locator('[data-vvz-click-target="1"]').first();
 				if (!(await loc.isVisible().catch(() => false)) || await loc.isDisabled().catch(() => true)) continue;
-				const popupPromise = targetPage.waitForEvent('popup', { timeout: 1200 }).catch(() => null);
-				const downloadPromise = targetPage.waitForEvent('download', { timeout: 1200 }).catch(() => null);
-				const navPromise = targetPage.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: item.isNav ? 4000 : 500 }).catch(() => null);
+				const blanksTo = /^_blank$/i.test(item.target || '');
+				const popupPromise = targetPage.waitForEvent('popup', { timeout: blanksTo ? 3000 : 200 }).catch(() => null);
+				const downloadPromise = targetPage.waitForEvent('download', { timeout: 250 }).catch(() => null);
+				const navPromise = item.isNav
+					? targetPage.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 2500 }).catch(() => null)
+					: null;
 				try {
 					await loc.click({ timeout: 5000 });
 				} catch (e) {
@@ -144,9 +148,9 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 				}
 				const download = await downloadPromise;
 				if (download) await download.cancel().catch(() => {});
-				await navPromise;
+				if (navPromise) await navPromise;
 				await targetPage.waitForLoadState('domcontentloaded').catch(() => {});
-				await targetPage.waitForTimeout(item.isNav ? 50 : 150);
+				await targetPage.waitForTimeout(item.isNav ? 30 : 60);
 				await assertNoPhpFailure(targetPage, null, { allowAlerts: true });
 				expect(targetPage.url(), `Klick "${item.text}" führte zu unerwartetem Logout/Reset`).not.toMatch(/logout|initialdatensatz|new_demo_uni/i);
 				clickedHere++;
