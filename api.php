@@ -182,7 +182,7 @@
 								'pruefungstyp' => $pn_row[2]
 							);
 						}
-						$et_query = 'SELECT `start`, `end`, `gebaeude_id`, `raum_id` FROM `einzelne_termine` WHERE `veranstaltung_id` = '.esc($vid).' ORDER BY `start`';
+						$et_query = 'SELECT `et`.`start`, `et`.`end`, `r`.`gebaeude_id`, `et`.`raum_id` FROM `einzelne_termine` `et` LEFT JOIN `raum` `r` ON `r`.`id` = `et`.`raum_id` WHERE `et`.`veranstaltung_id` = '.esc($vid).' ORDER BY `et`.`start`';
 						$et_result = rquery($et_query);
 						$termine = array();
 						while ($et_row = mysqli_fetch_row($et_result)) {
