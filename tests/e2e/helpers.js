@@ -176,6 +176,18 @@ async function logPageReaction(page, context) {
 }
 
 
+async function selectUnusedDozent(page, block) {
+	const sel = block.locator('select[name="dozent"]');
+	if (!(await sel.count())) return null;
+	const usedRows = dbQuery('SELECT dozent_id FROM users WHERE dozent_id IS NOT NULL');
+	const used = new Set(usedRows.map((r) => String(r.dozent_id)));
+	const opts = (await sel.locator('option').evaluateAll((os) => os.map((o) => ({ value: o.value, disabled: o.disabled })))).filter((o) => o.value && !o.disabled);
+	const free = opts.find((o) => !used.has(String(o.value)));
+	if (!free) return null;
+	await sel.selectOption(String(free.value));
+	return String(free.value);
+}
+
 async function hasControlValue(page, expected) {
 	return page.evaluate((v) => Array.from(document.querySelectorAll('input, textarea, select')).some((el) => String(el.value) === String(v) || (el.tagName === 'TEXTAREA' && String(el.textContent) === String(v))), expected).catch(() => false);
 }
@@ -348,4 +360,4 @@ function dbQuery(sql) {
 	return res;
 }
 
-module.exports = { SQLI_PAYLOADS, pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue };
+module.exports = { SQLI_PAYLOADS, pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue, selectUnusedDozent };

@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { gotoAdminPage, assertNoPhpFailure, dbLookup, assertPersistedState, readFormState } = require('../../helpers');
+const { gotoAdminPage, assertNoPhpFailure, dbLookup, assertPersistedState, readFormState, selectUnusedDozent } = require('../../helpers');
 
 async function submitForm(page, formSelector) {
 	const block = page.locator(formSelector).first();
@@ -74,6 +74,7 @@ test.describe('Selects und Checkboxen: auswählen, speichern, neu laden, exakt p
 			pickedInst = String(instOpts[instOpts.length - 1].value);
 			await instSel.selectOption(pickedInst);
 		}
+		await selectUnusedDozent(page, createBlock);
 		const cb = createBlock.locator('input[type="checkbox"][name="barrierefrei"]');
 		if (await cb.isChecked()) await cb.uncheck();
 		await cb.check();

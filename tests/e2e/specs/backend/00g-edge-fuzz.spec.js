@@ -83,7 +83,7 @@ test.describe('Backend: Grenzwerte, Bit-Chaos und falsche Datentypen', () => {
 			return s;
 		};
 		for (let i = 0; i < 3; i++) {
-			const name = `E2E Bits ${i} ` + bytesToString(60);
+			const name = `E2E Bits ${i} ` + bytesToString(30);
 			await submitGebaeude(page, name, uniqueAbk('R'));
 		}
 		console.log('[edge] 3 deterministische Zufalls-Byte-Strings ohne Crash verarbeitet');

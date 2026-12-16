@@ -2,7 +2,7 @@ const { test, expect } = require('../../fixtures');
 const { meta, assertNoPhpFailure, dbLookup, dbQuery } = require('../../helpers');
 
 test.describe('Frontend-Konsistenz zwischen UI, DB und öffentlichen Daten', () => {
-	test('Veranstaltungsdetail zeigt dieselben Daten wie die DB', async ({ page }) => {
+	test('Veranstaltungsdetail zeigt dieselben Daten wie die DB', async ({ page, request }) => {
 		const rows = dbLookup('veranstaltung', { name: 'E2E Real Veranstaltung Frontend EDIT' });
 		const event = rows.length ? rows[0] : { id: meta.fake.veranstaltungId, name: meta.fake.veranstaltungName };
 		const dbEvent = await dbLookup('veranstaltung', { id: event.id });
@@ -16,7 +16,7 @@ test.describe('Frontend-Konsistenz zwischen UI, DB und öffentlichen Daten', () 
 		if (dozent.length) expect(text).toContain(dozent[0].last_name);
 		const metaRows = await dbLookup('veranstaltung_metadaten', { veranstaltung_id: ev.id });
 		if (metaRows.length && metaRows[0].hinweis) expect(text).toContain(metaRows[0].hinweis);
-		const ics = await page.request.get(`ical.php?veranstaltung=${ev.id}&download=1`);
+		const ics = await request.get(`ical.php?veranstaltung=${ev.id}&download=1`);
 		expect(ics.ok()).toBeTruthy();
 		const icsBody = await ics.text();
 		expect(icsBody).toContain('BEGIN:VEVENT');

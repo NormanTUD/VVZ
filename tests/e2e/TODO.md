@@ -1,17 +1,17 @@
 # VVZ E2E TODO
 
-- [ ] ETA in `vvz-control.html` anzeigen (aus erledigten Tests, Restzeit, Durchschnitt) und im Progress-Reporter berechnen.
+- [x] ETA in `vvz-control.html` anzeigen (aus erledigten Tests, Restzeit, Durchschnitt) und im Progress-Reporter berechnen. (Code eingebaut)
 
 ## Neu / gerade umgesetzt (noch im echten Lauf verifizieren)
-- [ ] Einmalig neues Docker-Image bauen (Layout 2): Abhängigkeiten liegen unter `/opt/e2e`, App-Code wird live nach `/var/www/html` gemountet; danach kein Rebuild bei Code-/Teständerungen mehr nötig.
-- [ ] `run-docker.sh`: automatischer einmaliger Rebuild nur bei fehlendem/veraltetem Image-Label; `--rebuild`/`--no-cache` für manuellen Build.
+- [x] Docker-Image Layout 2 / Live-Mount umgesetzt (einmaliger Build beim nächsten Start nötig).
+- [x] `run-docker.sh`: Auto-Build bei fehlendem/veraltetem Label, `--rebuild`/`--no-cache` (Code eingebaut).
 - [ ] Mounts prüfen: Repo → `/var/www/html`, `e2e-artifacts` → `/var/www/html/e2e-artifacts`, Entrypoint live gemountet.
-- [ ] VNC `vvz-control.html`: Live-Bild sofort sichtbar, Maus/Tastatur bis „Steuerung aktivieren“ per `inert` gesperrt, keine Verbindungs-Neuerstellung.
-- [ ] VNC-Fortschrittsanzeige: Tests erledigt/gesamt/offen + Progressbar + aktueller Test + ETA aus Durchschnittsdauer; Pause/Fortsetzen-Button.
-- [ ] Pause-Steuerung: Control-Server auf Port 6081, `--headed` mappt Port, pausiert/fortsetzt die Playwright-Prozessgruppe per SIGSTOP/SIGCONT.
-- [ ] `--keep-open`: Container/VNC nach Lauf offen halten.
-- [ ] `--only-failed`: nur fehlgeschlagenen Test mit gespeicherter DB-Snapshot-Basis erneut ausführen; am Laufende klare Copy-Paste-Befehle ausgeben.
-- [ ] `--continue_from_failed`: ab letztem erfolgreichen Test fortsetzen (Resume-Gate überspringt bereits erledigte Tests), Start-DB-Snapshot nach jedem bestandenen Test aktualisieren.
+- [x] VNC `vvz-control.html`: Live-Bild sichtbar, `inert` bis Bestätigung (Code eingebaut).
+- [x] VNC-Fortschrittsanzeige inkl. ETA, Progressbar, Pause/Fortsetzen (Code eingebaut).
+- [x] Pause-Steuerung per Control-Server/Port 6081/SIGSTOP (Code eingebaut).
+- [x] `--keep-open` umgesetzt.
+- [x] `--only-failed` + Befehlsausgabe am Laufende umgesetzt.
+- [x] `--continue_from_failed` + Resume-Gate + DB-Snapshot nach jedem bestandenen Test umgesetzt.
 - [ ] Frischer normaler Lauf darf keinen alten DB-Snapshot wiederherstellen; erfolgreicher Gesamtlauf löscht Resume-Dateien.
 - [ ] Adressleiste: `bringToFront()`/`window.focus()` in Global-Setup und Fixture verifizieren.
 

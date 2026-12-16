@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, dbLookup, dbQuery, logPageReaction, hasControlValue } = require('../../helpers');
+const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, dbLookup, dbQuery, logPageReaction, hasControlValue, selectUnusedDozent } = require('../../helpers');
 
 async function submitForm(page, formSelector) {
 	const block = page.locator(formSelector).first();
@@ -95,6 +95,7 @@ test.describe('Alle Feldtypen systematisch', () => {
 			const opts = await roleSel.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
 			if (opts.length) await roleSel.selectOption(opts[0]);
 		}
+		await selectUnusedDozent(page, userForm);
 		const instSel = userForm.locator('select[name="institut"]');
 		if (await instSel.count()) {
 			const opts = await instSel.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));

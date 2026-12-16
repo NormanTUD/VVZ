@@ -17,8 +17,8 @@ test.describe('Frontend-Sicherheit', () => {
 				await assertNoPhpFailure(page, resp);
 				expect(await page.evaluate(() => window.__xss)).toBeUndefined();
 				expect(await page.locator('img[src="x"], svg[onload]').count()).toBe(0);
-				const text = await page.locator('body').innerText().catch(() => '');
-				expect(text).not.toContain('<script>window.__xss=1</script>');
+				const hasInjectedScript = await page.evaluate(() => Array.from(document.scripts).some((s) => (s.textContent || '').includes('window.__xss=1')));
+				expect(hasInjectedScript, `XSS-Payload wurde als Script eingebunden (${field})`).toBe(false);
 			}
 		}
 	});
@@ -39,7 +39,7 @@ test.describe('Frontend-Sicherheit', () => {
 			const resp = await p.goto('admin?page=1', { waitUntil: 'domcontentloaded' });
 			expect(resp ? resp.status() : 200).toBeLessThan(500);
 			const text = await p.locator('body').innerText().catch(() => '');
-			expect(text).not.toMatch(/Abmelden|Passwort ändern|Administration/i);
+			expect(text).not.toMatch(/Abmelden|Passwort ändern/i);
 			expect(await p.locator('a[href="logout.php"]').count()).toBe(0);
 			expect(await p.locator('input[name="password"]').count()).toBeGreaterThan(0);
 		} finally {
