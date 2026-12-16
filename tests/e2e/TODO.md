@@ -27,6 +27,8 @@
 - [x] Random-Bits/Fuzz/SQLi/XSS/Sicherheits-/Konsistenztests sowie echte Veranstaltungsanlage über Admin-UI.
 - [x] App-Fixes: Validierungsabbrüche in `create_title`/`create_language`/`create_fach`/`create_pruefungsamt`/`create_pruefung_zeitraum`/`create_api`; Fächer-Handler; Autosubmit-Doppel-POST.
 - [x] Test-Fixes: FAQ-Leerfall, API-Leerfall, Accounts wählt freien Dozenten (keine Dozent-Account-Warnung), XSS-DOM-Prüfung, Random-Byte-Längen, ETA, Autosubmit im E2E-Modus unterdrücken.
+- [x] CSV-Importe (`gebaeude.php`, `bereiche.php`) mit leer/kaputt/SQLi/XSS/riesigen Daten; große Textareas (`edit_page_info.php`) mit Reload/DB/Restore.
+- [x] Zusätzliche Sicherheitsprüfungen: Path-Traversal, API-Datenleck bei ungültigem Auth-Code, SQL-Wildcard-Escaping, CSV-Injection/XSS.
 - [x] Weitere App-Fixes: `create_stundenplan()` normalisiert skalare `veranstaltung`-Parameter (verhindert TypeError bei `startseite?veranstaltung=...`); Verzeichnislisting per `.htaccess` (`Options -Indexes`) deaktiviert.
 
 ## Zuletzt offen gewordene Test-Fixes (noch Lauf abwarten)

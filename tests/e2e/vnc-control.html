@@ -6,8 +6,8 @@
 <title>VVZ E2E VNC</title>
 <style>
 	html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: system-ui, sans-serif; }
-	iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
-	#vvz-e2e-hud { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2147483647; width: min(720px, calc(100% - 24px)); background: rgba(12, 24, 40, .94); color: #fff; border: 1px solid #35567f; border-radius: 10px; box-shadow: 0 4px 24px rgba(0,0,0,.4); padding: 8px 12px; box-sizing: border-box; font-size: 12px; }
+	body { display: flex; flex-direction: column; }
+	#vvz-e2e-hud { flex: 0 0 auto; margin: 7px 10px 0; background: #0c1828; color: #fff; border: 1px solid #35567f; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.25); padding: 8px 12px; box-sizing: border-box; font-size: 12px; }
 	#vvz-e2e-hud .row { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 	#vvz-e2e-hud .label { overflow: hidden; text-overflow: ellipsis; flex: 1; color: #d8e6f7; }
 	#vvz-e2e-hud button { font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid #62b6ff; background: #1f6feb; color: #fff; cursor: pointer; }
@@ -16,14 +16,14 @@
 	#vvz-e2e-progress { height: 7px; margin-top: 7px; background: #253a56; border-radius: 999px; overflow: hidden; }
 	#vvz-e2e-progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #1a7f37, #46c46c); transition: width .25s ease; }
 	#vvz-e2e-hud.paused #vvz-e2e-progress-fill { background: linear-gradient(90deg, #bf8700, #f0b429); }
-	#vvz-vnc-control { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 12px; background: rgba(12, 24, 40, .94); color: #fff; padding: 9px 12px 9px 16px; border: 1px solid #3f6ea8; border-radius: 999px; box-shadow: 0 4px 24px rgba(0,0,0,.45); font-size: 13px; white-space: nowrap; }
+	iframe { flex: 1 1 auto; min-height: 0; width: 100%; height: auto; border: 0; background: #000; }
+	#vvz-vnc-control { flex: 0 0 auto; align-self: center; display: flex; align-items: center; gap: 12px; background: #0c1828; color: #fff; margin: 7px 10px 9px; padding: 9px 12px 9px 16px; border: 1px solid #3f6ea8; border-radius: 999px; box-shadow: 0 2px 10px rgba(0,0,0,.3); font-size: 13px; white-space: nowrap; }
 	#vvz-vnc-control button { font-size: 13px; padding: 7px 14px; border-radius: 999px; border: 1px solid #62b6ff; background: #1f6feb; color: #fff; cursor: pointer; }
 	#vvz-vnc-control button:hover { background: #2b7cf0; }
 	#vvz-vnc-control .hint { color: #cfe0f5; }
 </style>
 </head>
 <body>
-<iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
 <div id="vvz-e2e-hud">
 	<div class="row">
 		<div id="vvz-e2e-progress-text" class="label">Tests: warte auf Fortschritt ...</div>
@@ -31,6 +31,7 @@
 	</div>
 	<div id="vvz-e2e-progress"><div id="vvz-e2e-progress-fill"></div></div>
 </div>
+<iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
 <div id="vvz-vnc-control" role="region" aria-label="VNC-Steuerung">
 	<span class="hint">VNC live · Maus/Tastatur gesperrt</span>
 	<button id="vvz-vnc-enable" type="button">Steuerung aktivieren</button>

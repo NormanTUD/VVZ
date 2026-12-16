@@ -47,6 +47,35 @@ test.describe('Frontend-Sicherheit', () => {
 		}
 	});
 
+	test('Path-Traversal- und Datei-Parameter lesen keine Dateien aus', async ({ page }) => {
+		const payloads = ['../../../../etc/passwd', '..%2f..%2f..%2fetc%2fpasswd', '/etc/passwd', '....//....//etc/passwd'];
+		for (const p of payloads) {
+			let resp = await page.goto(`startseite?veranstaltung=${encodeURIComponent(p)}`, { waitUntil: 'domcontentloaded' });
+			await assertNoPhpFailure(page, resp);
+			expect(await page.locator('body').innerText()).not.toContain('root:x:0:0');
+			resp = await page.goto(`startseite?vltitel=${encodeURIComponent(p)}`, { waitUntil: 'domcontentloaded' });
+			await assertNoPhpFailure(page, resp);
+			expect(await page.locator('body').innerText()).not.toContain('root:x:0:0');
+			resp = await page.goto(`admin?page=${encodeURIComponent(p)}`, { waitUntil: 'domcontentloaded' });
+			await assertNoPhpFailure(page, resp);
+			expect(await page.locator('body').innerText()).not.toContain('root:x:0:0');
+		}
+	});
+
+	test('API ohne gültigen Auth-Code leakt keine Daten; search escaped Wildcards', async ({ request }) => {
+		const bad = await request.get(`api.php?auth_code=${encodeURIComponent('invalid-' + Date.now())}&gebaeude_liste=1`);
+		expect(bad.status()).toBeLessThan(500);
+		const badText = await bad.text();
+		expect(badText).not.toMatch(/Fatal error|Warning:|mysqli_sql_exception|Stack trace/i);
+		expect(badText).not.toContain('E2E-CODE');
+		expect(badText).not.toContain('e2e@example.org');
+		const wildcard = await request.get(`search.php?term=${encodeURIComponent('%')}`);
+		expect(wildcard.status()).toBeLessThan(500);
+		const wildBody = await wildcard.text();
+		expect(wildBody).not.toMatch(/Fatal error|Warning:|mysqli_sql_exception|Stack trace/i);
+		expect(wildBody).not.toContain('E2E Veranstaltung');
+	});
+
 	test('Vom Backend angelegte reale Veranstaltung ist im Frontend sichtbar', async ({ page, request }) => {
 		const realName = 'E2E Real Veranstaltung Frontend EDIT';
 		const rows = dbLookup('veranstaltung', { name: realName }).length ? dbLookup('veranstaltung', { name: realName }) : dbLookup('veranstaltung', { name: 'E2E Real Veranstaltung Frontend' });
