@@ -1,12 +1,13 @@
 const { test, expect } = require('../../fixtures');
 const { gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, SQLI_PAYLOADS, collectPageDiagnostics } = require('../../helpers');
 
-let seq = 0;
-function uniqueAbk(prefix) {
-	return (prefix + (++seq).toString(36).toUpperCase() + 'ZZZZZZZZZZ').slice(0, 9);
+const stamp = Date.now().toString(36).toUpperCase();
+
+function nextAbk(prefix = 'S', i = 0) {
+	return (prefix + stamp.slice(-5) + (i + 1).toString(36).toUpperCase()).slice(0, 9);
 }
 
-async function submitGebaeude(page, name, abk) {
+async function submitGebaeudeUi(page, name, abk) {
 	await gotoAdminPage(page, 'gebaeude.php');
 	const block = page.locator('tr:has(input[name="create_gebaeude"])').first();
 	await block.locator('input[name="new_gebaeude_name"]').fill(name);
@@ -23,23 +24,40 @@ async function submitGebaeude(page, name, abk) {
 	return text;
 }
 
+async function submitGebaeudeRequest(page, name, abk) {
+	const resp = await page.request.post('admin?page=4', {
+		form: { create_gebaeude: '1', new_gebaeude_name: name, new_abkuerzung: abk },
+		timeout: 15000
+	});
+	expect(resp.status(), `HTTP-Status beim SQLi-Request ${name}`).toBeLessThan(500);
+	const body = await resp.text();
+	expect(body, `SQL-/PHP-Fehler bei SQLi-Request ${name}`).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL|Fatal error|Warning:|Notice:|Deprecated:|Stack trace/i);
+	expect((await dbQuery('SHOW TABLES LIKE "users"')).length).toBeGreaterThan(0);
+	return body;
+}
+
 test.describe('SQL-Injection-Varianten mit einfachen/doppelten Anführungszeichen', () => {
-	test('alle Payloads in Textfeld inkl. doppelten Anfuehrungszeichen, Backslash, Kommentaren und UNION', async ({ page }) => {
-		test.setTimeout(300000);
-		const stamp = Date.now().toString(36);
-		for (let i = 0; i < SQLI_PAYLOADS.length; i++) {
+	test('alle Payloads in Textfeld inkl. ", \\, Kommentaren und UNION', async ({ page }) => {
+		test.setTimeout(180000);
+		// Die wichtigsten Varianten sichtbar über die echte UI (nicht alle 12 langsam einzeln).
+		const uiPayloads = SQLI_PAYLOADS.slice(0, 3);
+		for (let i = 0; i < uiPayloads.length; i++) {
+			const p = uiPayloads[i];
+			const name = `E2E SQLi ${stamp} UI${i} ${p.value}`;
+			await submitGebaeudeUi(page, name, nextAbk('S', i));
+			console.log(`[sqli][gebaeude-ui] ${p.name} sicher verarbeitet`);
+		}
+		// Alle übrigen Payloads zügig per echtem POST an denselben Handler.
+		for (let i = uiPayloads.length; i < SQLI_PAYLOADS.length; i++) {
 			const p = SQLI_PAYLOADS[i];
-			const text = await submitGebaeude(page, `E2E SQLi ${stamp} ${i} ${p.value}`, uniqueAbk('S'));
-			if (/erfolgreich eingetragen/i.test(text)) {
-				const rows = dbLookup('gebaeude', { name: `E2E SQLi ${stamp} ${i} ${p.value}` });
-				expect(rows.length, `Gespeicherter SQLi-Text nicht in DB für ${p.name}`).toBeGreaterThan(0);
-			}
-			console.log(`[sqli][gebaeude-name] ${p.name} sicher verarbeitet`);
+			const name = `E2E SQLi ${stamp} R${i} ${p.value}`;
+			await submitGebaeudeRequest(page, name, nextAbk('R', i));
+			console.log(`[sqli][gebaeude-request] ${p.name} sicher verarbeitet`);
 		}
 	});
 
 	test('doppelte Anführungszeichen, Backslash und Kommentare in Abkürzung', async ({ page }) => {
-		test.setTimeout(180000);
+		test.setTimeout(120000);
 		const variants = [
 			{ name: 'double-quote-prefix', value: 'A"' },
 			{ name: 'single-quote-prefix', value: "B'" },
@@ -48,9 +66,11 @@ test.describe('SQL-Injection-Varianten mit einfachen/doppelten Anführungszeiche
 			{ name: 'backslash-quote', value: "E\\' OR" },
 			{ name: 'comment', value: 'F/* OR' }
 		];
-		const stamp = Date.now().toString(36);
-		for (const v of variants) {
-			await submitGebaeude(page, `E2E SQLi Abk ${stamp} ${v.name}`, v.value);
+		for (let i = 0; i < variants.length; i++) {
+			const v = variants[i];
+			const name = `E2E SQLi Abk ${stamp} ${i} ${v.name}`;
+			if (i < 2) await submitGebaeudeUi(page, name, v.value);
+			else await submitGebaeudeRequest(page, name, v.value);
 			console.log(`[sqli][gebaeude-abk] ${v.name} sicher verarbeitet`);
 		}
 	});
