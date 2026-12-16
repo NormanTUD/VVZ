@@ -69,11 +69,21 @@ async function saveFailureArtifacts(page, testInfo, label) {
 		const content = await page.content();
 		if (content.length <= 3 * 1024 * 1024) fs.writeFileSync(htmlPath, content);
 	} catch (e) {}
+	let specFile = '';
+	if (testInfo && testInfo.file) {
+		try {
+			specFile = path.relative(path.resolve(__dirname, 'specs'), path.resolve(testInfo.file)).replace(/\\/g, '/');
+		} catch (e) {
+			specFile = String(testInfo.file);
+		}
+	}
 	const meta = {
 		time: new Date().toISOString(),
 		title: testInfo ? testInfo.title : (label || 'global-setup'),
 		file: testInfo ? testInfo.file : '',
+		specFile,
 		line: testInfo ? testInfo.line : '',
+		scope: process.env.E2E_SCOPE || 'all',
 		status: testInfo ? testInfo.status : 'failed',
 		url,
 		pageTitle: title,
@@ -86,6 +96,21 @@ async function saveFailureArtifacts(page, testInfo, label) {
 	};
 	fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
 	fs.writeFileSync(latestMeta, JSON.stringify(meta, null, 2));
+	if (testInfo) {
+		const resume = {
+			time: meta.time,
+			scope: meta.scope,
+			specFile,
+			title: meta.title,
+			line: meta.line,
+			url,
+			pageTitle: title
+		};
+		const root = path.resolve(dir, '..');
+		fs.mkdirSync(root, { recursive: true });
+		fs.writeFileSync(path.join(root, 'last-failed-test.json'), JSON.stringify(resume, null, 2));
+		fs.writeFileSync(path.join(dir, 'last-failed-test.json'), JSON.stringify(resume, null, 2));
+	}
 	try {
 		if (testInfo && testInfo.attach) {
 			await testInfo.attach('failure-screenshot', { path: pngPath, contentType: 'image/png' });

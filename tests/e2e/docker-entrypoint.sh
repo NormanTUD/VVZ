@@ -37,6 +37,14 @@ mysqli_query($dbh, "CREATE DATABASE IF NOT EXISTS startpage");
 '
 XDEBUG_MODE=off php /var/www/html/tests/e2e/seed_fake_uni.php >/tmp/seed.log 2>&1 || { cat /tmp/seed.log; exit 1; }
 cat /tmp/seed.log
+if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ] && [ -f /out/resume-db.sql ]; then
+	echo "[Resume] Stelle DB-Zustand aus vorherigem Lauf wieder her..."
+	if MYSQL_PWD=rootpw mariadb --socket=/run/mysqld/mysqld.sock -uroot < /out/resume-db.sql; then
+		echo "[Resume] DB-Zustand wiederhergestellt."
+	else
+		echo "[Resume] WARNUNG: DB-Zustand konnte nicht wiederhergestellt werden; nutze frischen Seed."
+	fi
+fi
 
 export VVZ_E2E_MODE=1
 export VVZ_E2E_COVERAGE_DIR=/var/www/html/e2e-artifacts/php-coverage
@@ -110,8 +118,42 @@ for i in $(seq 1 60); do
 done
 
 cd /var/www/html/tests/e2e
+PLAY_ARGS=("$@")
+if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
+	RESUME_FILE="${E2E_RESUME_FILE:-/out/last-failed-test.json}"
+	if [ ! -f "$RESUME_FILE" ]; then
+		echo "FEHLER: Fortsetzungsdatei fehlt: $RESUME_FILE" >&2
+		exit 2
+	fi
+	RESUME_SPEC="$(node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(String(j.specFile||""));' "$RESUME_FILE")"
+	RESUME_TITLE="$(node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(String(j.title||""));' "$RESUME_FILE")"
+	if [ -z "$RESUME_SPEC" ]; then
+		echo "FEHLER: Fortsetzungsdatei enthält keine specFile: $RESUME_FILE" >&2
+		exit 2
+	fi
+	case "${E2E_SCOPE:-all}" in
+		backend) SPEC_ROOT="specs/backend" ;;
+		frontend) SPEC_ROOT="specs/frontend" ;;
+		*) SPEC_ROOT="specs" ;;
+	esac
+	mapfile -t ALL_SPECS < <(find "$SPEC_ROOT" -type f -name '*.spec.js' | LC_ALL=C sort)
+	RESUME_FILES=()
+	FOUND=0
+	for spec in "${ALL_SPECS[@]}"; do
+		if [ "$FOUND" = "1" ] || [ "$spec" = "$SPEC_ROOT/$RESUME_SPEC" ] || [[ "$spec" == *"/$RESUME_SPEC" ]]; then
+			FOUND=1
+			RESUME_FILES+=("$spec")
+		fi
+	done
+	if [ "${#RESUME_FILES[@]}" -eq 0 ]; then
+		echo "FEHLER: Spec $RESUME_SPEC nicht im Bereich ${E2E_SCOPE:-all} gefunden." >&2
+		exit 2
+	fi
+	echo "[Resume] Setze fort ab ${RESUME_SPEC} (${#RESUME_FILES[@]} Spec-Dateien, inkl. fehlgeschlagenem Test: ${RESUME_TITLE})"
+	PLAY_ARGS+=("${RESUME_FILES[@]}")
+fi
 set +e
-npx playwright test "$@"
+npx playwright test "${PLAY_ARGS[@]}"
 STATUS=$?
 set -e
 
@@ -125,6 +167,10 @@ if [ "$STATUS" -ne 0 ]; then
 	if [ "${E2E_HEADED:-0}" = "1" ]; then
 		echo "--- VNC/TigerVNC logs ---"
 		tail -40 /tmp/tigervnc.log /tmp/websockify.log 2>/dev/null || true
+	fi
+	DUMP_BIN="$(command -v mariadb-dump || command -v mysqldump || true)"
+	if [ -n "$DUMP_BIN" ]; then
+		MYSQL_PWD=rootpw "$DUMP_BIN" --socket=/run/mysqld/mysqld.sock -uroot --databases vvz_global db_vvz_fakeuni startpage > /var/www/html/e2e-artifacts/resume-db.sql 2>/tmp/resume-db-dump.log || { echo "[Resume] WARNUNG: DB-Dump fehlgeschlagen"; cat /tmp/resume-db-dump.log || true; }
 	fi
 	if [ -d /out ]; then
 		mkdir -p /out
@@ -147,7 +193,9 @@ php /var/www/html/tests/coverage/report.php \
 
 if [ -f /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md ]; then cat /var/www/html/e2e-artifacts/e2e-php-coverage-summary.md; fi
 
+rm -f /var/www/html/e2e-artifacts/last-failed-test.json /var/www/html/e2e-artifacts/failure-screenshots/last-failed-test.json /var/www/html/e2e-artifacts/resume-db.sql
 if [ -d /out ]; then
+	rm -f /out/last-failed-test.json /out/failure-screenshots/last-failed-test.json /out/resume-db.sql
 	mkdir -p /out
 	cp -r /var/www/html/e2e-artifacts/. /out/
 fi
