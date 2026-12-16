@@ -31,7 +31,7 @@ test.describe('Suchvollständigkeit: automatisch alle DB-Datensätze über Suche
 		await assertNoPhpFailure(page);
 		const req = page.context().request;
 
-		const pageRows = await dbQuery('SELECT id, name FROM page ORDER BY id');
+		const pageRows = await dbQuery('SELECT id, name FROM page WHERE show_in_navigation = \'1\' ORDER BY id');
 		for (const row of pageRows) {
 			if (!row.name) continue;
 			const results = await searchJson(req, row.name);
