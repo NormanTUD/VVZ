@@ -5736,6 +5736,13 @@ INSERT INTO
 
 	function update_page_info ($id, $info) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
+		eval(check_values(
+			[
+				array("table" => "page_info", "col" => "page_id", "name" => "Seiten-ID"),
+				array("table" => "page_info", "col" => "info", "name" => "Seiteninfo"),
+			]
+		));
+		if($id === null || $info === null) { return; }
 		$query = 'INSERT INTO `page_info` (`page_id`, `info`) VALUES ('.esc($id).', '.esc($info).') ON DUPLICATE KEY UPDATE `info` = '.esc($info);
 		return simple_query_success_fail_message($query, 'Die Seiteninfo wurde erfolgreich geändert.', null, 'Die Seiteninfo konnte nicht geändert werden oder es waren keine Änderungen notwendig.');
 	}
