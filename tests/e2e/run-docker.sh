@@ -11,6 +11,8 @@ ONLY_FAILED=0
 KEEP_OPEN=0
 CHANGED=0
 CHANGED_BASE="${E2E_CHANGED_BASE:-}"
+MAX_INJECTION_REQUESTS="${E2E_MAX_INJECTION_REQUESTS:-}"
+MAX_INJECTION_PARAMS="${E2E_MAX_INJECTION_PARAMS:-}"
 FORCE_BUILD=0
 PLAY_ARGS=()
 BUILD_ARGS=()
@@ -26,6 +28,8 @@ for arg in "$@"; do
 		--keep-open) KEEP_OPEN=1 ;;
 		--changed|--relevant|--only-changed) CHANGED=1 ;;
 		--changed-base=*) CHANGED_BASE="${arg#*=}"; CHANGED=1 ;;
+		--max-injection-requests=*|--max_injection_requests=*|--max-injection-reqs=*|--max_injection_reqs=*|--max_nr_of_injection_requests=*|--max-nr-of-injection-requests=*) MAX_INJECTION_REQUESTS="${arg#*=}" ;;
+		--max-injection-params=*|--max_injection_params=*|--max_nr_of_injection_params=*|--max-nr-of-injection-params=*) MAX_INJECTION_PARAMS="${arg#*=}" ;;
 		--rebuild) FORCE_BUILD=1 ;;
 		--no-cache) BUILD_ARGS+=("--no-cache"); FORCE_BUILD=1 ;;
 		*) PLAY_ARGS+=("$arg") ;;
@@ -96,7 +100,9 @@ fi
 if [ -t 0 ] && [ -t 1 ]; then
 	RUN_ARGS+=(-it)
 fi
-for v in E2E_TLS_HOST E2E_TLS_PORT E2E_TLS_TIMEOUT E2E_TLS_REQUIRED E2E_SKIP_TLS_EXTERNAL; do
+if [ -n "$MAX_INJECTION_REQUESTS" ]; then RUN_ARGS+=(-e "E2E_MAX_INJECTION_REQUESTS=$MAX_INJECTION_REQUESTS"); fi
+if [ -n "$MAX_INJECTION_PARAMS" ]; then RUN_ARGS+=(-e "E2E_MAX_INJECTION_PARAMS=$MAX_INJECTION_PARAMS"); fi
+for v in E2E_TLS_HOST E2E_TLS_PORT E2E_TLS_TIMEOUT E2E_TLS_REQUIRED E2E_SKIP_TLS_EXTERNAL E2E_INJECTION_CONCURRENCY E2E_INJECTION_SAMPLES_PER_GROUP; do
 	if [ -n "${!v:-}" ]; then RUN_ARGS+=(-e "$v=${!v}"); fi
 done
 if [ "$HEADED" = "1" ]; then
