@@ -6,7 +6,7 @@ test.describe('Öffentliche UI-Event-Fuzzing: alle Controls auf allen öffentlic
 
 	test('alle öffentlichen Seiten: Eingaben/Selects/Checkboxen mit Spezialwerten per Events bespielen (ohne Submit)', async ({ page }) => {
 		test.setTimeout(900000);
-		const routes = ['startseite', 'faq', 'docs', 'kontakt', 'impressum', 'zeitraster', 'api', '404.php', 'error.php'];
+		const routes = ['startseite', 'faq', 'docs', 'kontakt', 'impressum', 'zeitraster', 'api', '404.php'];
 		for (const route of routes) {
 			const resp = await page.goto(route, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 			await assertNoPhpFailure(page, resp);

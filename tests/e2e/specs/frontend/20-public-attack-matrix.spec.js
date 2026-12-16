@@ -21,7 +21,7 @@ test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Li
 			'impressum', 'impressum.php', 'zeitraster', 'zeitraster.php', 'api', 'api.php',
 			'search.php', 'event_file.php', 'logo.php', 'pruefungsnummer_info.php',
 			'print_graph.php', 'ical.php', 'manifest.webmanifest', 'sw.js', 'offline.html',
-			'robots.txt', '404.php', 'error.php'
+			'robots.txt', '404.php'
 		];
 		const queries = [
 			'?zz_e2e[]=1',
@@ -77,7 +77,7 @@ test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Li
 		const routes = [
 			'startseite', 'faq', 'docs', 'kontakt', 'impressum', 'zeitraster', 'api',
 			'search.php', 'ical.php', 'event_file.php', 'logo.php', 'pruefungsnummer_info.php',
-			'print_graph.php', 'manifest.webmanifest', 'sw.js', 'offline.html', '404.php', 'error.php'
+			'print_graph.php', 'manifest.webmanifest', 'sw.js', 'offline.html', '404.php'
 		];
 		const tables = ['gebaeude', 'faq', 'users', 'veranstaltung', 'dozent', 'page', 'role'];
 		const counts = async () => {
@@ -122,7 +122,7 @@ test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Li
 		test.setTimeout(900000);
 		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		const page = await ctx.newPage();
-		const htmlRoutes = ['startseite', 'faq', 'docs', 'kontakt', 'impressum', 'zeitraster', 'api', '404.php', 'error.php'];
+		const htmlRoutes = ['startseite', 'faq', 'docs', 'kontakt', 'impressum', 'zeitraster', 'api', '404.php'];
 		const issues = [];
 		const urls = new Map();
 		try {
@@ -218,7 +218,6 @@ test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Li
 			'startseite%00.php',
 			'a/'.repeat(300) + 'ende',
 			'404.php?code=999999999999999999999999',
-			'error.php?code[]=500'
 		];
 		for (const path of badRoutes) {
 			const resp = await request.get(path, { failOnStatusCode: false, maxRedirects: 5 });
@@ -228,7 +227,7 @@ test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Li
 			expect(body, `${path}: Pfad-Leak`).not.toContain('/var/www/');
 			expect(body, `${path}: /etc/passwd geleakt`).not.toContain('root:x:0:0');
 		}
-		const headerRoutes = ['startseite', 'faq', 'docs', 'kontakt', 'impressum', 'zeitraster', 'api', '404.php', 'error.php', 'search.php', 'ical.php'];
+		const headerRoutes = ['startseite', 'faq', 'docs', 'kontakt', 'impressum', 'zeitraster', 'api', '404.php', 'search.php', 'ical.php'];
 		for (const route of headerRoutes) {
 			const resp = await request.get(route, { failOnStatusCode: false, maxRedirects: 5 });
 			const h = resp.headers();

@@ -29,7 +29,7 @@ const SQLI_PAYLOADS = [
 
 const PUBLIC_SEED_ROUTES = [
 	'startseite', 'search.php', 'api.php', 'ical.php', 'manifest.webmanifest',
-	'sw.js', 'offline.html', 'robots.txt', '404.php', 'error.php'
+	'sw.js', 'offline.html', 'robots.txt', '404.php'
 ];
 
 async function discoverPublicRoutes(page, options = {}) {

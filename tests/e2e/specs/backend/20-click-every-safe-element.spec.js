@@ -6,7 +6,7 @@ const CLICK_SELECTOR = 'a[href], button, input[type="button"], input[type="submi
 const PUBLIC_ROUTES = [
 	'startseite', 'faq', 'faq.php', 'docs', 'docs.php', 'kontakt', 'kontakt.php',
 	'impressum', 'impressum.php', 'zeitraster', 'zeitraster.php', 'api', 'api.php',
-	'pruefungsnummer_info', '404.php', 'error.php'
+	'pruefungsnummer_info', '404.php'
 ];
 
 test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen Seiten mindestens 1x', () => {

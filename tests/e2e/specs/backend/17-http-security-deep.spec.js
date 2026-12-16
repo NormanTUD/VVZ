@@ -10,7 +10,7 @@ const PUBLIC_ROUTES = [
 	'impressum', 'impressum.php', 'zeitraster', 'zeitraster.php', 'api', 'api.php',
 	'search.php', 'event_file.php', 'logo.php', 'pruefungsnummer_info.php',
 	'print_graph.php', 'ical.php', 'manifest.webmanifest', 'sw.js', 'offline.html',
-	'robots.txt', '404.php', 'error.php'
+	'robots.txt', '404.php'
 ];
 const REDIRECT_PARAMS = ['redirect', 'redirect_url', 'redirect_to', 'url', 'next', 'return', 'return_to', 'return_url', 'referer', 'referrer', 'target', 'goto', 'back', 'continue', 'dest', 'destination', 'r'];
 

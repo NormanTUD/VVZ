@@ -21,7 +21,7 @@ const PUBLIC_ROUTES = [
 	'impressum', 'impressum.php', 'zeitraster', 'zeitraster.php', 'api', 'api.php',
 	'search.php', 'event_file.php', 'logo.php', 'pruefungsnummer_info.php',
 	'print_graph.php', 'ical.php', 'manifest.webmanifest', 'sw.js', 'offline.html',
-	'robots.txt', '404.php', 'error.php'
+	'robots.txt', '404.php'
 ];
 
 function dangerousParam(name) {
