@@ -13,6 +13,14 @@ function autosubmit_extract_feedback (html) {
 	return { title: 'Gespeichert', message: cleaned || fallback || '' };
 }
 
+var autosubmit_submit_intent_at = 0;
+$(document).on('mousedown touchstart', 'input[type="submit"], input[type="button"], button, a', function () {
+	autosubmit_submit_intent_at = Date.now();
+});
+$(document).on('keydown', 'input:not([type="button"]):not([type="submit"])', function (e) {
+	if (e.key === 'Enter' || e.keyCode === 13) autosubmit_submit_intent_at = Date.now();
+});
+
 function autosubmit (identifier=".form_autosubmit, :input") {
 	$(identifier).each(function (index) {
 		if(!$(this).attr('noautosubmit')) {
@@ -23,6 +31,9 @@ function autosubmit (identifier=".form_autosubmit, :input") {
 				var active = document.activeElement;
 				var activeType = active && active.tagName ? (active.getAttribute('type') || active.tagName).toLowerCase() : '';
 				if (active && active !== this && (activeType === 'submit' || activeType === 'button')) {
+					return;
+				}
+				if (Date.now() - autosubmit_submit_intent_at < 1000) {
 					return;
 				}
 				var loc = window.location.pathname;
