@@ -6,6 +6,19 @@
 
 	include_once("mysql.php");
 
+	function get_session_cookie_path () {
+		$uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : (isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/');
+		$path = parse_url($uri, PHP_URL_PATH);
+		if(!$path) {
+			$path = '/';
+		}
+		if(preg_match('#^(/v/[a-z0-9_-]+)(?:/|$)#i', $path, $matches)) {
+			return $matches[1].'/';
+		}
+		$directory = rtrim(str_replace('\\', '/', dirname($path)), '/');
+		return $directory === '' ? '/' : $directory.'/';
+	}
+
 	function set_session_id ($user_id) {
 		//delete_old_session_ids($GLOBALS['logged_in_user_id']);
 		$session_id = generate_random_string(128);
@@ -13,11 +26,18 @@
 			$query = 'INSERT IGNORE INTO `session_ids` (`session_id`, `user_id`) VALUES ('.esc($session_id).', '.esc($user_id).')';
 			rquery($query);
 
-			$cookie_options = array('expires' => time() + (7 * 86400), 'path' => '/', 'httponly' => true, 'samesite' => 'Lax');
+			$cookie_path = get_session_cookie_path();
+			$cookie_options = array('expires' => time() + (7 * 86400), 'path' => $cookie_path, 'httponly' => true, 'samesite' => 'Lax');
 			if(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
 				$cookie_options['secure'] = true;
 			}
 			setcookie($GLOBALS["cookie_hash"].'_session_id', $session_id, $cookie_options);
+			if($cookie_path !== '/') {
+				$legacy_options = $cookie_options;
+				$legacy_options['expires'] = time() - 3600;
+				$legacy_options['path'] = '/';
+				setcookie($GLOBALS["cookie_hash"].'_session_id', '', $legacy_options);
+			}
 
 			$query = 'SELECT `user_id`, `username`, `dozent_id`, `institut_id`, `accepted_public_data` FROM `view_user_session_id` WHERE `user_id` = '.esc($user_id);
 			$result = rquery($query);

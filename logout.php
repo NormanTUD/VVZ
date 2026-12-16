@@ -19,11 +19,17 @@
 		}
 	}
 
-	$cookie_options = array('expires' => time() - 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax');
+	$cookie_path = get_session_cookie_path();
+	$cookie_options = array('expires' => time() - 3600, 'path' => $cookie_path, 'httponly' => true, 'samesite' => 'Lax');
 	if(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
 		$cookie_options['secure'] = true;
 	}
 	setcookie($GLOBALS["cookie_hash"].'_session_id', '', $cookie_options);
+	if($cookie_path !== '/') {
+		$legacy_options = $cookie_options;
+		$legacy_options['path'] = '/';
+		setcookie($GLOBALS["cookie_hash"].'_session_id', '', $legacy_options);
+	}
 	
 	$request_path = str_replace(array("\r", "\n"), '', $_SERVER['REQUEST_URI'] ?? '/');
 	$dir = str_replace('\\', '/', dirname($request_path));
