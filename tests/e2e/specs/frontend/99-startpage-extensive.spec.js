@@ -81,8 +81,14 @@ test.describe('Startseite: ausführlicher Abschluss-Test (öffentlich)', () => {
 			stunde: evMeta.stunde || ''
 		});
 		expect(filtered, 'Gefilterte Startseite zeigt Veranstaltung nicht').toContain(ev.name);
+		const detailsToggle = page.locator(`#toggle_details_${Number(ev.id)}`).first();
+		if (await detailsToggle.count()) {
+			await detailsToggle.click();
+			await page.waitForTimeout(150);
+			filtered = await page.locator('body').innerText();
+		}
 		const asDate = evMeta.erster_termin ? String(evMeta.erster_termin).split('-').reverse().join('.') : '';
-		if (asDate) expect(filtered).toContain(asDate);
+		if (asDate) expect(filtered, `Erster Termin ${asDate} fehlt in den geöffneten Veranstaltungsdetails`).toContain(asDate);
 		expect(filtered).toContain('Dozent');
 		expect(filtered).not.toMatch(/Fatal error|Warning:|Undefined array key|SQL syntax|mysqli_sql_exception/i);
 
