@@ -158,7 +158,7 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 			for (const fv of forgedValues) {
 				const ctxF = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 				contexts.push(ctxF);
-				await ctxF.addCookies([{ name: cA.name, value: fv, url: baseURL }]);
+				await ctxF.addCookies([{ name: cA.name, value: encodeURIComponent(fv), url: baseURL }]);
 				const pf = await ctxF.newPage();
 				await pf.goto('admin', { waitUntil: 'domcontentloaded' });
 				await assertNoPhpFailure(pf);
