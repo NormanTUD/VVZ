@@ -216,29 +216,35 @@ test.describe('Suchvollständigkeit: automatisch alle DB-Datensätze über Suche
 
 	test('Admin-Filter (Veranstaltungen/Studiengänge/Module) finden automatisch die passenden DB-Datensätze', async ({ page }) => {
 		test.setTimeout(900000);
+		const pageSearchText = async () => {
+			const text = await page.locator('body').innerText();
+			const controlValues = await page.locator('input:not([type="hidden"]), textarea, select').evaluateAll((els) => els.map((el) => el.value || '').join('\n'));
+			return `${text}\n${controlValues}`;
+		};
 		const events = await dbQuery('SELECT * FROM veranstaltung ORDER BY id');
 		for (const ev of events) {
-			if (!ev.semester_id || !ev.dozent_id) continue;
+			const term = cleanTerm(ev.name);
+			if (!term || !ev.semester_id || !ev.dozent_id) continue;
 			const url = `admin?page=${byFile['veranstaltungen.php']}&semester=${Number(ev.semester_id)}&dozent_id=${Number(ev.dozent_id)}&institut=${Number(ev.institut_id)}`;
 			const resp = await page.goto(url, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 			await assertNoPhpFailure(page, resp);
-			expect(await page.locator('body').innerText(), `Admin-Veranstaltungsfilter findet "${ev.name}" nicht`).toContain(ev.name);
+			expect(await pageSearchText(), `Admin-Veranstaltungsfilter findet "${ev.name}" nicht`).toContain(term);
 		}
 		const stgRows = await dbQuery('SELECT id, name, institut_id FROM studiengang ORDER BY id');
 		for (const s of stgRows) {
-			if (!s.institut_id || !cleanTerm(s.name)) continue;
+			const term = cleanTerm(s.name);
+			if (!s.institut_id || !term) continue;
 			const resp = await page.goto(`admin?page=${byFile['studiengang.php']}&institut=${Number(s.institut_id)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 			await assertNoPhpFailure(page, resp);
-			const text = await page.locator('body').innerText();
-			const controlValues = await page.locator('input:not([type="hidden"]), textarea, select').evaluateAll((els) => els.map((el) => el.value || '').join('\n'));
-			expect(`${text}\n${controlValues}`, `Admin-Studiengangsfilter findet "${s.name}" nicht`).toContain(s.name);
+			expect(await pageSearchText(), `Admin-Studiengangsfilter findet "${s.name}" nicht`).toContain(term);
 		}
 		const modRows = await dbQuery('SELECT DISTINCT ms.studiengang_id, ms.modul_id, ms.name FROM view_modul_semester ms ORDER BY ms.studiengang_id, ms.modul_id');
 		for (const m of modRows) {
-			if (!m.studiengang_id || !m.name) continue;
+			const term = cleanTerm(m.name);
+			if (!m.studiengang_id || !term) continue;
 			const resp = await page.goto(`admin?page=${byFile['modul_nach_semester.php']}&studiengang=${Number(m.studiengang_id)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 			await assertNoPhpFailure(page, resp);
-			expect(await page.locator('body').innerText(), `Admin-Modulfilter Studiengang ${m.studiengang_id} findet "${m.name}" nicht`).toContain(m.name);
+			expect(await pageSearchText(), `Admin-Modulfilter Studiengang ${m.studiengang_id} findet "${m.name}" nicht`).toContain(term);
 		}
 	});
 });

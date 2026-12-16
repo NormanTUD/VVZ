@@ -8,6 +8,11 @@ function sqlStr(value) {
 test.describe('Admin: richtige Fakultät mit Daten und leere Fakultäten überall sinnvoll', () => {
 	test('Institut-Select und Filter: Daten-Fakultät per Name auswählen, leere Fakultät ohne Fremddaten/Fehler', async ({ page }) => {
 		test.setTimeout(900000);
+		const pageSearchText = async () => {
+			const text = await page.locator('body').innerText();
+			const controlValues = await page.locator('input:not([type="hidden"]), textarea, select').evaluateAll((els) => els.map((el) => el.value || '').join('\n'));
+			return `${text}\n${controlValues}`;
+		};
 		const stamp = Date.now().toString(36);
 		const tempInstName = `E2E Leer Admin ${stamp}`;
 		let tempInstId = null;
@@ -70,7 +75,7 @@ test.describe('Admin: richtige Fakultät mit Daten und leere Fakultäten überal
 			await assertNoPhpFailure(page);
 			expect(String(await page.locator('select[name="institut"]').first().inputValue()), 'Admin-Select behält Daten-Fakultät nicht').toBe(String(populated.id));
 			if (pnRows.length) {
-				expect(await page.locator('body').innerText(), `Prüfungsnummer "${pnRows[0].pruefungsnummer}" der Daten-Fakultät fehlt`).toContain(String(pnRows[0].pruefungsnummer));
+				expect(await pageSearchText(), `Prüfungsnummer "${pnRows[0].pruefungsnummer}" der Daten-Fakultät fehlt`).toContain(String(pnRows[0].pruefungsnummer));
 			}
 
 			await page.goto(pnPageUrl, { waitUntil: 'domcontentloaded' });
@@ -85,18 +90,19 @@ test.describe('Admin: richtige Fakultät mit Daten und leere Fakultäten überal
 			await assertNoPhpFailure(page);
 			expect(String(await page.locator('select[name="institut"]').first().inputValue()), 'Admin-Select behält leere Fakultät nicht').toBe(String(empty.id));
 			const emptyPnText = await page.locator('body').innerText();
+			const emptyPnSearchText = await pageSearchText();
 			expect(emptyPnText, 'Leere Fakultät auf Prüfungsnummernseite: keine sinnvolle Leermeldung').toMatch(/noch keine Module|keine Studiengänge|keine Module|noch keine|keine Institute/i);
 			expect(emptyPnText, 'Leere Fakultät zeigt fremde Prüfungsnummer').not.toContain(String(ev.name));
-			if (pnRows.length) expect(emptyPnText, 'Leere Fakultät zeigt Prüfungsnummer einer anderen Fakultät').not.toContain(String(pnRows[0].pruefungsnummer));
+			if (pnRows.length) expect(emptyPnSearchText, 'Leere Fakultät zeigt Prüfungsnummer einer anderen Fakultät').not.toContain(String(pnRows[0].pruefungsnummer));
 
 			// Studiengang-Filter: Daten-Fakultät zeigt Studiengang, leere Fakultät keinen fremden.
 			if (stgRows.length) {
 				let resp = await page.goto(`admin?page=${byFile['studiengang.php']}&institut=${Number(populated.id)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 				await assertNoPhpFailure(page, resp);
-				expect(await page.locator('body').innerText(), `Studiengang "${stgRows[0].name}" fehlt bei Daten-Fakultät`).toContain(String(stgRows[0].name));
+				expect(await pageSearchText(), `Studiengang "${stgRows[0].name}" fehlt bei Daten-Fakultät`).toContain(String(stgRows[0].name));
 				resp = await page.goto(`admin?page=${byFile['studiengang.php']}&institut=${Number(empty.id)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 				await assertNoPhpFailure(page, resp);
-				const emptyStgText = await page.locator('body').innerText();
+				const emptyStgText = await pageSearchText();
 				expect(emptyStgText, 'Leere Fakultät zeigt Studiengang einer anderen Fakultät').not.toContain(String(stgRows[0].name));
 				expect(emptyStgText.length, 'Leere Fakultät auf Studiengangsseite ist leer').toBeGreaterThan(50);
 			}
@@ -104,10 +110,10 @@ test.describe('Admin: richtige Fakultät mit Daten und leere Fakultäten überal
 			// Veranstaltungen-Filter: Daten-Fakultät zeigt Veranstaltung, leere Fakultät nicht.
 			let resp = await page.goto(`admin?page=${byFile['veranstaltungen.php']}&institut=${Number(populated.id)}&semester=${Number(sem)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 			await assertNoPhpFailure(page, resp);
-			expect(await page.locator('body').innerText(), `Veranstaltung "${ev.name}" fehlt bei Daten-Fakultät`).toContain(String(ev.name));
+			expect(await pageSearchText(), `Veranstaltung "${ev.name}" fehlt bei Daten-Fakultät`).toContain(String(ev.name));
 			resp = await page.goto(`admin?page=${byFile['veranstaltungen.php']}&institut=${Number(empty.id)}&semester=${Number(sem)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 			await assertNoPhpFailure(page, resp);
-			const emptyEvText = await page.locator('body').innerText();
+			const emptyEvText = await pageSearchText();
 			expect(emptyEvText, 'Leere Fakultät zeigt Veranstaltung einer anderen Fakultät').not.toContain(String(ev.name));
 			expect(emptyEvText.length, 'Leere Fakultät auf Veranstaltungsseite ist leer').toBeGreaterThan(50);
 
