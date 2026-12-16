@@ -46,7 +46,7 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 	Xvfb :99 -screen 0 1600x1100x24 -ac >/tmp/xvfb.log 2>&1 &
 	sleep 1
 	x11vnc -display :99 -forever -shared -nopw -listen 127.0.0.1 -rfbport 5900 >/tmp/x11vnc.log 2>&1 &
-	websockify --web /usr/share/novnc 6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
+	websockify --web /usr/share/novnc 0.0.0.0:6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
 	echo "Headed browser view: http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=1&resize=scale"
 	for i in $(seq 1 20); do
 		if curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1; then break; fi
@@ -95,7 +95,7 @@ if [ "$STATUS" -ne 0 ]; then
 	fi
 fi
 if [ "${E2E_HEADED:-0}" = "1" ]; then
-	HOLD="${E2E_HOLD_SECONDS:-10}"
+	HOLD="${E2E_HOLD_SECONDS:-30}"
 	if [ "$HOLD" != "0" ]; then
 		echo "Headed browser bleibt noch ${HOLD}s unter http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=1&resize=scale sichtbar..."
 		sleep "$HOLD"

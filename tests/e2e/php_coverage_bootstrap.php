@@ -1,4 +1,10 @@
 <?php
+$vvz_e2e_mode = getenv('VVZ_E2E_MODE');
+if (!$vvz_e2e_mode && isset($_SERVER['VVZ_E2E_MODE'])) $vvz_e2e_mode = $_SERVER['VVZ_E2E_MODE'];
+if ($vvz_e2e_mode === '1') {
+	$vvz_e2e_urlname = getenv('VVZ_E2E_URLNAME') ?: (isset($_SERVER['VVZ_E2E_URLNAME']) ? $_SERVER['VVZ_E2E_URLNAME'] : 'fakeuni');
+	$_SERVER['REDIRECT_URL'] = '/v/' . preg_replace('/[^a-z0-9_-]/i', '', $vvz_e2e_urlname) . '/';
+}
 $vvz_e2e_cov_dir = getenv('VVZ_E2E_COVERAGE_DIR');
 if (!$vvz_e2e_cov_dir && isset($_SERVER['VVZ_E2E_COVERAGE_DIR'])) $vvz_e2e_cov_dir = $_SERVER['VVZ_E2E_COVERAGE_DIR'];
 if (PHP_SAPI === 'cli' || !$vvz_e2e_cov_dir || !extension_loaded('xdebug') || !function_exists('xdebug_start_code_coverage')) {

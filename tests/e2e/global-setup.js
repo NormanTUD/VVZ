@@ -5,7 +5,9 @@ const { meta, login } = require('./helpers');
 
 module.exports = async function globalSetup() {
 	const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/';
-	const browser = await chromium.launch({ headless: process.env.E2E_HEADED !== '1' });
+	const headed = process.env.E2E_HEADED === '1';
+	const slowMo = Number(process.env.E2E_SLOW_MO || (headed ? 250 : 0));
+	const browser = await chromium.launch({ headless: !headed, slowMo });
 	const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 1000 } });
 	const page = await context.newPage();
 	await login(page);
