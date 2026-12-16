@@ -15,7 +15,7 @@
 <?php
 			include_once('hinweise.php');
 			if($GLOBALS['user_role_id'] == 1) {
-				$this_institut = get_get('institut');
+				$this_institut = get_get_scalar('institut');
 				if(!preg_match('/^\d+$/', $this_institut ?? "") && strlen($this_institut ?? "")) {
 					$this_institut = 1;
 				}
@@ -24,14 +24,14 @@
 			}
 
 			if(count($semester)) {
-				$this_semester = get_get('semester') ? get_get('semester') : get_current_semester_id();
+				$this_semester = get_get_scalar('semester'); if($this_semester === null || $this_semester === '') { $this_semester = get_current_semester_id(); }
 
 				if(preg_match('/^\d+$/', $GLOBALS['user_institut_id']) && count($institute) >= 2 && $GLOBALS['user_role_id'] == 1) {
 ?>
 					<form class="form" method="get">
 						<input type="hidden" value="<?php print $GLOBALS['this_page_number']; ?>" name="page" />
 						<input type="hidden" value="<?php print $GLOBALS['user_institut_id']; ?>" name="institut" />
-						<input type="hidden" value="<?php print htmlentities(get_get('semester') ?? ""); ?>" name="semester" />
+						<input type="hidden" value="<?php print htmlentities(get_get_scalar('semester') ?? ""); ?>" name="semester" />
 						<input type="submit" value="Nur die Daten meines Institutes anzeigen" />
 					</form>
 <?php
@@ -41,7 +41,7 @@
 <?php
 					if($GLOBALS['user_role_id'] == 1) {
 ?>
-						Für welches Institut soll die Raumplanung angezeigt werden? <?php print create_select($institute, get_get('institut'), 'institut', 1, 1); ?>
+						Für welches Institut soll die Raumplanung angezeigt werden? <?php print create_select($institute, get_get_scalar('institut'), 'institut', 1, 1); ?>
 <?php
 					}
 ?>
