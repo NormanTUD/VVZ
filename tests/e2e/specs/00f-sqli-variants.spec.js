@@ -24,7 +24,7 @@ async function submitGebaeude(page, name, abk) {
 }
 
 test.describe('SQL-Injection-Varianten mit einfachen/doppelten Anführungszeichen', () => {
-	test('alle Payloads in Textfeld inkl. ", \\', Kommentaren und UNION', async ({ page }) => {
+	test('alle Payloads in Textfeld inkl. doppelten Anfuehrungszeichen, Backslash, Kommentaren und UNION', async ({ page }) => {
 		test.setTimeout(300000);
 		const stamp = Date.now().toString(36);
 		for (let i = 0; i < SQLI_PAYLOADS.length; i++) {
