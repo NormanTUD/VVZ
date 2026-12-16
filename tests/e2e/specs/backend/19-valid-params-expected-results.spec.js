@@ -33,7 +33,7 @@ test.describe('Valide Parameter: erwartete Daten aus DB/API/Seite müssen wirkli
 			{ url: `startseite?alle_pruefungsnummern=1&semester=${sem.id}&institut=${instId}`, expect: [pn.pruefungsnummer], label: 'alle_pruefungsnummern=1' },
 			{ url: `startseite?veranstaltung=${ev.id}`, expect: [ev.name, dozent.last_name], label: 'veranstaltung=Detail' },
 			{ url: 'startseite?stundenplan_to_be_created=1', expect: [/keine Veranstaltungen ausgewählt/i], label: 'stundenplan_to_be_created ohne Auswahl' },
-			{ url: `startseite?studiengang=${stg.id}&semester=${sem.id}&create_stundenplan=1&chosen_semester=${sem.id}`, expect: [ev.name], label: 'create_stundenplan=1 mit Studiengang/Semester' },
+			{ url: `startseite?studiengang=${stg.id}&semester=${sem.id}&create_stundenplan=1&chosen_semester=${sem.id}`, expect: [modul.name, 'Folgende Module'], label: 'create_stundenplan=1 mit Studiengang/Semester' },
 			{ url: `pruefungsnummer_info?id=${pn.id}`, expect: [pn.pruefungsnummer], label: 'pruefungsnummer_info?id' },
 			{ url: `pruefungsnummer_info?pruefungsnummer_id=${pn.id}`, expect: [pn.pruefungsnummer], label: 'pruefungsnummer_info?pruefungsnummer_id' },
 			{ url: 'docs?id=0', expect: ['Anmeldung zu einer nicht online ausgeschriebenen Prüfung'], label: 'docs?id=gültiges Dokument' }

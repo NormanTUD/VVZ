@@ -13,6 +13,7 @@ CHANGED=0
 CHANGED_BASE="${E2E_CHANGED_BASE:-}"
 MAX_INJECTION_REQUESTS="${E2E_MAX_INJECTION_REQUESTS:-}"
 MAX_INJECTION_PARAMS="${E2E_MAX_INJECTION_PARAMS:-}"
+COMPLETE="${E2E_COMPLETE:-0}"
 FORCE_BUILD=0
 HELP=0
 PLAY_ARGS=()
@@ -30,6 +31,7 @@ Optionen:
   --backend                     Nur Backend-Specs (Admin/DB/Sicherheit) ausführen
   --frontend                    Nur Frontend-Specs (Startseite/öffentliche Seiten) ausführen
   --ci                          Playwright-CI-Modus (kein interaktives Verhalten)
+  --complete                    Auch langsame/aufwändige Complete-Specs ausführen (Standard: nur schnelle Specs)
   --continue_from_failed        Ab dem zuletzt fehlgeschlagenen Test fortsetzen
   --resume                      Alias für --continue_from_failed
   --only-failed                 Nur den zuletzt fehlgeschlagenen Test ausführen
@@ -46,6 +48,7 @@ Optionen:
 
 Beispiele:
   tests/e2e/run-docker.sh --headed
+  tests/e2e/run-docker.sh --headed --complete
   tests/e2e/run-docker.sh --headed --continue_from_failed
   tests/e2e/run-docker.sh --headed --only-failed
   tests/e2e/run-docker.sh --headed --max-injection-requests=100
@@ -66,6 +69,7 @@ Wichtige Umgebungsvariablen:
   E2E_VIDEO=1                   Videoaufzeichnung bei Fehlschlag aktivieren
   E2E_TRACE=1                   Trace-Aufzeichnung bei Fehlschlag aktivieren
   E2E_JS_COVERAGE_ALL=1         JS-Coverage auch für Backend-Specs sammeln
+  E2E_COMPLETE=1                Entspricht --complete
   E2E_MAX_INJECTION_REQUESTS    Entspricht --max-injection-requests
   E2E_MAX_INJECTION_PARAMS      Entspricht --max-injection-params
   E2E_INJECTION_CONCURRENCY     Parallele Injektions-Requests (Standard: 10)
@@ -132,6 +136,7 @@ for arg in "$@"; do
 		-h|--help) HELP=1 ;;
 		--headed) HEADED=1; PLAY_ARGS+=("$arg") ;;
 		--ci) PLAY_ARGS+=("$arg") ;;
+		--complete|--complete-all) COMPLETE=1 ;;
 		--frontend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "frontend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=frontend; SEEN_SCOPE=frontend ;;
 		--backend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "backend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=backend; SEEN_SCOPE=backend ;;
 		--continue_from_failed|--continue-from-failed|--resume|--resume-from-last|--resume_from_last) CONTINUE_FROM_FAILED=1 ;;
@@ -216,6 +221,7 @@ fi
 if [ -t 0 ] && [ -t 1 ]; then
 	RUN_ARGS+=(-it)
 fi
+if [ "$COMPLETE" = "1" ]; then RUN_ARGS+=(-e E2E_COMPLETE=1); fi
 if [ -n "$MAX_INJECTION_REQUESTS" ]; then RUN_ARGS+=(-e "E2E_MAX_INJECTION_REQUESTS=$MAX_INJECTION_REQUESTS"); fi
 if [ -n "$MAX_INJECTION_PARAMS" ]; then RUN_ARGS+=(-e "E2E_MAX_INJECTION_PARAMS=$MAX_INJECTION_PARAMS"); fi
 for v in E2E_TLS_HOST E2E_TLS_PORT E2E_TLS_TIMEOUT E2E_TLS_REQUIRED E2E_SKIP_TLS_EXTERNAL E2E_INJECTION_CONCURRENCY E2E_INJECTION_SAMPLES_PER_GROUP; do

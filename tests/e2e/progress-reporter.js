@@ -64,6 +64,7 @@ class ProgressReporter {
 		this.tests = [];
 		this.resumeFile = process.env.E2E_RESUME_STATE_FILE || path.join(path.dirname(this.file), 'last-failed-test.json');
 		this.resumeFailureFile = path.join(path.dirname(this.file), 'failure-screenshots', 'last-failed-test.json');
+		this.timingsFile = process.env.E2E_TIMINGS_FILE || path.join(path.dirname(this.file), 'test-timings.jsonl');
 		this.counts = { passed: 0, failed: 0, skipped: 0, timedOut: 0, interrupted: 0, other: 0 };
 		this.specStats = {};
 		this.recent = [];
@@ -186,6 +187,10 @@ class ProgressReporter {
 	onBegin(config, suite) {
 		this.tests = suite.allTests();
 		this.total = this.tests.length;
+		try {
+			fs.mkdirSync(path.dirname(this.timingsFile), { recursive: true });
+			fs.writeFileSync(this.timingsFile, '');
+		} catch (e) {}
 		this.specStats = {};
 		for (const t of this.tests) {
 			const file = this.specFileOf(t);
@@ -243,6 +248,20 @@ class ProgressReporter {
 			st.durationMs += summary.durationMs;
 			if (st.current === summary.title) st.current = '';
 		}
+		try {
+			const timing = {
+				time: new Date().toISOString(),
+				specFile: summary.specFile,
+				line: summary.line,
+				title: summary.title,
+				status,
+				durationMs: summary.durationMs,
+				retry: summary.retry
+			};
+			fs.mkdirSync(path.dirname(this.timingsFile), { recursive: true });
+			fs.appendFileSync(this.timingsFile, JSON.stringify(timing) + '\n');
+			console.log(`[timing] ${(summary.durationMs / 1000).toFixed(2)}s ${status} ${summary.specFile}${summary.line ? ':' + summary.line : ''} › ${summary.title}`);
+		} catch (e) {}
 		this.recent.unshift({ ...summary, steps: undefined, error: undefined });
 		if (this.recent.length > 25) this.recent.length = 25;
 		if (summary.durationMs > 0) {

@@ -62,7 +62,7 @@ const ALL_TRIGGER_RE = [
 	/^data\//,
 	/^js\//,
 	/^css\//,
-	/^tests\/e2e\/(?:helpers\.js|fixtures\.js|global-setup\.js|playwright\.config\.js|seed_fake_uni\.php|run-docker\.sh|docker-entrypoint\.sh|progress-reporter\.js|control-server\.mjs|vnc-control\.html|vnc-background\.html|select-tests\.mjs|package\.json|Dockerfile)$/,
+	/^tests\/e2e\/(?:helpers\.js|fixtures\.js|global-setup\.js|playwright\.config\.js|seed_fake_uni\.php|run-docker\.sh|docker-entrypoint\.sh|progress-reporter\.js|control-server\.mjs|vnc-control\.html|vnc-background\.html|select-tests\.mjs|spec-groups\.json|test-stats\.mjs|package\.json|Dockerfile)$/,
 	/^tests\/coverage\//
 ];
 const PUBLIC_ROOT_RE = /^(faq|docs|kontakt|impressum|zeitraster|api|search|ical|event_file|pruefungsnummer_info|print_graph|logo)\.php$/;

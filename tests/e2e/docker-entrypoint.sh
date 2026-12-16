@@ -88,6 +88,15 @@ wait_for_finish_button() {
 	done
 }
 
+generate_test_stats() {
+	if [ -f /var/www/html/tests/e2e/test-stats.mjs ] && [ -f /var/www/html/e2e-artifacts/playwright-report.json ]; then
+		node /var/www/html/tests/e2e/test-stats.mjs \
+			--report=/var/www/html/e2e-artifacts/playwright-report.json \
+			--groups=/var/www/html/tests/e2e/spec-groups.json \
+			--out-dir=/var/www/html/e2e-artifacts || true
+	fi
+}
+
 generate_coverage_reports() {
 	node js-coverage-report.mjs \
 		--dir="$E2E_JS_COVERAGE_DIR" \
@@ -180,6 +189,15 @@ done
 
 cd /var/www/html/tests/e2e
 PLAY_ARGS=("$@")
+COMPLETE_LIST_FILE=/tmp/vvz-complete-specs.txt
+: > "$COMPLETE_LIST_FILE"
+if [ -f /var/www/html/tests/e2e/spec-groups.json ]; then
+	node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); for (const s of (j.complete||[])) console.log(String(s).replace(/^specs\//,""));' /var/www/html/tests/e2e/spec-groups.json > "$COMPLETE_LIST_FILE" 2>/dev/null || true
+fi
+is_complete_spec() {
+	local rel="${1#specs/}"
+	grep -Fxq "$rel" "$COMPLETE_LIST_FILE" 2>/dev/null
+}
 SELECTED_SPECS=()
 HAS_SELECTION=0
 if [ -n "${E2E_CHANGED_FILES_FILE:-}" ] && [ -f "$E2E_CHANGED_FILES_FILE" ]; then
@@ -251,8 +269,56 @@ if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
 	fi
 fi
 if [ "${E2E_CONTINUE_FROM_FAILED:-0}" != "1" ] && [ "$HAS_SELECTION" = "1" ] && [ "${#SELECTED_SPECS[@]}" -gt 0 ]; then
+	if [ "${E2E_COMPLETE:-0}" != "1" ]; then
+		FILTERED_SELECTED=()
+		for spec in "${SELECTED_SPECS[@]}"; do
+			if is_complete_spec "$spec"; then
+				echo "[Complete] Übersprungen (mit --complete ausführen): $spec"
+			else
+				FILTERED_SELECTED+=("$spec")
+			fi
+		done
+		SELECTED_SPECS=("${FILTERED_SELECTED[@]}")
+	fi
+	if [ "${#SELECTED_SPECS[@]}" -eq 0 ]; then
+		echo "[Complete] Alle relevanten Specs sind als Complete markiert – mit --complete ausführen. Nichts zu tun."
+		exit 0
+	fi
 	echo "[Changed] Führe ${#SELECTED_SPECS[@]} relevante Spec-Datei(en) aus."
 	PLAY_ARGS+=("${SELECTED_SPECS[@]}")
+fi
+if [ "${E2E_CONTINUE_FROM_FAILED:-0}" != "1" ] && [ "$HAS_SELECTION" != "1" ]; then
+	HAS_EXPLICIT_SPEC=0
+	for arg in "${PLAY_ARGS[@]}"; do
+		case "$arg" in
+			specs/*|*/specs/*|*.spec.js|*.spec.ts|specs) HAS_EXPLICIT_SPEC=1 ;;
+		esac
+	done
+	if [ "$HAS_EXPLICIT_SPEC" != "1" ]; then
+		case "${E2E_SCOPE:-all}" in
+			backend) SPEC_ROOT="specs/backend" ;;
+			frontend) SPEC_ROOT="specs/frontend" ;;
+			*) SPEC_ROOT="specs" ;;
+		esac
+		mapfile -t DEFAULT_SPECS < <(find "$SPEC_ROOT" -type f -name '*.spec.js' | LC_ALL=C sort)
+		if [ "${E2E_COMPLETE:-0}" != "1" ]; then
+			FILTERED_DEFAULT=()
+			SKIPPED_COMPLETE=0
+			for spec in "${DEFAULT_SPECS[@]}"; do
+				if is_complete_spec "$spec"; then
+					SKIPPED_COMPLETE=$((SKIPPED_COMPLETE + 1))
+				else
+					FILTERED_DEFAULT+=("$spec")
+				fi
+			done
+			DEFAULT_SPECS=("${FILTERED_DEFAULT[@]}")
+			echo "[Complete] ${SKIPPED_COMPLETE} langsame/Complete-Specs übersprungen (mit --complete ausführen)."
+		fi
+		if [ "${#DEFAULT_SPECS[@]}" -gt 0 ]; then
+			echo "[Run] Standard-Suite: ${#DEFAULT_SPECS[@]} relativ schnelle Specs (Scope: ${E2E_SCOPE:-all})."
+			PLAY_ARGS+=("${DEFAULT_SPECS[@]}")
+		fi
+	fi
 fi
 set +e
 rm -f /tmp/vvz-e2e-runner.pid /tmp/vvz-e2e-paused /tmp/vvz-e2e-finish
@@ -261,6 +327,7 @@ RUNNER_PID=$!
 wait "$RUNNER_PID"
 STATUS=$?
 set -e
+generate_test_stats
 
 if [ "$STATUS" -ne 0 ]; then
 	echo "============================================================"

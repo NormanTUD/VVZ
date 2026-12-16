@@ -1,0 +1,33 @@
+{
+  "_comment": "Langsame/aufwändige Specs (viele Requests, alle Seiten/Parameter, Fuzz/Matrix). Werden standardmäßig übersprungen. Ausführen mit --complete, E2E_COMPLETE=1 oder direktem Spec-Pfad.",
+  "complete": [
+    "backend/00-systematic-forms.spec.js",
+    "backend/00c-systematic-checkboxes.spec.js",
+    "backend/00f-sqli-variants.spec.js",
+    "backend/00g-edge-fuzz.spec.js",
+    "backend/00h-random-bits.spec.js",
+    "backend/00j-csv-large-textareas.spec.js",
+    "backend/09-all-pages-attack-matrix.spec.js",
+    "backend/14-admin-control-event-fuzz.spec.js",
+    "backend/15-all-parameter-injections.spec.js",
+    "backend/16-security-kitchen-sink-all-pages.spec.js",
+    "backend/17-http-security-deep.spec.js",
+    "backend/18-upload-and-leak-security.spec.js",
+    "backend/20-click-every-safe-element.spec.js",
+    "backend/24-stored-xss-all-fields.spec.js",
+    "backend/26-security-invariants-all-pages.spec.js",
+    "backend/27-hardening-edge-cases.spec.js",
+    "backend/31-checkbox-toggle-all-admin-pages.spec.js",
+    "backend/32-user-role-management-security.spec.js",
+    "backend/34-outsider-db-information-leak.spec.js",
+    "frontend/15-edge-filter-fuzz.spec.js",
+    "frontend/17-startpage-full-interaction.spec.js",
+    "frontend/20-public-attack-matrix.spec.js",
+    "frontend/21-public-control-event-fuzz.spec.js",
+    "frontend/22-all-parameter-injections.spec.js",
+    "frontend/24-timetable-creators.spec.js",
+    "frontend/25-filter-combinations.spec.js",
+    "frontend/27-checkbox-search-lifecycle.spec.js",
+    "frontend/99-startpage-extensive.spec.js"
+  ]
+}
