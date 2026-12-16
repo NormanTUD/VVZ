@@ -113,12 +113,10 @@
 				} else if (get_get('pruefungstyp_liste')) {
 					$data = create_pruefungstypen_array();
 				} else if (get_get('modul_liste')) {
-					// Liste aller Module mit Studiengang, Bereich und Fach
-					$query = 'SELECT `m`.`id`, `m`.`name`, `m`.`modulbezeichnung`, `m`.`semester`, `s`.`name` AS `studiengang_name`, `b`.`name` AS `bereich_name`, `f`.`name` AS `fach_name` '.
+					// Liste aller Module mit Studiengang (aktuelles Modul-Schema)
+					$query = 'SELECT `m`.`id`, `m`.`name`, `m`.`beschreibung`, `m`.`abkuerzung`, `s`.`name` AS `studiengang_name` '.
 						'FROM `modul` `m` '.
 						'LEFT JOIN `studiengang` `s` ON `s`.`id` = `m`.`studiengang_id` '.
-						'LEFT JOIN `bereich` `b` ON `b`.`id` = `m`.`bereich_id` '.
-						'LEFT JOIN `fach` `f` ON `f`.`id` = `m`.`fach_id` '.
 						'ORDER BY `s`.`name`, `m`.`name`';
 					$result = rquery($query);
 					$mods = array();
@@ -126,11 +124,9 @@
 						$mods[] = array(
 							'id' => (int)$row[0],
 							'name' => $row[1],
-							'modulbezeichnung' => $row[2],
-							'semester' => $row[3],
-							'studiengang' => $row[4],
-							'bereich' => $row[5],
-							'fach' => $row[6]
+							'beschreibung' => $row[2],
+							'abkuerzung' => $row[3],
+							'studiengang' => $row[4]
 						);
 					}
 					$data = $mods;
