@@ -172,6 +172,19 @@ e2e_sql("INSERT IGNORE INTO modul_nach_semester (modul_id,semester) VALUES (" . 
 e2e_sql("CREATE TABLE IF NOT EXISTS emails (id int unsigned NOT NULL AUTO_INCREMENT, predecessor_id int unsigned DEFAULT NULL, name varchar(200), time datetime, subject varchar(255), message text, sent int DEFAULT 0, PRIMARY KEY(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
 e2e_sql("INSERT INTO emails (predecessor_id,name,time,subject,message,sent) VALUES (NULL,'E2E Mail',NOW(),'E2E Betreff','E2E Nachricht',0)");
 try { e2e_sql("INSERT INTO start_message (institut_id,message) VALUES (" . esc($instituteId) . ",'Willkommen an der Fake Universitaet') ON DUPLICATE KEY UPDATE message=VALUES(message)"); } catch (\Throwable $e) {}
+e2e_sql("CREATE TABLE IF NOT EXISTS ua_overview (
+  browser_name varchar(100) DEFAULT NULL,
+  browser_version varchar(100) DEFAULT NULL,
+  os_name varchar(100) DEFAULT NULL,
+  os_version varchar(100) DEFAULT NULL,
+  c int(10) unsigned DEFAULT 0,
+  year int(11) DEFAULT NULL,
+  month int(11) DEFAULT NULL,
+  day int(11) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8");
+if (!get_single_row_from_query("SELECT COUNT(*) FROM ua_overview")) {
+	e2e_sql("INSERT INTO ua_overview (browser_name,browser_version,os_name,os_version,c,year,month,day) VALUES ('E2E Browser','1.0','Linux','Test',1,2026,12,16)");
+}
 
 $pageFiles = array();
 foreach (glob($root . '/pages/*.php') as $file) {
