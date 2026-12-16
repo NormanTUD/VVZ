@@ -115,7 +115,7 @@
 									<input type="hidden" name="dozent_id" value="<?php print $GLOBALS['user_dozent_id']; ?>" />
 									<input type="hidden" name="page" value="<?php print $GLOBALS['this_page_number']; ?>" />
 									<input type="hidden" name="semester" value="<?php print htmlentities($chosen_semester ?? ""); ?>" />
-									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities(get_get('show_ausgeschiedene_dozenten') ?? ""); ?>" />
+									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities($show_aus_raw ?? ""); ?>" />
 									<input type="submit" value="Nur meine Veranstaltungen anzeigen" />
 								</form>
 <?php
@@ -124,7 +124,7 @@
 								<form method="get">
 									<input type="hidden" name="page" value="<?php print $GLOBALS['this_page_number']; ?>" />
 									<input type="hidden" name="semester" value="<?php print htmlentities($chosen_semester ?? ""); ?>" />
-									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities(get_get('show_ausgeschiedene_dozenten') ?? ""); ?>" />
+									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities($show_aus_raw ?? ""); ?>" />
 									<input type="submit" value="Wieder alle Veranstaltungen anzeigen" />
  								</form>					
 <?php
@@ -135,7 +135,7 @@
 							<form method="get">
 								<input type="hidden" name="page" value="<?php print $GLOBALS['this_page_number']; ?>" />
 								<input type="hidden" name="semester" value="<?php print htmlentities($chosen_semester ?? ""); ?>" />
-									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities(get_get('show_ausgeschiedene_dozenten') ?? ""); ?>" />
+									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities($show_aus_raw ?? ""); ?>" />
 <?php
 								print create_select($dozenten, $chosen_dozent, 'dozent_id', 1);
 ?>
@@ -153,7 +153,7 @@
 									<input type="hidden" value="<?php print $GLOBALS['this_page_number']; ?>" name="page" />
 									<input type="hidden" name="dozent_id" value="<?php print htmlentities($chosen_dozent ?? ""); ?>" />
 									<input type="hidden" name="semester" value="<?php print htmlentities($chosen_semester ?? ""); ?>" />
-									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities(get_get('show_ausgeschiedene_dozenten') ?? ""); ?>" />
+									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities($show_aus_raw ?? ""); ?>" />
 									<input type="submit" value="Die Daten aller Institute anzeigen" />
 								</form>
 <?php
@@ -164,7 +164,7 @@
 									<input type="hidden" value="<?php print $GLOBALS['user_institut_id']; ?>" name="institut" />
 									<input type="hidden" name="dozent_id" value="<?php print htmlentities($chosen_dozent ?? ""); ?>" />
 									<input type="hidden" name="semester" value="<?php print htmlentities($chosen_semester ?? ""); ?>" />
-									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities(get_get('show_ausgeschiedene_dozenten') ?? ""); ?>" />
+									<input type="hidden" name="show_ausgeschiedene_dozenten" value="<?php print htmlentities($show_aus_raw ?? ""); ?>" />
 									<input type="submit" value="Nur die Daten meines Institutes anzeigen" />
 								</form>
 <?php
