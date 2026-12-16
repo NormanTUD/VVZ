@@ -1,5 +1,5 @@
-const { test, expect } = require('../fixtures');
-const { assertNoPhpFailure, dbQuery, SQLI_PAYLOADS } = require('../helpers');
+const { test, expect } = require('../../fixtures');
+const { assertNoPhpFailure, dbQuery, SQLI_PAYLOADS } = require('../../helpers');
 
 const keys = [
 	'vltitel', 'modul', 'veranstaltungstyp_id', 'wochentag', 'stunde', 'dozent',

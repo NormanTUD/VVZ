@@ -1,5 +1,5 @@
-const { test, expect } = require('../fixtures');
-const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, collectPageDiagnostics, hasControlValue, SQLI_PAYLOADS } = require('../helpers');
+const { test, expect } = require('../../fixtures');
+const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, collectPageDiagnostics, hasControlValue, SQLI_PAYLOADS } = require('../../helpers');
 
 const configs = [
 	{ file: 'gebaeude.php', marker: 'E2E Gebäude' },

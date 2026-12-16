@@ -1,5 +1,5 @@
-const { test, expect } = require('../fixtures');
-const { gotoAdminPage, assertNoPhpFailure, dbLookup, assertPersistedState, collectPageDiagnostics } = require('../helpers');
+const { test, expect } = require('../../fixtures');
+const { gotoAdminPage, assertNoPhpFailure, dbLookup, assertPersistedState, collectPageDiagnostics } = require('../../helpers');
 
 async function submitBlock(page, selector, options = {}) {
 	const block = page.locator(selector).first();

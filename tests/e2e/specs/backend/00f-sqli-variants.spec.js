@@ -1,5 +1,5 @@
-const { test, expect } = require('../fixtures');
-const { gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, SQLI_PAYLOADS, collectPageDiagnostics } = require('../helpers');
+const { test, expect } = require('../../fixtures');
+const { gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, SQLI_PAYLOADS, collectPageDiagnostics } = require('../../helpers');
 
 let seq = 0;
 function uniqueAbk(prefix) {

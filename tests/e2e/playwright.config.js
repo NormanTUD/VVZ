@@ -1,8 +1,11 @@
 const { defineConfig } = require('@playwright/test');
 
+const scope = process.env.E2E_SCOPE || 'all';
+const testMatch = scope === 'backend' ? 'backend/**/*.spec.js' : scope === 'frontend' ? 'frontend/**/*.spec.js' : ['backend/**/*.spec.js', 'frontend/**/*.spec.js'];
+
 module.exports = defineConfig({
 	testDir: './specs',
-	testMatch: '**/*.spec.js',
+	testMatch,
 	timeout: 90 * 1000,
 	expect: { timeout: 10 * 1000 },
 	fullyParallel: false,

@@ -1,5 +1,5 @@
-const { test, expect } = require('../fixtures');
-const { pages, assertNoPhpFailure } = require('../helpers');
+const { test, expect } = require('../../fixtures');
+const { pages, assertNoPhpFailure } = require('../../helpers');
 
 const fastOrder = [
 	'welcome.php', 'apache_restarts.php', 'faecher.php', 'sprachen.php', 'titel.php',

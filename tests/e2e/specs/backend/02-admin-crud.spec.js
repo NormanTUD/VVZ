@@ -1,5 +1,5 @@
-const { test, expect } = require('../fixtures');
-const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, hasControlValue } = require('../helpers');
+const { test, expect } = require('../../fixtures');
+const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, hasControlValue } = require('../../helpers');
 
 async function bodyText(page) {
 	return page.locator('body').innerText().catch(() => '');

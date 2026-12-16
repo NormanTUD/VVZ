@@ -1,5 +1,5 @@
-const { test, expect } = require('../fixtures');
-const { pages, assertNoPhpFailure, collectPageDiagnostics } = require('../helpers');
+const { test, expect } = require('../../fixtures');
+const { pages, assertNoPhpFailure, collectPageDiagnostics } = require('../../helpers');
 
 const nonSystemPages = pages.filter((p) => !p.isSystem);
 

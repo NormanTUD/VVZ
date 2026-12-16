@@ -1,5 +1,5 @@
-const { test, expect } = require('../fixtures');
-const { meta, assertNoPhpFailure } = require('../helpers');
+const { test, expect } = require('../../fixtures');
+const { meta, assertNoPhpFailure } = require('../../helpers');
 
 test.describe('Test-Modus JS', () => {
 	test('VVZ_E2E API suchen, finden, klicken, füllen und Overlay anzeigen', async ({ page }) => {

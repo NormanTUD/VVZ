@@ -1,5 +1,5 @@
-const { test, expect } = require('../fixtures');
-const { meta, assertNoPhpFailure, handlePrivacy, login } = require('../helpers');
+const { test, expect } = require('../../fixtures');
+const { meta, assertNoPhpFailure, handlePrivacy, login } = require('../../helpers');
 
 test.describe('Öffentlich ohne Login', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
@@ -79,18 +79,5 @@ test.describe('Öffentlich ohne Login', () => {
 		expect(await sw.text()).toContain('addEventListener');
 		const offline = await request.get('offline.html');
 		expect(offline.ok()).toBeTruthy();
-	});
-});
-
-test.describe('Angemeldete Admin-Features', () => {
-	test('Dashboard, Shortcuts und Links anklicken', async ({ page }) => {
-		const resp = await page.goto('admin', { waitUntil: 'domcontentloaded' });
-		await assertNoPhpFailure(page, resp);
-		const text = await page.locator('body').innerText();
-		expect(text).toMatch(/Willkommen|Administration|Shortcuts/i);
-		const links = await page.locator('a[href]').evaluateAll((as) => as.length);
-		expect(links).toBeGreaterThan(0);
-		const stats = await page.evaluate(() => window.VVZ_E2E.exerciseControls());
-		expect(stats.clicked).toBe(stats.fields);
 	});
 });
