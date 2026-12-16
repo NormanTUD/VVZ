@@ -279,5 +279,4 @@
 	}
 	document.addEventListener('focusin', function (e) { revealHeadedField(e.target); }, true);
 	document.addEventListener('input', function (e) { revealHeadedField(e.target); }, true);
-	document.addEventListener('change', function (e) { revealHeadedField(e.target); }, true);
 })();
