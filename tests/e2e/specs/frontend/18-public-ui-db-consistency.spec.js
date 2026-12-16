@@ -42,9 +42,14 @@ test.describe('Frontend: öffentliche GUI stimmt mit DB und API überein', () =>
 		const resp = await page.goto('faq', { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		const text = await page.locator('body').innerText();
+		const normalizeVisible = (value) => String(value ?? '')
+			.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD]/g, ' ')
+			.replace(/\s+/g, ' ')
+			.trim();
+		const visible = normalizeVisible(text);
 		for (const row of faqRows) {
-			expect(text, `FAQ-Frage fehlt öffentlich: ${row.frage}`).toContain(String(row.frage));
-			expect(text, `FAQ-Antwort fehlt öffentlich: ${row.antwort}`).toContain(String(row.antwort));
+			expect(visible, `FAQ-Frage fehlt öffentlich: ${row.frage}`).toContain(normalizeVisible(row.frage));
+			expect(visible, `FAQ-Antwort fehlt öffentlich: ${row.antwort}`).toContain(normalizeVisible(row.antwort));
 		}
 	});
 
