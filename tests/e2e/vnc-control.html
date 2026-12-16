@@ -8,7 +8,12 @@
 	html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: system-ui, sans-serif; }
 	#layout { display: grid; grid-template-columns: clamp(330px, 27vw, 440px) minmax(0, 1fr); width: 100vw; height: 100vh; }
 	#stage { position: relative; min-width: 0; min-height: 0; background: #000; display: flex; }
-	iframe { flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: #000; display: block; }
+	iframe { flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: #000; display: block; transition: opacity .15s ease; }
+	#stage.vnc-wait iframe { opacity: 0; }
+	#vnc-overlay { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: #08121f; color: #cfe0f5; font-size: 15px; text-align: center; padding: 24px; box-sizing: border-box; opacity: 1; transition: opacity .15s ease; }
+	#stage.vnc-ready #vnc-overlay { opacity: 0; pointer-events: none; visibility: hidden; }
+	#vnc-overlay .spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #253a56; border-top-color: #62b6ff; animation: vvz-spin 1s linear infinite; }
+	@keyframes vvz-spin { to { transform: rotate(360deg); } }
 	#side { height: 100vh; box-sizing: border-box; overflow-y: auto; background: #0c1828; border-right: 1px solid #35567f; padding: 10px 12px 20px; color: #fff; font-size: 12px; scrollbar-width: thin; scrollbar-color: #35567f transparent; }
 	#side::-webkit-scrollbar { width: 8px; }
 	#side::-webkit-scrollbar-thumb { background: #35567f; border-radius: 999px; }
@@ -109,8 +114,12 @@
 			</div>
 		</div>
 	</aside>
-	<div id="stage">
+	<div id="stage" class="vnc-wait">
 		<iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
+		<div id="vnc-overlay" role="status" aria-live="polite">
+			<div class="spinner" aria-hidden="true"></div>
+			<div id="vnc-overlay-text">VNC verbindet ...</div>
+		</div>
 	</div>
 </div>
 <script>
@@ -118,6 +127,8 @@
 	var btn = document.getElementById('vvz-vnc-enable');
 	var bar = document.getElementById('vvz-vnc-control');
 	var frame = document.getElementById('vvz-vnc-frame');
+	var stageEl = document.getElementById('stage');
+	var overlayTextEl = document.getElementById('vnc-overlay-text');
 	btn.addEventListener('click', function () {
 		bar.remove();
 		frame.removeAttribute('inert');
@@ -358,61 +369,73 @@
 			schedulePoll(delay);
 		}
 	}
-	function vncIsDisconnected() {
-		if (!vncLoadedOnce) {
-			return Date.now() - vncStartedAt > 4000;
-		}
+	function vncStatusInfo() {
+		if (!vncLoadedOnce) return { disconnected: Date.now() - vncStartedAt > 4000, ready: false };
 		try {
 			var doc = frame.contentDocument;
-			if (!doc) return true;
+			if (!doc) return { disconnected: true, ready: false };
 			var status = doc.getElementById('noVNC_status');
+			var cls = '', stext = '';
 			if (status) {
-				var cls = String(status.className || '');
-				var text = String(status.textContent || '').trim().toLowerCase();
-				if (/noVNC_status_error/i.test(cls)) return true;
-				if (/^(?:disconnected|disconnected from server|connection (?:closed|lost)|failed to connect|connection failed|error:)/i.test(text)) return true;
-				return false;
+				cls = String(status.className || '');
+				stext = String(status.textContent || '').trim().toLowerCase();
+				if (/noVNC_status_error/i.test(cls)) return { disconnected: true, ready: false };
+				if (/^(?:disconnected|disconnected from server|connection (?:closed|lost)|failed to connect|connection failed|error:)/i.test(stext)) return { disconnected: true, ready: false };
+				if (/connecting|verbind|wird hergestellt/i.test(stext)) return { disconnected: false, ready: false };
 			}
 			var hasNoVnc = doc.getElementById('noVNC_screen') || doc.getElementById('noVNC_container') || doc.querySelector('[id^="noVNC_"]');
 			if (!hasNoVnc) {
 				var html = doc.documentElement ? String(doc.documentElement.innerHTML || '').slice(0, 4000) : '';
 				var bodyText = doc.body ? String(doc.body.innerText || doc.body.textContent || '') : '';
-				if (!/noVNC/i.test(html) || !bodyText.trim() || /(?:ERR_|can't reach|refused|unavailable|502|503|failed to load)/i.test(bodyText)) return true;
+				if (!/noVNC/i.test(html) || !bodyText.trim() || /(?:ERR_|can't reach|refused|unavailable|502|503|failed to load)/i.test(bodyText)) return { disconnected: true, ready: false };
+				return { disconnected: false, ready: false };
 			}
+			return { disconnected: false, ready: true };
 		} catch (e) {
-			return true;
+			return { disconnected: true, ready: false };
 		}
-		return false;
+	}
+	function vncIsDisconnected() { return vncStatusInfo().disconnected; }
+	function setVncReady(ready, message) {
+		if (stageEl) stageEl.classList.toggle('vnc-ready', !!ready);
+		if (!ready && overlayTextEl && message) overlayTextEl.textContent = message;
 	}
 	function reconnectVnc() {
 		if (vncReconnectBusy) return;
 		vncReconnectBusy = true;
+		setVncReady(false, 'VNC verbindet neu ...');
 		try {
 			var sep = vncBaseSrc.indexOf('?') === -1 ? '?' : '&';
 			frame.src = vncBaseSrc + sep + 'reconnect=' + Date.now();
+			vncLoadedOnce = false;
+			vncStartedAt = Date.now();
 		} catch (e) {}
 		setTimeout(function () { vncReconnectBusy = false; }, 1500);
 		poll();
 	}
 	setInterval(function () {
 		if (navigator.onLine === false) {
-			textEl.textContent = 'Netzwerk offline – versuche Reconnect ...';
+			setVncReady(false, 'Netzwerk offline – VNC verbindet neu ...');
 			return;
 		}
-		if (vncIsDisconnected()) {
-			vncDisconnectedChecks++;
-			if (vncDisconnectedChecks >= 1) {
-				vncDisconnectedChecks = 0;
-				vncStartedAt = Date.now();
-				reconnectVnc();
-			}
-		} else {
+		var info = vncStatusInfo();
+		if (info.ready) {
+			setVncReady(true);
 			vncDisconnectedChecks = 0;
+		} else {
+			setVncReady(false, 'VNC verbindet ...');
+			if (info.disconnected) {
+				vncDisconnectedChecks++;
+				if (vncDisconnectedChecks >= 1) {
+					vncDisconnectedChecks = 0;
+					reconnectVnc();
+				}
+			}
 		}
-	}, 2000);
+	}, 500);
 	window.addEventListener('offline', function () {
 		serverOnline = false;
-		textEl.textContent = 'Netzwerk offline – versuche Reconnect ...';
+		setVncReady(false, 'Netzwerk offline – VNC verbindet neu ...');
 		statusEl.textContent = 'offline';
 		statusEl.className = 'offline';
 	});
