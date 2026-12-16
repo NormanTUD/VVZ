@@ -51,8 +51,12 @@ test.describe('Startseite: ausführlicher Abschluss-Test (öffentlich)', () => {
 		const text = await page.locator('body').innerText();
 		expect(text.length).toBeGreaterThan(100);
 		expect(text).toContain('Vorlesungsverzeichnis');
-		const kunde = await dbQuery('SELECT universitaet FROM vvz_global.kundendaten LIMIT 1');
-		if (kunde.length) expect(text).toContain(String(kunde[0].universitaet));
+		const dbName = meta.dbname || 'db_vvz_fakeuni';
+		const kunde = await dbQuery(`SELECT universitaet FROM vvz_global.kundendaten WHERE dbname = '${String(dbName).replace(/'/g, "\\'")}' LIMIT 1`);
+		if (kunde.length) {
+			const combined = `${await page.title()}\n${text}`;
+			expect(combined, `Universität "${kunde[0].universitaet}" fehlt in Titel/Seite`).toContain(String(kunde[0].universitaet));
+		}
 
 		const ev = (await dbLookup('veranstaltung', { id: meta.fake.veranstaltungId }))[0];
 		const evMeta = (await dbLookup('veranstaltung_metadaten', { veranstaltung_id: ev.id }))[0];
