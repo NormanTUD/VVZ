@@ -77,6 +77,14 @@ function addReferencing(token, selected) {
 		if (content.includes(token)) selected.add(rel);
 	}
 }
+function addReferencingAlias(alias, selected) {
+	const esc = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const rx = new RegExp(`['"\`=/]${esc}['"\`?#/&)]`, 'i');
+	for (const [rel, content] of specContents) {
+		if (rel === SMOKE_SPEC) continue;
+		if (rx.test(content)) selected.add(rel);
+	}
+}
 
 const selected = new Set();
 let selectAll = false;
@@ -105,7 +113,7 @@ for (const file of changed) {
 		if (PUBLIC_ROOT_RE.test(normalized)) needsSmoke = true;
 		// Alias-Referenzen (z.B. "faq" statt "faq.php") nur für die wichtigsten öffentlichen Seiten.
 		if (/^(faq|docs|kontakt|impressum|zeitraster|api)\.php$/.test(normalized)) {
-			addReferencing(normalized.replace(/\.php$/, ''), selected);
+			addReferencingAlias(normalized.replace(/\.php$/, ''), selected);
 		}
 		continue;
 	}
