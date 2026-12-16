@@ -413,6 +413,8 @@
 
 		if(get_get('veranstaltung') || (get_get('dozent') && get_get('create_stundenplan'))) {
 			generate_stundenplan();
+		} else if (get_get('create_stundenplan') && !get_get('studiengang')) {
+			chose_studiengang();
 		} else if (get_get('studiengang')) {
 ?>
 			<div class="height_20px"></div>

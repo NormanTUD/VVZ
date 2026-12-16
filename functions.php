@@ -7455,7 +7455,7 @@ WHERE 1
 	}
 
 	function create_studiengang_array_with_semester_data () {
-		$query = 'select s.id, s.name, b.name from studiengang s left join view_modul_semester vms on vms.studiengang_id = s.id where modul_id is not null and semester is not null group by id';
+		$query = 'select s.id, s.name, i.name as institut_name from studiengang s left join institut i on i.id = s.institut_id left join view_modul_semester vms on vms.studiengang_id = s.id where vms.modul_id is not null and vms.semester is not null group by s.id, s.name, i.name order by s.name';
 		$result = rquery($query);
 
 		$st = array();
