@@ -21,23 +21,20 @@ test.describe('Sicherheits-Hardening und Zugriffsschutz', () => {
 		const p = await ctx.newPage();
 		try {
 			await p.goto('admin', { waitUntil: 'domcontentloaded' });
-			const responsePromise = p.waitForResponse((r) => r.request().method() === 'POST' && /\/admin(\?|$)/.test(r.url()));
+			await p.locator('input[name="username"]').fill(meta.credentials.username);
+			await p.locator('input[name="password"]').fill(meta.credentials.password);
 			await Promise.all([
-				responsePromise,
-				(async () => {
-					await p.locator('input[name="username"]').fill(meta.credentials.username);
-					await p.locator('input[name="password"]').fill(meta.credentials.password);
-					await p.locator('input[value="Anmelden"]').click();
-				})()
+				p.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				p.locator('input[value="Anmelden"]').click()
 			]);
-			const response = await responsePromise;
-			const setCookie = response.headers()['set-cookie'] || '';
-			expect(setCookie, 'Set-Cookie-Header fehlt beim Login').toMatch(/session_id=/i);
-			expect(setCookie, 'Session-Cookie ist nicht HttpOnly').toMatch(/HttpOnly/i);
-			expect(setCookie, 'Session-Cookie hat kein SameSite=Lax').toMatch(/SameSite=Lax/i);
 			await p.waitForLoadState('domcontentloaded').catch(() => {});
 			await assertNoPhpFailure(p);
 			expect(await p.locator('a[href="logout.php"]').count()).toBeGreaterThan(0);
+			const cookies = await ctx.cookies();
+			const sessionCookie = cookies.find((c) => /_session_id$/.test(c.name));
+			expect(sessionCookie, 'Session-Cookie fehlt nach Login').toBeTruthy();
+			expect(sessionCookie.httpOnly, 'Session-Cookie ist nicht HttpOnly').toBe(true);
+			expect(sessionCookie.sameSite, 'Session-Cookie hat kein SameSite=Lax').toBe('Lax');
 
 			await p.goto('logout.php', { waitUntil: 'domcontentloaded' });
 			await p.goto('admin', { waitUntil: 'domcontentloaded' });
