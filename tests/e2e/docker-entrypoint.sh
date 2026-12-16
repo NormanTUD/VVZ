@@ -4,6 +4,13 @@ set -euo pipefail
 cleanup() {
 	trap - INT TERM
 	echo "E2E abgebrochen, beende Container-Prozesse..."
+	if [ -f /tmp/vvz-e2e-runner.pid ]; then
+		_RPID="$(cat /tmp/vvz-e2e-runner.pid 2>/dev/null || true)"
+		if [ -n "$_RPID" ]; then
+			kill -CONT "-$_RPID" 2>/dev/null || true
+			kill -TERM "-$_RPID" 2>/dev/null || true
+		fi
+	fi
 	kill 0 2>/dev/null || true
 	exit 130
 }
@@ -37,9 +44,9 @@ mysqli_query($dbh, "CREATE DATABASE IF NOT EXISTS startpage");
 '
 XDEBUG_MODE=off php /var/www/html/tests/e2e/seed_fake_uni.php >/tmp/seed.log 2>&1 || { cat /tmp/seed.log; exit 1; }
 cat /tmp/seed.log
-if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ] && [ -f /out/resume-db.sql ]; then
+if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ] && [ -f /var/www/html/e2e-artifacts/resume-db.sql ]; then
 	echo "[Resume] Stelle DB-Zustand vom Teststart aus vorherigem Lauf wieder her..."
-	if MYSQL_PWD=rootpw mariadb --socket=/run/mysqld/mysqld.sock -uroot < /out/resume-db.sql; then
+	if MYSQL_PWD=rootpw mariadb --socket=/run/mysqld/mysqld.sock -uroot < /var/www/html/e2e-artifacts/resume-db.sql; then
 		echo "[Resume] DB-Zustand wiederhergestellt."
 	else
 		echo "[Resume] WARNUNG: DB-Zustand konnte nicht wiederhergestellt werden; nutze frischen Seed."
@@ -104,7 +111,10 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 	fi
 	websockify --web "$VNC_WEB" 0.0.0.0:6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
 	WEBSOCKIFY_PID=$!
-	VNC_URL="http://127.0.0.1:${E2E_HOST_VNC_PORT:-6080}/vvz-control.html"
+	rm -f /tmp/vvz-e2e-paused /tmp/vvz-e2e-runner.pid /var/www/html/e2e-artifacts/progress.json
+	node /var/www/html/tests/e2e/control-server.mjs >/tmp/vvz-control-server.log 2>&1 &
+	CONTROL_SERVER_PID=$!
+	VNC_URL="http://127.0.0.1:${E2E_HOST_VNC_PORT:-6080}/vvz-control.html?control_port=${E2E_HOST_CONTROL_PORT:-6081}"
 	echo "Headed browser view: $VNC_URL (webroot $VNC_WEB)"
 	for i in $(seq 1 30); do
 		if curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1; then break; fi
@@ -143,7 +153,7 @@ done
 cd /var/www/html/tests/e2e
 PLAY_ARGS=("$@")
 if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
-	RESUME_FILE="${E2E_RESUME_FILE:-/out/last-failed-test.json}"
+	RESUME_FILE="${E2E_RESUME_FILE:-/var/www/html/e2e-artifacts/last-failed-test.json}"
 	if [ ! -f "$RESUME_FILE" ]; then
 		echo "FEHLER: Fortsetzungsdatei fehlt: $RESUME_FILE" >&2
 		exit 2
@@ -154,6 +164,14 @@ if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
 		echo "FEHLER: Fortsetzungsdatei enthält keine specFile: $RESUME_FILE" >&2
 		exit 2
 	fi
+	RUN_ONLY_FAILED_DONE=0
+	if [ "${E2E_ONLY_FAILED:-0}" = "1" ]; then
+		GREP_PATTERN="$(node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const t=String(j.title||""); process.stdout.write(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));' "$RESUME_FILE")"
+		echo "[OnlyFailed] Führe nur fehlgeschlagenen Test aus: ${RESUME_SPEC} › ${RESUME_TITLE}"
+		PLAY_ARGS+=("specs/$RESUME_SPEC" "--grep" "$GREP_PATTERN")
+		RUN_ONLY_FAILED_DONE=1
+	fi
+	if [ "${RUN_ONLY_FAILED_DONE:-0}" != "1" ]; then
 	case "${E2E_SCOPE:-all}" in
 		backend) SPEC_ROOT="specs/backend" ;;
 		frontend) SPEC_ROOT="specs/frontend" ;;
@@ -174,9 +192,13 @@ if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
 	fi
 	echo "[Resume] Setze fort ab ${RESUME_SPEC} (${#RESUME_FILES[@]} Spec-Dateien, inkl. fehlgeschlagenem Test: ${RESUME_TITLE})"
 	PLAY_ARGS+=("${RESUME_FILES[@]}")
+	fi
 fi
 set +e
-npx playwright test "${PLAY_ARGS[@]}"
+rm -f /tmp/vvz-e2e-runner.pid /tmp/vvz-e2e-paused
+setsid bash -c 'echo $$ > /tmp/vvz-e2e-runner.pid; exec /opt/e2e/node_modules/.bin/playwright test "$@"' _ "${PLAY_ARGS[@]}" &
+RUNNER_PID=$!
+wait "$RUNNER_PID"
 STATUS=$?
 set -e
 
@@ -192,9 +214,14 @@ if [ "$STATUS" -ne 0 ]; then
 		tail -40 /tmp/tigervnc.log /tmp/websockify.log 2>/dev/null || true
 	fi
 	generate_coverage_reports
-	if [ -d /out ]; then
-		mkdir -p /out
-		cp -r /var/www/html/e2e-artifacts/. /out/ 2>/dev/null || true
+	if [ -f /var/www/html/e2e-artifacts/last-failed-test.json ]; then
+		FAILED_SPEC="$(node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(String(j.specFile||""));' /var/www/html/e2e-artifacts/last-failed-test.json)"
+		FAILED_TITLE="$(node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(String(j.title||""));' /var/www/html/e2e-artifacts/last-failed-test.json)"
+		echo "Nur den fehlgeschlagenen Test lokal erneut ausführen:"
+		echo "  tests/e2e/run-docker.sh --headed --only-failed"
+		echo "Ab dem fehlgeschlagenen Test fortsetzen:"
+		echo "  tests/e2e/run-docker.sh --headed --continue_from_failed"
+		echo "Fehlgeschlagener Test: ${FAILED_SPEC} › ${FAILED_TITLE}"
 	fi
 	if [ "${E2E_KEEP_OPEN:-0}" = "1" ]; then
 		echo "[KeepOpen] Container und VNC bleiben offen. Mit Ctrl+C beenden."
@@ -206,11 +233,6 @@ fi
 generate_coverage_reports
 
 rm -f /var/www/html/e2e-artifacts/last-failed-test.json /var/www/html/e2e-artifacts/failure-screenshots/last-failed-test.json /var/www/html/e2e-artifacts/resume-db.sql
-if [ -d /out ]; then
-	rm -f /out/last-failed-test.json /out/failure-screenshots/last-failed-test.json /out/resume-db.sql
-	mkdir -p /out
-	cp -r /var/www/html/e2e-artifacts/. /out/
-fi
 
 if [ "${E2E_HEADED:-0}" = "1" ]; then
 	if [ "${E2E_KEEP_OPEN:-0}" = "1" ]; then

@@ -3,6 +3,8 @@ const { defineConfig } = require('@playwright/test');
 const scope = process.env.E2E_SCOPE || 'all';
 const testMatch = scope === 'backend' ? 'backend/**/*.spec.js' : scope === 'frontend' ? 'frontend/**/*.spec.js' : ['backend/**/*.spec.js', 'frontend/**/*.spec.js'];
 
+const progressReporter = require.resolve('./progress-reporter.js');
+
 module.exports = defineConfig({
 	testDir: './specs',
 	testMatch,
@@ -15,6 +17,7 @@ module.exports = defineConfig({
 	globalSetup: require.resolve('./global-setup.js'),
 	reporter: [
 		['list'],
+		[progressReporter, { file: process.env.E2E_PROGRESS_FILE || '' }],
 		['html', { outputFolder: process.env.E2E_HTML_REPORT || 'playwright-report', open: 'never' }],
 		['json', { outputFile: process.env.E2E_JSON_REPORT || 'playwright-report.json' }]
 	],

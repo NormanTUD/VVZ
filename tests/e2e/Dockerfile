@@ -1,4 +1,5 @@
 FROM php:8.3-apache-bookworm
+LABEL vvz.e2e.layout=2
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -20,12 +21,12 @@ RUN a2enmod rewrite headers \
     && sed -ri 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
     && echo 'ServerName localhost' >> /etc/apache2/apache2.conf
 
-COPY tests/e2e/package.json /var/www/html/tests/e2e/package.json
-WORKDIR /var/www/html
-RUN cd tests/e2e && npm install --no-audit --no-fund \
+COPY tests/e2e/package.json /opt/e2e/package.json
+WORKDIR /opt/e2e
+RUN npm install --no-audit --no-fund \
     && npx playwright install chromium
-
-COPY . /var/www/html
+ENV NODE_PATH=/opt/e2e/node_modules
+WORKDIR /var/www/html
 
 RUN printf 'auto_prepend_file=/var/www/html/tests/e2e/php_coverage_bootstrap.php\nmysqli.default_socket=/run/mysqld/mysqld.sock\nxdebug.mode=coverage\n' > /usr/local/etc/php/conf.d/zz-e2e.ini \
     && printf 'PassEnv VVZ_E2E_MODE VVZ_E2E_COVERAGE_DIR XDEBUG_MODE REDIRECT_URL\n' > /etc/apache2/conf-available/e2e.conf \

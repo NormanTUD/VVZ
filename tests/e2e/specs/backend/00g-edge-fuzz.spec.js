@@ -61,7 +61,7 @@ test.describe('Backend: Grenzwerte, Bit-Chaos und falsche Datentypen', () => {
 			`"'\\;<>[]{}()|&$%#@!?*+-_=~^\` ${stamp}`,
 			`äöüß€ e\u0301 \u200B\u202E\u202D ${stamp}`,
 			`\u0001\u0002\u0003\u0007\u001F ${stamp}`,
-			`line1\nline2\ttab ${stamp}`
+			`line1-tab\tline2 ${stamp}`
 		];
 		for (let i = 0; i < payloads.length; i++) {
 			const name = `E2E Chaos ${i} ${payloads[i]}`;

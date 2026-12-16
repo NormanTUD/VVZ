@@ -7,7 +7,9 @@ HEADED=0
 SCOPE=all
 SEEN_SCOPE=""
 CONTINUE_FROM_FAILED=0
+ONLY_FAILED=0
 KEEP_OPEN=0
+FORCE_BUILD=0
 PLAY_ARGS=()
 BUILD_ARGS=()
 
@@ -18,8 +20,10 @@ for arg in "$@"; do
 		--frontend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "frontend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=frontend; SEEN_SCOPE=frontend ;;
 		--backend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "backend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=backend; SEEN_SCOPE=backend ;;
 		--continue_from_failed|--continue-from-failed) CONTINUE_FROM_FAILED=1 ;;
+		--only-failed|--only_failed) ONLY_FAILED=1; CONTINUE_FROM_FAILED=1 ;;
 		--keep-open) KEEP_OPEN=1 ;;
-		--no-cache) BUILD_ARGS+=("--no-cache") ;;
+		--rebuild) FORCE_BUILD=1 ;;
+		--no-cache) BUILD_ARGS+=("--no-cache"); FORCE_BUILD=1 ;;
 		*) PLAY_ARGS+=("$arg") ;;
 	esac
 done
@@ -34,13 +38,24 @@ if [ "$CONTINUE_FROM_FAILED" = "1" ]; then
 		CONTINUE_FROM_FAILED=0
 	fi
 fi
-if [ "${E2E_SKIP_BUILD:-0}" != "1" ]; then
+NEED_BUILD=0
+if ! docker image inspect vvz-e2e >/dev/null 2>&1; then
+	NEED_BUILD=1
+else
+	IMG_LAYOUT="$(docker image inspect --format '{{index .Config.Labels "vvz.e2e.layout"}}' vvz-e2e 2>/dev/null || true)"
+	if [ "$IMG_LAYOUT" != "2" ]; then NEED_BUILD=1; fi
+fi
+if [ "$FORCE_BUILD" = "1" ]; then NEED_BUILD=1; fi
+if [ "${E2E_SKIP_BUILD:-0}" != "1" ] && [ "$NEED_BUILD" = "1" ]; then
 	docker build "${BUILD_ARGS[@]}" -t vvz-e2e -f "$ROOT/tests/e2e/Dockerfile" "$ROOT"
 fi
 
-RUN_ARGS=(--rm --init -v "$OUT:/out" -e "E2E_SCOPE=${SCOPE}")
+RUN_ARGS=(--rm --init -v "$ROOT:/var/www/html" -v "$OUT:/var/www/html/e2e-artifacts" -v "$ROOT/tests/e2e/docker-entrypoint.sh:/usr/local/bin/vvz-e2e-entrypoint:ro" -e "E2E_SCOPE=${SCOPE}")
 if [ "$CONTINUE_FROM_FAILED" = "1" ]; then
-	RUN_ARGS+=(-e E2E_CONTINUE_FROM_FAILED=1 -e E2E_RESUME_FILE=/out/last-failed-test.json)
+	RUN_ARGS+=(-e E2E_CONTINUE_FROM_FAILED=1 -e E2E_RESUME_FILE=/var/www/html/e2e-artifacts/last-failed-test.json)
+fi
+if [ "$ONLY_FAILED" = "1" ]; then
+	RUN_ARGS+=(-e E2E_ONLY_FAILED=1)
 fi
 if [ "$KEEP_OPEN" = "1" ]; then
 	RUN_ARGS+=(-e E2E_KEEP_OPEN=1)
@@ -50,7 +65,8 @@ if [ -t 0 ] && [ -t 1 ]; then
 fi
 if [ "$HEADED" = "1" ]; then
 	VNC_PORT="${E2E_VNC_PORT:-6080}"
-	RUN_ARGS+=(-e E2E_HEADED=1 -e "E2E_HOST_VNC_PORT=${VNC_PORT}" -e "E2E_HOLD_SECONDS=${E2E_HOLD_SECONDS:-30}" -p "127.0.0.1:${VNC_PORT}:6080")
+	CONTROL_PORT="${E2E_CONTROL_PORT:-6081}"
+	RUN_ARGS+=(-e E2E_HEADED=1 -e "E2E_HOST_VNC_PORT=${VNC_PORT}" -e "E2E_HOST_CONTROL_PORT=${CONTROL_PORT}" -e "E2E_HOLD_SECONDS=${E2E_HOLD_SECONDS:-30}" -p "127.0.0.1:${VNC_PORT}:6080" -p "127.0.0.1:${CONTROL_PORT}:6081")
 	echo "Starte Container... die VNC-URL erscheint, sobald Xvfb/noVNC bereit sind."
 fi
 
