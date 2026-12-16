@@ -889,7 +889,7 @@ declare(ticks=1);
 
 			if(get_post('merge_data')) {
 				if(get_get('table') && get_post('merge_from') && get_post('merge_to')) {
-					merge_data(get_get('table'), get_post('merge_from'), get_post('merge_to'));
+					merge_data(get_get_scalar('table'), get_post('merge_from'), get_post('merge_to'));
 				} else {
 					error(' Sowohl eine bzw. mehrere Quelle als auch ein Zielort müssen angegeben werden.');
 				}
@@ -2285,7 +2285,12 @@ declare(ticks=1);
 
 	function merge_data ($table, $from, $to) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
-		if(preg_match('/^[a-z0-9A-Z_]+$/', $table)) {
+		if(!is_array($from)) { $from = array($from); }
+		if(!is_scalar($table) || !is_scalar($to) || !preg_match('/^[a-z0-9A-Z_]+$/', (string)$table)) {
+			error('Die Tabelle `'.htmlentities(is_scalar($table) ? (string)$table : '').'` konnte ist nicht valide.');
+			return;
+		}
+		if(preg_match('/^[a-z0-9A-Z_]+$/', (string)$table)) {
 			foreach ($from as $this_from) {
 				$where = array('id' => $from);
 				$data = get_foreign_key_deleted_data($GLOBALS['dbname'], $table, $where);
@@ -6756,19 +6761,20 @@ INSERT INTO
 	}
 
 	function table_has_mergeable_structure ($table) {
-		if(preg_match('/^view_/', $table)) {
+		if(!is_scalar($table) || !preg_match('/^[a-zA-Z0-9_]+$/', (string)$table) || preg_match('/^view_/', (string)$table)) {
 			return 0;
 		}
-		$query1 = 'SHOW COLUMNS FROM '.$table;
+		$query1 = 'SHOW COLUMNS FROM `'.str_replace('`', '``', (string)$table).'`';
 		$result1 = rquery($query1);
+		$has_id = false;
 
 		while ($row1 = mysqli_fetch_row($result1)) {
-			if($row1[0] == 'id' || $row1[0] == 'name' || $row1[0] == 'abkuerzung' || $row1[0] == 'studiengang_id') {
-				return 1;
+			if($row1[0] == 'id') {
+				$has_id = true;
 			}
 		}
 
-		return 0;
+		return $has_id ? 1 : 0;
 	}
 
 	function get_father_page ($id) {
