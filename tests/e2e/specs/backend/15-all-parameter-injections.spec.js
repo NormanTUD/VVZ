@@ -46,48 +46,120 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 		try {
 			const req = ctx.request;
 			const before = await counts();
-			const totalRequests = fieldsByPage.reduce((n, x) => n + x.names.length * payloads.length * 2, 0) + 2;
-			console.log(`[progress] Admin-Injektionsmatrix: ${fieldsByPage.reduce((n, x) => n + x.names.length, 0)} Parameter, ${totalRequests} Requests ...`);
-			const progress = progressLogger('Admin-Injektionen', totalRequests, Math.max(1, Math.ceil(totalRequests / 20)));
-			let requests = 0;
+
+			// Clever dedupe:
+			// 1. Each unique parameter name is tested individually once (on the first page where it occurs).
+			// 2. Each page additionally gets combined GET/POST batches containing all of its parameters,
+			//    so page-specific combinations/pages are still exercised without repeating identical scalar tests.
+			const uniqueOwners = new Map();
 			for (const info of fieldsByPage) {
 				for (const name of info.names) {
-					for (const pl of payloads) {
-						const getUrl = `admin?page=${info.page.id}&${encodeURIComponent(name)}=${encodeURIComponent(pl.value)}`;
-						const g = await req.get(getUrl, { failOnStatusCode: false, maxRedirects: 5 });
-						const gb = await g.text();
-						expectClean(g, gb, `GET ${info.page.file} ${name} ${pl.label}`);
-						requests++;
-						progress(requests, info.page.file);
+					if (!uniqueOwners.has(name)) uniqueOwners.set(name, info.page);
+				}
+			}
+			function chunkNames(names, maxCount = 20, maxLen = 4500) {
+				const out = [];
+				let cur = [];
+				let size = 0;
+				for (const n of names) {
+					const add = encodeURIComponent(n).length + 1 + 180;
+					if (cur.length && (cur.length >= maxCount || size + add > maxLen)) {
+						out.push(cur);
+						cur = [];
+						size = 0;
 					}
-					for (const pl of payloads) {
-						const p = await req.post(`admin?page=${info.page.id}`, {
+					cur.push(n);
+					size += add;
+				}
+				if (cur.length) out.push(cur);
+				return out;
+			}
+			const batchPlan = [];
+			for (const info of fieldsByPage) {
+				for (const chunk of chunkNames(info.names)) batchPlan.push({ info, chunk });
+			}
+			const totalRequests = uniqueOwners.size * payloads.length * 2 + batchPlan.length * payloads.length * 2 + payloads.slice(0, 2).length;
+			console.log(`[progress] Admin-Injektionsmatrix: ${fieldsByPage.reduce((n, x) => n + x.names.length, 0)} Parameter (${uniqueOwners.size} eindeutig), ${batchPlan.length} Seiten-Batches, ${totalRequests} Requests (${Math.max(1, Number(process.env.E2E_INJECTION_CONCURRENCY || 10))} parallel) ...`);
+			const progress = progressLogger('Admin-Injektionen', totalRequests, Math.max(1, Math.ceil(totalRequests / 20)));
+			const tasks = [];
+			let requests = 0;
+			const bump = (label) => {
+				requests++;
+				progress(requests, label);
+			};
+			const formData = (pairs) => pairs.map(([k, v]) => encodeURIComponent(String(k)) + '=' + encodeURIComponent(String(v))).join('&');
+
+			for (const [name, owner] of uniqueOwners.entries()) {
+				for (const pl of payloads) {
+					tasks.push(async () => {
+						const getUrl = `admin?page=${owner.id}&${encodeURIComponent(name)}=${encodeURIComponent(pl.value)}`;
+						const g = await req.get(getUrl, { failOnStatusCode: false, maxRedirects: 5 });
+						expectClean(g, await g.text(), `GET ${owner.file} ${name} ${pl.label}`);
+						bump(owner.file);
+					});
+					tasks.push(async () => {
+						const p = await req.post(`admin?page=${owner.id}`, {
 							form: { [name]: pl.value },
 							failOnStatusCode: false,
 							maxRedirects: 5
 						});
-						const pb = await p.text();
-						expectClean(p, pb, `POST ${info.page.file} ${name} ${pl.label}`);
-						requests++;
-						progress(requests, info.page.file);
-					}
+						expectClean(p, await p.text(), `POST ${owner.file} ${name} ${pl.label}`);
+						bump(owner.file);
+					});
+				}
+			}
+			for (const { info, chunk } of batchPlan) {
+				for (const pl of payloads) {
+					tasks.push(async () => {
+						const qs = chunk.map((n) => `${encodeURIComponent(n)}=${encodeURIComponent(pl.value)}`).join('&');
+						const g = await req.get(`admin?page=${info.page.id}&${qs}`, { failOnStatusCode: false, maxRedirects: 5 });
+						expectClean(g, await g.text(), `GET-Batch ${info.page.file} ${pl.label}`);
+						bump(info.page.file + ' (batch)');
+					});
+					tasks.push(async () => {
+						const p = await req.post(`admin?page=${info.page.id}`, {
+							headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+							data: formData(chunk.map((n) => [n, pl.value])),
+							failOnStatusCode: false,
+							maxRedirects: 5
+						});
+						expectClean(p, await p.text(), `POST-Batch ${info.page.file} ${pl.label}`);
+						bump(info.page.file + ' (batch)');
+					});
 				}
 			}
 			// Login-Parameter separat, da beide Felder zusammen den Login-Pfad auslösen.
 			for (const pl of payloads.slice(0, 2)) {
-				const r = await req.post('admin', {
-					form: { try_login: '1', username: pl.value, password: pl.value },
-					failOnStatusCode: false,
-					maxRedirects: 5
+				tasks.push(async () => {
+					const r = await req.post('admin', {
+						form: { try_login: '1', username: pl.value, password: pl.value },
+						failOnStatusCode: false,
+						maxRedirects: 5
+					});
+					expectClean(r, await r.text(), `Login ${pl.label}`);
+					bump('Login');
 				});
-				const b = await r.text();
-				expectClean(r, b, `Login ${pl.label}`);
-				requests++;
-				progress(requests, 'Login');
 			}
+			const concurrency = Math.max(1, Number(process.env.E2E_INJECTION_CONCURRENCY || 10));
+			let next = 0;
+			const failures = [];
+			const workers = Array.from({ length: Math.min(concurrency, tasks.length) }, async () => {
+				while (true) {
+					const my = next++;
+					if (my >= tasks.length || failures.length) break;
+					try {
+						await tasks[my]();
+					} catch (e) {
+						failures.push(e);
+						break;
+					}
+				}
+			});
+			await Promise.all(workers);
+			if (failures.length) throw failures[0];
 			const after = await counts();
 			expect(after, 'Unauth-Injektionen haben DB-Daten verändert').toEqual(before);
-			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[injection-admin] ${fieldsByPage.reduce((n, x) => n + x.names.length, 0)} Parameter, ${requests} Requests getestet`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[injection-admin] ${fieldsByPage.reduce((n, x) => n + x.names.length, 0)} Parameter (${uniqueOwners.size} eindeutig), ${requests} Requests getestet`);
 		} finally {
 			await ctx.close();
 		}
