@@ -40,8 +40,9 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 					const tag = (el.tagName || '').toLowerCase();
 					const type = (el.getAttribute('type') || '').toLowerCase();
 					const text = (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('title') || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-					const href = el.getAttribute('href') || '';
-					const onclick = el.getAttribute('onclick') || '';
+					const anchor = el.closest('a[href]');
+					const href = el.getAttribute('href') || (anchor ? anchor.getAttribute('href') : '') || '';
+					const onclick = el.getAttribute('onclick') || (anchor ? anchor.getAttribute('onclick') || '' : '');
 					const form = el.closest('form');
 					if (tag === 'input' && ['submit', 'reset', 'image'].includes(type)) return;
 					if (tag === 'button') {
@@ -68,7 +69,7 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 					if (dangerRx.test(text) || dangerRx.test(href) || dangerRx.test(onclick)) return;
 					if (el.getAttribute('aria-disabled') === 'true') return;
 					const key = [tag, href, onclick, text, type, el.id || ''].join('|');
-					out.push({ rawIndex, tag, type, text, href, onclick, key, isNav: tag === 'a' && href && !/^\s*#/.test(href) });
+					out.push({ rawIndex, tag, type, text, href, onclick, key, isNav: !!href && !/^\s*#/.test(href) });
 				});
 				return out;
 			}, CLICK_SELECTOR);
