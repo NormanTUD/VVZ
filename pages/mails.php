@@ -15,13 +15,13 @@
 		<?php print get_seitentext(); ?>
 <?php
 		include_once('hinweise.php');
-		if(preg_match('/^\d+$/', get_get('mailid'))) {
+		if(preg_match('/^\d+$/', (string)(get_get('mailid') ?? ''))) {
 			$mailid = get_get('mailid');
 			$query = 'SELECT `id`, `predecessor_id`, `name`, `time`, `subject`, `message`, `sent` FROM `emails` WHERE `id` = '.esc($mailid).' OR `predecessor_id` = '.esc($mailid).' ORDER BY `time`';
 			dier($query);
 			print "a<br>\n";
 		} else {
-			if(preg_match('/^0|1$/', get_get('unreplied'))) {
+			if(preg_match('/^0|1$/', (string)(get_get('unreplied') ?? ''))) {
 				$query = 'select id, predecessor_id, name, time, subject, sent from emails';
 				if(get_get("unreplied") == 1) {
 					$query .= ' where predecessor_id is null';

@@ -5,6 +5,8 @@ const PORT = Number(process.env.E2E_CONTROL_PORT || 6081);
 const PROGRESS_FILE = process.env.E2E_PROGRESS_FILE || '/var/www/html/e2e-artifacts/progress.json';
 const PID_FILE = '/tmp/vvz-e2e-runner.pid';
 const PAUSE_FILE = '/tmp/vvz-e2e-paused';
+const FINISH_FILE = '/tmp/vvz-e2e-finish';
+const KEEP_OPEN = process.env.E2E_KEEP_OPEN === '1';
 let stoppedPid = null;
 
 function cors(res) {
@@ -55,7 +57,13 @@ const server = http.createServer((req, res) => {
 	const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
 	if (req.method === 'OPTIONS') { cors(res); res.writeHead(204); res.end(); return; }
 	if (url.pathname === '/state' && req.method === 'GET') {
-		json(res, 200, { paused: isPaused(), progress: readProgress() });
+		json(res, 200, { paused: isPaused(), keepOpen: KEEP_OPEN, finished: fs.existsSync(FINISH_FILE), progress: readProgress() });
+		return;
+	}
+	if (url.pathname === '/finish' && req.method === 'POST') {
+		try { fs.writeFileSync(FINISH_FILE, new Date().toISOString()); } catch (e) {}
+		try { if (stoppedPid) continueGroup(); } catch (e) {}
+		json(res, 200, { paused: false, keepOpen: KEEP_OPEN, finished: true, progress: readProgress() });
 		return;
 	}
 	if (url.pathname === '/pause' && (req.method === 'POST' || req.method === 'GET')) {

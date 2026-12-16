@@ -70,6 +70,17 @@ export REDIRECT_URL=/v/fakeuni/
 export XDEBUG_MODE=coverage
 chmod -R a+rwX /var/www/html/e2e-artifacts /var/www/html/tests/e2e/generated
 
+wait_for_finish_button() {
+	echo "[KeepOpen] Container und VNC bleiben offen. Zum Beenden im VNC-Fenster 'Testlauf beenden' klicken oder Ctrl+C drücken."
+	while true; do
+		if [ -f /tmp/vvz-e2e-finish ]; then
+			echo "[KeepOpen] Beenden-Button gedrückt; Container wird beendet."
+			break
+		fi
+		sleep 0.5
+	done
+}
+
 generate_coverage_reports() {
 	node js-coverage-report.mjs \
 		--dir="$E2E_JS_COVERAGE_DIR" \
@@ -111,7 +122,7 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 	fi
 	websockify --web "$VNC_WEB" 0.0.0.0:6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
 	WEBSOCKIFY_PID=$!
-	rm -f /tmp/vvz-e2e-paused /tmp/vvz-e2e-runner.pid /var/www/html/e2e-artifacts/progress.json
+	rm -f /tmp/vvz-e2e-paused /tmp/vvz-e2e-finish /tmp/vvz-e2e-runner.pid /var/www/html/e2e-artifacts/progress.json
 	node /var/www/html/tests/e2e/control-server.mjs >/tmp/vvz-control-server.log 2>&1 &
 	CONTROL_SERVER_PID=$!
 	VNC_URL="http://127.0.0.1:${E2E_HOST_VNC_PORT:-6080}/vvz-control.html?control_port=${E2E_HOST_CONTROL_PORT:-6081}"
@@ -195,7 +206,7 @@ if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
 	fi
 fi
 set +e
-rm -f /tmp/vvz-e2e-runner.pid /tmp/vvz-e2e-paused
+rm -f /tmp/vvz-e2e-runner.pid /tmp/vvz-e2e-paused /tmp/vvz-e2e-finish
 setsid bash -c 'echo $$ > /tmp/vvz-e2e-runner.pid; exec /opt/e2e/node_modules/.bin/playwright test "$@"' _ "${PLAY_ARGS[@]}" &
 RUNNER_PID=$!
 wait "$RUNNER_PID"
@@ -224,8 +235,7 @@ if [ "$STATUS" -ne 0 ]; then
 		echo "Fehlgeschlagener Test: ${FAILED_SPEC} › ${FAILED_TITLE}"
 	fi
 	if [ "${E2E_KEEP_OPEN:-0}" = "1" ]; then
-		echo "[KeepOpen] Container und VNC bleiben offen. Mit Ctrl+C beenden."
-		while true; do sleep 3600; done
+		wait_for_finish_button
 	fi
 	exit "$STATUS"
 fi
@@ -236,8 +246,7 @@ rm -f /var/www/html/e2e-artifacts/last-failed-test.json /var/www/html/e2e-artifa
 
 if [ "${E2E_HEADED:-0}" = "1" ]; then
 	if [ "${E2E_KEEP_OPEN:-0}" = "1" ]; then
-		echo "[KeepOpen] Container und VNC bleiben offen. Mit Ctrl+C beenden."
-		while true; do sleep 3600; done
+		wait_for_finish_button
 	fi
 	HOLD="${E2E_HOLD_SECONDS:-30}"
 	if [ "$HOLD" != "0" ]; then

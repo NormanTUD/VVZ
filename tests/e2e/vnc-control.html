@@ -28,6 +28,7 @@
 	<div class="row">
 		<div id="vvz-e2e-progress-text" class="label">Tests: warte auf Fortschritt ...</div>
 		<button id="vvz-e2e-pause" type="button">Pause</button>
+		<button id="vvz-e2e-finish" type="button" style="display:none">Testlauf beenden</button>
 	</div>
 	<div id="vvz-e2e-progress"><div id="vvz-e2e-progress-fill"></div></div>
 </div>
@@ -55,7 +56,10 @@
 	var textEl = document.getElementById('vvz-e2e-progress-text');
 	var fillEl = document.getElementById('vvz-e2e-progress-fill');
 	var pauseBtn = document.getElementById('vvz-e2e-pause');
+	var finishBtn = document.getElementById('vvz-e2e-finish');
 	var paused = false;
+	var keepOpen = false;
+	var finished = false;
 	var busy = false;
 
 	function formatDuration(ms) {
@@ -70,8 +74,12 @@
 	function render(state) {
 		var progress = state && state.progress ? state.progress : null;
 		paused = !!(state && state.paused);
+		keepOpen = !!(state && state.keepOpen);
+		finished = !!(state && state.finished);
 		hud.classList.toggle('paused', paused);
 		pauseBtn.textContent = paused ? 'Fortsetzen' : 'Pause';
+		finishBtn.style.display = keepOpen ? '' : 'none';
+		finishBtn.disabled = finished;
 		if (!progress) {
 			textEl.textContent = 'Tests: warte auf Fortschritt ...';
 			fillEl.style.width = '0%';
@@ -102,6 +110,7 @@
 			pauseBtn.disabled = false;
 		} catch (e) {
 			pauseBtn.disabled = true;
+			finishBtn.style.display = 'none';
 			textEl.textContent = 'Fortschrittsserver nicht erreichbar (' + api + ')';
 		}
 	}
@@ -116,6 +125,19 @@
 		} catch (e) {}
 		busy = false;
 		await poll();
+	});
+	finishBtn.addEventListener('click', async function () {
+		if (busy) return;
+		busy = true;
+		finishBtn.disabled = true;
+		try {
+			var r = await fetch(api + '/finish', { method: 'POST' });
+			if (r.ok) {
+				render(await r.json());
+				textEl.textContent = 'Testlauf wird beendet ...';
+			}
+		} catch (e) {}
+		busy = false;
 	});
 	poll();
 	setInterval(poll, 700);
