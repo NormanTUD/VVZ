@@ -45,7 +45,7 @@
 					<form method="post" enctype="multipart/form-data" action="admin?page=<?php print $GLOBALS['this_page_number']; ?>">
 						<input type="hidden" name="id" value="<?php print htmlentities($row[0]); ?>" />
 						<td><input type="text" name="name" value="<?php print htmlentities($row[1]); ?>" /></td>
-						<td><input type="password" name="password" value="" placeholder="Passwort" /></td>
+						<td><input autocomplete="new-password" type="password" name="password" value="" placeholder="Passwort" /></td>
 						<td><?php create_select($rollen, $row[2], 'role'); ?></td>
 						<td><?php create_select($dozenten, $row[3], 'dozent', $row[3] ? 0 : 1); ?></td>
 <?php

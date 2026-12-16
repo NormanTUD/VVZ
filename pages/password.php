@@ -32,8 +32,8 @@
 					<tr>
 						<input type="hidden" name="change_own_data" value="1" />
 						<td><?php print htmlentities($row[1]); ?></td>
-						<td><input type="password" name="password" value="" /></td>
-						<td><input type="password" name="password_repeat" value="" /></td>
+						<td><input autocomplete="new-password" type="password" name="password" value="" /></td>
+						<td><input autocomplete="new-password" type="password" name="password_repeat" value="" /></td>
 						<td><input type="submit" value="Speichern" /></td>
 					</tr>
 <?php
