@@ -21,14 +21,33 @@ function columnFor(field) {
 	f = f.replace(/^(dozent|gebaeude|veranstaltungstyp|pruefungstyp|titel|pruefungsamt)_/, '');
 	return f;
 }
-function valueFor(field, type, stamp) {
+function hashStr(stamp) {
+	let h = 2166136261;
+	for (let i = 0; i < stamp.length; i++) {
+		h ^= stamp.charCodeAt(i);
+		h = Math.imul(h, 16777619) >>> 0;
+	}
+	return h >>> 0;
+}
+function shortAbk(stamp, len) {
+	const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+	let h = hashStr(stamp);
+	let out = '';
+	for (let i = 0; i < len; i++) {
+		out += chars[h % chars.length];
+		h = Math.floor(h / chars.length) + ((h * 33) >>> 0);
+	}
+	if (len <= 2 && ['DE', 'EN', 'VL', 'SE', 'VO', 'TU'].includes(out)) out = out[0] + 'Q';
+	return out;
+}
+function valueFor(field, type, stamp, abkLen = 9) {
 	const f = field.toLowerCase();
-	if (f.includes('abkuerzung')) return ('X' + stamp).slice(0, 12);
+	if (f.includes('abkuerzung')) return shortAbk(stamp, abkLen);
 	if (f.includes('email')) return `e2e-${stamp}@example.org`;
-	if (f.includes('start_nr') || f.includes('startnr') || f.includes('wie_oft') || f.includes('order_key') || f.includes('semester') || f.includes('jahr')) return String(1000 + (parseInt(stamp.slice(-4), 36) % 8000));
+	if (f.includes('start_nr') || f.includes('startnr') || f.includes('wie_oft') || f.includes('order_key') || f.includes('semester') || f.includes('jahr')) return String(1000 + (hashStr(stamp) % 8000));
 	if (f.includes('date') || f.includes('termin')) return '2099-12-31';
 	if (f.includes('url')) return 'https://example.org/e2e';
-	if (type === 'number') return String(10 + (parseInt(stamp.slice(-2), 36) % 80));
+	if (type === 'number') return String(10 + (hashStr(stamp) % 80));
 	if (type === 'textarea') return `E2E Textarea ${field} ${stamp}`;
 	return `E2E ${field} ${stamp}`;
 }
@@ -97,36 +116,43 @@ for (const cfg of configs) {
 		const form = info.scope === 'tr' ? `tr:has(input[name="${info.hiddenName}"])` : `form:has(input[name="${info.hiddenName}"])`;
 		const fields = info.fields;
 		expect(fields.length).toBeGreaterThan(0);
+		const abkLen = info.table === 'language' ? 2 : 9;
 		const valid = {};
-		for (const f of fields) valid[f.name] = valueFor(f.name, f.type, stamp);
+		for (const f of fields) valid[f.name] = valueFor(f.name, f.type, stamp, abkLen);
+		let uniqueSeq = 0;
+		const makeFresh = (tag) => {
+			const suffix = `${stamp}_${tag}_${++uniqueSeq}`;
+			const fresh = {};
+			for (const g of fields) fresh[g.name] = valueFor(g.name, g.type, suffix, abkLen);
+			if (fresh.new_faculty_name !== undefined) fresh.new_faculty_name = `E2E Fresh ${suffix}`;
+			if (fresh.new_dozent_first_name !== undefined) fresh.new_dozent_first_name = `E2E${uniqueSeq}`;
+			return fresh;
+		};
 
 		for (let fieldIdx = 0; fieldIdx < fields.length; fieldIdx++) {
 			const f = fields[fieldIdx];
-			const suffix = stamp + '_' + f.name.replace(/[^a-z0-9]/gi, '') + '_' + fieldIdx;
-			const fresh = {};
-			for (const g of fields) fresh[g.name] = valueFor(g.name, g.type, suffix);
-			if (f.name === 'new_faculty_name') fresh[f.name] = `E2E Fresh ${suffix}`;
-			if (f.name === 'new_dozent_first_name') fresh[f.name] = `E2E${fieldIdx}`;
-			const oneMissing = { ...fresh, [f.name]: '' };
+			const missingFresh = makeFresh('missing_' + fieldIdx);
+			const oneMissing = { ...missingFresh, [f.name]: '' };
 			await gotoAdminPage(page, cfg.file);
 			const missingText = await submitCreate(page, form, oneMissing);
-			expect(missingText, `Leer-Prüfung fehlgeschlagen: ${cfg.file} Feld ${f.name} (${f.tag}/${f.type}) leer; Meldung fehlt.\n${await collectPageDiagnostics(page, 'leer ' + cfg.file + ' ' + f.name)}`).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht/i);
+			expect(missingText, `Leer-Prüfung fehlgeschlagen: ${cfg.file} Feld ${f.name} (${f.tag}/${f.type}) leer; Meldung fehlt.\n${await collectPageDiagnostics(page, 'leer ' + cfg.file + ' ' + f.name)}`).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht|keine ganze Zahl|ungültig|ungueltig|nicht erlaubt/i);
 			await dbQuery('SHOW TABLES LIKE "users"');
 
-			const inject = { ...fresh, [f.name]: sqlPayloadFor(f.name, f.type) };
+			const injectFresh = makeFresh('inject_' + fieldIdx);
+			const inject = { ...injectFresh, [f.name]: sqlPayloadFor(f.name, f.type) };
 			await gotoAdminPage(page, cfg.file);
 			const injectText = await submitCreate(page, form, inject);
 			expect(injectText).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL/i);
 			const usersTables = await dbQuery('SHOW TABLES LIKE "users"');
 			expect(usersTables.length).toBeGreaterThan(0);
-			expect(injectText, `SQLi-Prüfung ohne erwartete Reaktion: ${cfg.file} Feld ${f.name} Wert ${JSON.stringify(inject[f.name])}\n${await collectPageDiagnostics(page, 'sqli ' + cfg.file + ' ' + f.name)}`).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht/i);
+			expect(injectText, `SQLi-Prüfung ohne erwartete Reaktion: ${cfg.file} Feld ${f.name} Wert ${JSON.stringify(inject[f.name])}\n${await collectPageDiagnostics(page, 'sqli ' + cfg.file + ' ' + f.name)}`).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht|keine ganze Zahl|ungültig|ungueltig|nicht erlaubt/i);
 			console.log(`[systematic][${cfg.file}] ${f.name} (${f.tag}/${f.type}) leer+SQLi getestet`);
 		}
 
 		await gotoAdminPage(page, cfg.file);
 		const createMarker = `${cfg.marker} ${stamp}`;
 		const first = fields[0];
-		valid[first.name] = valueFor(first.name, first.type, stamp);
+		valid[first.name] = valueFor(first.name, first.type, stamp, abkLen);
 		if (first.name === 'new_faculty_name') valid[first.name] = createMarker;
 		if (first.name === 'new_gebaeude_name') valid[first.name] = createMarker;
 		if (first.name === 'new_dozent_first_name') valid[first.name] = 'E2E';
