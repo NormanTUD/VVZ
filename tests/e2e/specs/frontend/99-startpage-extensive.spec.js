@@ -103,7 +103,10 @@ test.describe('Startseite: ausführlicher Abschluss-Test (öffentlich)', () => {
 
 		const otherSemester = await dbQuery(`SELECT id FROM semester WHERE id <> ${Number(ev.semester_id)} ORDER BY id LIMIT 1`);
 		if (otherSemester.length) {
-			filtered = await submitFilter(page, { vltitel: ev.name, semester: otherSemester[0].id });
+			const otherSemUrl = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${Number(otherSemester[0].id)}&institut=${encodeURIComponent(meta.fake.instituteId)}&vltitel=${encodeURIComponent(ev.name)}`;
+			const otherResp = await page.goto(otherSemUrl, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+			await assertNoPhpFailure(page, otherResp);
+			filtered = await page.locator('body').innerText();
 			expect(filtered, `Veranstaltung erscheint fälschlich im anderen Semester ${otherSemester[0].id}`).not.toContain(ev.name);
 			expect(filtered).not.toMatch(/Fatal error|Warning:|Undefined array key/i);
 		}
