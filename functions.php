@@ -5965,7 +5965,7 @@ INSERT INTO
 		}
 
 ?>
-		<select <?php print $class; ?> <?php print $submit_on_change; print $aria_labelledby; ?> name="<?php print htmlentities($name); ?>"<?php print ($noautosubmit == 1 ? ' noautosubmit="1"' : ''); ?>>
+		<select <?php print $class; ?> <?php print $submit_on_change; print $aria_labelledby; ?> name="<?php print htmlentities((string)($name ?? "")); ?>"<?php print ($noautosubmit == 1 ? ' noautosubmit="1"' : ''); ?>>
 <?php
 			if($allow_empty) {
 ?>
@@ -5975,11 +5975,11 @@ INSERT INTO
 			foreach ($data as $datum) {
 				if(is_array($datum)) {
 ?>
-					<option value="<?php print $datum[0]; ?>" <?php print ($chosen && $datum[0] == $chosen) ? 'selected' : ''; ?>><?php print htmlentities($datum[1]); ?></option>
+					<option value="<?php print htmlentities((string)($datum[0] ?? "")); ?>" <?php print ($chosen && $datum[0] == $chosen) ? 'selected' : ''; ?>><?php print htmlentities((string)($datum[1] ?? "")); ?></option>
 <?php
 				} else {
 ?>
-					<option value="<?php print $datum; ?>" <?php print ($chosen && $datum == $chosen) ? 'selected' : ''; ?>><?php print htmlentities($datum); ?></option>
+					<option value="<?php print htmlentities((string)($datum ?? "")); ?>" <?php print ($chosen && $datum == $chosen) ? 'selected' : ''; ?>><?php print htmlentities((string)($datum ?? "")); ?></option>
 <?php
 				}
 			}
