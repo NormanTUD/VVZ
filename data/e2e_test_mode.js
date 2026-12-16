@@ -262,4 +262,22 @@
 	};
 	window.VVZ_E2E = api;
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureStyle); else ensureStyle();
+
+	function revealHeadedField(el) {
+		if (!window.__VVZ_E2E_HEADED || !el) return;
+		var tag = (el.tagName || '').toLowerCase();
+		if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') return;
+		var type = (el.getAttribute('type') || '').toLowerCase();
+		if (type === 'hidden' || type === 'submit' || type === 'button' || type === 'reset') return;
+		if (!isVisible(el)) return;
+		var name = el.getAttribute('name') || el.getAttribute('id') || tag;
+		var value = tag === 'select' ? (el.value || '') : (el.value || '');
+		if (value.length > 32) value = value.slice(0, 32) + '…';
+		var label = tag === 'select' ? ('Auswahl: ' + name + ' = ' + value) : (tag === 'textarea' ? ('Text: ' + name) : ('Eingabe: ' + name + (value ? ' = ' + value : '')));
+		if (label.length > 80) label = label.slice(0, 80) + '…';
+		overlay(el, label);
+	}
+	document.addEventListener('focusin', function (e) { revealHeadedField(e.target); }, true);
+	document.addEventListener('input', function (e) { revealHeadedField(e.target); }, true);
+	document.addEventListener('change', function (e) { revealHeadedField(e.target); }, true);
 })();
