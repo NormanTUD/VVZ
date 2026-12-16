@@ -58,8 +58,17 @@
 		return $out;
 	}
 
+	function api_log_parameters ($parameters) {
+		$value = is_scalar($parameters) ? (string)$parameters : '';
+		if(function_exists('mb_substr')) {
+			return mb_substr($value, 0, 500, 'UTF-8');
+		}
+		return substr($value, 0, 500);
+	}
+
 	function api_log_call ($auth_code, $log_data) {
-		$query = 'INSERT INTO `api_log` (`auth_code_id`, `time`, `parameter`, `ip`, `api_error_code_id`) VALUES ('.esc(get_auth_code_id($auth_code)).', now(), '.esc($log_data['parameters']).', '.esc($log_data['ip']).', '.esc($log_data['error']).')';
+		$parameters = api_log_parameters($log_data['parameters'] ?? '');
+		$query = 'INSERT INTO `api_log` (`auth_code_id`, `time`, `parameter`, `ip`, `api_error_code_id`) VALUES ('.esc(get_auth_code_id($auth_code)).', now(), '.esc($parameters).', '.esc($log_data['ip']).', '.esc($log_data['error']).')';
 		rquery($query);
 	}
 
@@ -540,7 +549,7 @@
 		} else {
 			print "Der Auth-Code ist leider nicht richtig.";
 			$log_data['error'] = 2;
-			$query = 'INSERT INTO `api_log` (`auth_code_id`, `time`, `parameter`, `ip`, `api_error_code_id`) VALUES (null, now(), '.esc($log_data['parameters']).', '.esc($log_data['ip']).', '.esc($log_data['error']).')';
+			$query = 'INSERT INTO `api_log` (`auth_code_id`, `time`, `parameter`, `ip`, `api_error_code_id`) VALUES (null, now(), '.esc(api_log_parameters($log_data['parameters'] ?? '')).', '.esc($log_data['ip']).', '.esc($log_data['error']).')';
 			rquery($query);
 		}
 
