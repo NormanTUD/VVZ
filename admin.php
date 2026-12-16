@@ -101,9 +101,9 @@ if(!$GLOBALS['logged_in']) {
 				<form method="post">
 					<input type="hidden" name="try_login" value="1" />
 					<div class="height_10px"></div>
-					<input type="text" name="username" placeholder="Benutzername" />
+					<input type="text" name="username" autocomplete="username" placeholder="Benutzername" />
 					<div class="height_10px"></div>
-					<input type="password" name="password" placeholder="Passwort" />
+					<input type="password" name="password" autocomplete="current-password" placeholder="Passwort" />
 					<div class="height_10px"></div>
 					<input type="submit" value="Anmelden" />
 				</form>
