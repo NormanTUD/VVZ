@@ -5738,7 +5738,7 @@ INSERT INTO
 		if(!check_function_rights(__FUNCTION__)) { return; }
 		eval(check_values(
 			[
-				array("table" => "page_info", "col" => "page_id", "name" => "Seiten-ID"),
+				array("table" => "page_info", "col" => "page_id", "name" => "Seiten-ID", "varname" => "id"),
 				array("table" => "page_info", "col" => "info", "name" => "Seiteninfo"),
 			]
 		));
