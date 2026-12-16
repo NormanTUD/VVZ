@@ -101,9 +101,15 @@ test.describe('Startseite: ausführlicher Abschluss-Test (öffentlich)', () => {
 		expect(filtered).not.toContain(ev.name);
 		expect(filtered).not.toMatch(/Fatal error|Warning:|Undefined array key/i);
 
-		filtered = await submitFilter(page, { vltitel: ev.name, semester: 999999 });
-		expect(filtered).not.toContain(ev.name);
-		expect(filtered).not.toMatch(/Fatal error|Warning:|Undefined array key/i);
+		const otherSemester = await dbQuery(`SELECT id FROM semester WHERE id <> ${Number(ev.semester_id)} ORDER BY id LIMIT 1`);
+		if (otherSemester.length) {
+			filtered = await submitFilter(page, { vltitel: ev.name, semester: otherSemester[0].id });
+			expect(filtered, `Veranstaltung erscheint fälschlich im anderen Semester ${otherSemester[0].id}`).not.toContain(ev.name);
+			expect(filtered).not.toMatch(/Fatal error|Warning:|Undefined array key/i);
+		}
+		const invalidResp = await page.goto(`startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=999999&institut=${encodeURIComponent(meta.fake.instituteId)}&vltitel=${encodeURIComponent(ev.name)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+		await assertNoPhpFailure(page, invalidResp);
+		expect(await page.locator('body').innerText(), 'Ungültiges Semester zeigt keine sinnvolle Ansicht').not.toMatch(/Fatal error|Warning:|Undefined array key|Undefined variable/i);
 	});
 
 	test('Veranstaltungsdetail: alle DB-Felder und Links konsistent', async ({ page, request }) => {
