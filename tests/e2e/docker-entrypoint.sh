@@ -19,7 +19,8 @@ GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 SQL
 echo -n rootpw > /etc/vvzdbpw
-chmod 600 /etc/vvzdbpw
+chown root:www-data /etc/vvzdbpw
+chmod 640 /etc/vvzdbpw
 
 XDEBUG_MODE=off php -r '
 $dbh = mysqli_connect("127.0.0.1", "root", "rootpw", "", 3306);
