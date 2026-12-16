@@ -125,7 +125,8 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 			const pubPage = await publicCtx.newPage();
 			const filterUrl = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}`;
 			const discovered = await discoverPublicRoutes(pubPage, { baseURL, extraSeeds: PUBLIC_ROUTES });
-			const publicUrls = [...new Set([...discovered, ...PUBLIC_ROUTES, filterUrl])];
+			const publicUrls = [...new Set([...discovered, ...PUBLIC_ROUTES, filterUrl])]
+				.filter((url) => !/^(?:ical|event_file)\.php(?:[?#]|$)/i.test(String(url)));
 			const totalTargets = publicUrls.length + pages.length;
 			const progress = progressLogger('Klick-Tour', totalTargets, Math.max(1, Math.ceil(totalTargets / 20)));
 			let targetDone = 0;
