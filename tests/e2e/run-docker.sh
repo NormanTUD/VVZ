@@ -96,7 +96,7 @@ fi
 if [ -t 0 ] && [ -t 1 ]; then
 	RUN_ARGS+=(-it)
 fi
-for v in E2E_TLS_HOST E2E_TLS_PORT E2E_TLS_TIMEOUT E2E_TLS_REQUIRED; do
+for v in E2E_TLS_HOST E2E_TLS_PORT E2E_TLS_TIMEOUT E2E_TLS_REQUIRED E2E_SKIP_TLS_EXTERNAL; do
 	if [ -n "${!v:-}" ]; then RUN_ARGS+=(-e "$v=${!v}"); fi
 done
 if [ "$HEADED" = "1" ]; then

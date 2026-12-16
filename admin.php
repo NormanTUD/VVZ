@@ -3,6 +3,10 @@ $php_start = microtime(true);
 include_once("config.php");
 include_once("mysql.php");
 include_once("functions.php");
+if(!headers_sent()) {
+	header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+	header('Pragma: no-cache');
+}
 $filename = 'admin';
 $GLOBALS['adminpage'] = 1;
 $page_title = $GLOBALS['university_name']." | Administration";

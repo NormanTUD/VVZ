@@ -210,6 +210,9 @@ function buildMarkdown(report) {
 
 test.describe('Produktionsserver TLS-/Post-Quanten-Sicherheitsprüfung', () => {
 	test(`HTTPS-Verbindung, Zertifikat, TLS, HSTS und Post-Quanten-Prüfung für ${HOST}`, async ({}, testInfo) => {
+		if (process.env.E2E_SKIP_TLS_EXTERNAL === '1') {
+			test.skip(true, 'TLS-Prüfung läuft im CI-Job "External TLS Security Audit" parallel zu den PHP-Tests.');
+		}
 		test.setTimeout(180000);
 		const report = {
 			time: new Date().toISOString(),
