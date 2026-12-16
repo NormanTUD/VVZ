@@ -15,6 +15,7 @@ MAX_INJECTION_REQUESTS="${E2E_MAX_INJECTION_REQUESTS:-}"
 MAX_INJECTION_PARAMS="${E2E_MAX_INJECTION_PARAMS:-}"
 COMPLETE="${E2E_COMPLETE:-0}"
 KEEP_GOING="${E2E_KEEP_GOING:-0}"
+CI_MODE=0
 FORCE_BUILD=0
 HELP=0
 PLAY_ARGS=()
@@ -139,7 +140,7 @@ for arg in "$@"; do
 	case "$arg" in
 		-h|--help) HELP=1 ;;
 		--headed) HEADED=1; PLAY_ARGS+=("$arg") ;;
-		--ci) PLAY_ARGS+=("$arg") ;;
+		--ci) CI_MODE=1 ;;
 		--complete|--complete-all) COMPLETE=1 ;;
 		--keep-going|--keep_going|--continue-on-failure|--continue_on_failure) KEEP_GOING=1 ;;
 		--frontend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "frontend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=frontend; SEEN_SCOPE=frontend ;;
@@ -211,6 +212,9 @@ if [ "${E2E_SKIP_BUILD:-0}" != "1" ] && [ "$NEED_BUILD" = "1" ]; then
 fi
 
 RUN_ARGS=(--rm --init -v "$ROOT:/var/www/html" -v "$OUT:/var/www/html/e2e-artifacts" -v "$ROOT/tests/e2e/docker-entrypoint.sh:/usr/local/bin/vvz-e2e-entrypoint:ro" -e "E2E_SCOPE=${SCOPE}")
+if [ "$CI_MODE" = "1" ]; then
+	RUN_ARGS+=(-e CI=1 -e E2E_LIVE_PROGRESS=0 -e E2E_NO_SOUND=1)
+fi
 if [ "$CHANGED" = "1" ]; then
 	RUN_ARGS+=(-e "E2E_CHANGED_FILES_FILE=/var/www/html/e2e-artifacts/changed-files.txt")
 fi
