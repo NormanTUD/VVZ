@@ -56,6 +56,12 @@ if (!$instituteId) {
 }
 $instituteExisting = get_single_row_from_query("SELECT name FROM institut WHERE id = " . esc($instituteId));
 
+$emptyInstituteName = 'E2E Leere Fakultaet';
+if (!get_single_row_from_query("SELECT id FROM institut WHERE name = " . esc($emptyInstituteName) . " LIMIT 1")) {
+	e2e_sql("INSERT INTO institut (name,start_nr) VALUES (" . esc($emptyInstituteName) . ", 999)");
+}
+$emptyInstituteId = (int) get_single_row_from_query("SELECT id FROM institut WHERE name = " . esc($emptyInstituteName) . " LIMIT 1");
+
 $dozFirst = 'E2E';
 $dozLast = 'Dozent';
 e2e_sql("INSERT IGNORE INTO dozent (first_name,last_name,ausgeschieden) VALUES (" . esc($dozFirst) . ',' . esc($dozLast) . ",'0')");
@@ -243,6 +249,8 @@ file_put_contents($generatedDir . '/meta.json', json_encode(array(
 	'fake' => array(
 		'instituteName' => $instituteName,
 		'instituteId' => $instituteId,
+		'emptyInstituteName' => $emptyInstituteName,
+		'emptyInstituteId' => $emptyInstituteId,
 		'dozentFirstName' => $dozFirst,
 		'dozentLastName' => $dozLast,
 		'dozentId' => $dozentId,
