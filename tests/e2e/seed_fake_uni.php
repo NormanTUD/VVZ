@@ -160,7 +160,8 @@ if ($pnId) {
 
 e2e_sql("INSERT IGNORE INTO faq (frage,antwort,wie_oft_gestellt) VALUES ('E2E Frage','E2E Antwort',1)");
 e2e_sql("INSERT IGNORE INTO api_auth_codes (auth_code,email,ansprechpartner,grund,user_id,last_access) VALUES ('E2E-CODE','e2e@example.org','E2E Kontakt','E2E Test',1,NOW())");
-e2e_sql("INSERT IGNORE INTO api_error_code (name) VALUES ('E2E API Fehler')");
+e2e_sql("INSERT IGNORE INTO api_error_code (id,name) VALUES (1,'Kein Fehler'),(2,'Falscher Auth-Code'),(3,'Falsche Parameter'),(4,'Zu wenig Zeit vergangen')");
+if (!get_single_row_from_query("SELECT id FROM api_error_code WHERE id = 1")) { e2e_sql("INSERT INTO api_error_code (id,name) VALUES (1,'Kein Fehler')"); }
 e2e_sql("INSERT IGNORE INTO pruefungsamt (name) VALUES ('E2E Pruefungsamt')");
 $paId = (int) get_single_row_from_query("SELECT id FROM pruefungsamt WHERE name = 'E2E Pruefungsamt' LIMIT 1");
 if ($paId) {
