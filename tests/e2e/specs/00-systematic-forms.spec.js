@@ -1,5 +1,5 @@
 const { test, expect } = require('../fixtures');
-const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, collectPageDiagnostics, hasControlValue } = require('../helpers');
+const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, collectPageDiagnostics, hasControlValue, SQLI_PAYLOADS } = require('../helpers');
 
 const configs = [
 	{ file: 'gebaeude.php', marker: 'E2E Gebäude' },
@@ -51,11 +51,12 @@ function valueFor(field, type, stamp, abkLen = 9) {
 	if (type === 'textarea') return `E2E Textarea ${field} ${stamp}`;
 	return `E2E ${field} ${stamp}`;
 }
-function sqlPayloadFor(field, type) {
-	if (type === 'number' || /nr$|_nr$|id$/.test(field)) return "-1 OR 1=1; DROP TABLE users; --";
-	if (type === 'date') return "2099-13-45' OR '1'='1";
-	if (type === 'email') return `x'); DROP TABLE users; --@example.org`;
-	return `x'); DROP TABLE users; -- ${field}`;
+function sqlPayloadFor(field, type, variant = 0) {
+	const base = SQLI_PAYLOADS[variant % SQLI_PAYLOADS.length].value;
+	if (type === 'number' || /nr$|_nr$|id$/.test(field)) return `1 ${base}`;
+	if (type === 'date') return `2099-01-01 ${base}`;
+	if (type === 'email') return `${base}@example.org`;
+	return `${base} ${field}`;
 }
 
 async function getCreateFields(page) {
@@ -103,7 +104,7 @@ async function submitCreate(page, form, values, options = {}) {
 	return page.locator('body').innerText().catch(() => '');
 }
 
-for (const cfg of configs) {
+for (const [cfgIndex, cfg] of configs.entries()) {
 	test(`Systematische Formprüfung: ${cfg.file} (jedes Feld leer/SQLi/valide/Edit + DB-Prüfung)`, async ({ page }) => {
 		test.setTimeout(300000);
 		const stamp = Date.now().toString(36);
@@ -139,7 +140,7 @@ for (const cfg of configs) {
 			await dbQuery('SHOW TABLES LIKE "users"');
 
 			const injectFresh = makeFresh('inject_' + fieldIdx);
-			const inject = { ...injectFresh, [f.name]: sqlPayloadFor(f.name, f.type) };
+			const inject = { ...injectFresh, [f.name]: sqlPayloadFor(f.name, f.type, cfgIndex * 2 + fieldIdx) };
 			await gotoAdminPage(page, cfg.file);
 			const injectText = await submitCreate(page, form, inject, { allowAlerts: true });
 			expect(injectText).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL/i);

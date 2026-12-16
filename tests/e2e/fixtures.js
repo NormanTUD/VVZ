@@ -28,7 +28,82 @@ function assertNoUnexpectedErrors(page) {
 	}
 }
 
+
+function failureArtifactDir() {
+	return process.env.E2E_FAILURE_DIR || path.resolve(__dirname, '../../e2e-artifacts/failure-screenshots');
+}
+
+async function saveFailureArtifacts(page, testInfo, label) {
+	const dir = failureArtifactDir();
+	fs.mkdirSync(dir, { recursive: true });
+	const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+	const safe = String(label || testInfo.title || 'failure').replace(/[^A-Za-z0-9_.-]+/g, '_').slice(0, 80);
+	const base = `${stamp}_${safe}`;
+	const pngPath = path.join(dir, `${base}.png`);
+	const metaPath = path.join(dir, `${base}.json`);
+	const htmlPath = path.join(dir, `${base}.html`);
+	const latestPng = path.join(dir, 'latest-failure.png');
+	const latestMeta = path.join(dir, 'latest-failure.json');
+	let url = '';
+	let title = '';
+	let body = '';
+	let alerts = [];
+	let actions = [];
+	try { url = page.url(); } catch (e) {}
+	try { title = await page.title(); } catch (e) {}
+	try {
+		const { collectGuiAlerts } = require('./helpers');
+		alerts = await collectGuiAlerts(page);
+	} catch (e) {}
+	try {
+		actions = await page.evaluate(() => (window.__VVZ_E2E_ACTIONS || []).slice(-30));
+	} catch (e) {}
+	try { body = await page.locator('body').innerText(); } catch (e) {}
+	try {
+		await page.screenshot({ path: pngPath, fullPage: true, timeout: 15000, animations: 'disabled' });
+		fs.copyFileSync(pngPath, latestPng);
+	} catch (e) {
+		console.log('[failure-artifact] Screenshot fehlgeschlagen: ' + (e && e.message ? e.message : e));
+	}
+	try {
+		const content = await page.content();
+		if (content.length <= 3 * 1024 * 1024) fs.writeFileSync(htmlPath, content);
+	} catch (e) {}
+	const meta = {
+		time: new Date().toISOString(),
+		title: testInfo ? testInfo.title : (label || 'global-setup'),
+		file: testInfo ? testInfo.file : '',
+		line: testInfo ? testInfo.line : '',
+		status: testInfo ? testInfo.status : 'failed',
+		url,
+		pageTitle: title,
+		errors: testInfo && Array.isArray(testInfo.errors) ? testInfo.errors.map((e) => e && (e.message || String(e))) : [],
+		alerts,
+		actions,
+		bodyText: body.slice(0, 8000),
+		screenshot: pngPath,
+		html: fs.existsSync(htmlPath) ? htmlPath : ''
+	};
+	fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+	fs.writeFileSync(latestMeta, JSON.stringify(meta, null, 2));
+	try {
+		if (testInfo && testInfo.attach) {
+			await testInfo.attach('failure-screenshot', { path: pngPath, contentType: 'image/png' });
+		}
+	} catch (e) {}
+	console.log(`[failure-artifact] Screenshot gespeichert: ${pngPath}`);
+	return pngPath;
+}
+
 const test = base.test.extend({
+	_failureScreenshot: [async ({ page, _browserConsole }, use, testInfo) => {
+		await use();
+		const browserErrors = page.__vvzE2EErrors && page.__vvzE2EErrors.length && !process.env.E2E_ALLOW_BROWSER_ERRORS;
+		const failed = (testInfo.status && testInfo.status !== testInfo.expectedStatus) || (testInfo.errors && testInfo.errors.length > 0) || browserErrors;
+		if (failed) {
+			await saveFailureArtifacts(page, testInfo, testInfo.title);
+		}
+	}, { auto: true }],
 	_browserConsole: [async ({ page }, use, testInfo) => {
 		attachConsole(page, testInfo);
 		const headed = process.env.E2E_HEADED === '1';
@@ -63,4 +138,4 @@ const test = base.test.extend({
 	}, { auto: true }]
 });
 
-module.exports = { test, expect: base.expect, attachConsole, assertNoUnexpectedErrors };
+module.exports = { test, expect: base.expect, attachConsole, assertNoUnexpectedErrors, saveFailureArtifacts };

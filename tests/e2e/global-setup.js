@@ -18,6 +18,10 @@ module.exports = async function globalSetup() {
 	const loggedIn = await page.locator('a[href="logout.php"]').count();
 	if (!loggedIn) {
 		const text = await page.locator('body').innerText().catch(() => '');
+		try {
+			const { saveFailureArtifacts } = require('./fixtures');
+			await saveFailureArtifacts(page, null, 'global-setup-login-failed');
+		} catch (e) {}
 		await browser.close();
 		throw new Error('E2E global setup login failed. Page text: ' + text.slice(0, 600));
 	}

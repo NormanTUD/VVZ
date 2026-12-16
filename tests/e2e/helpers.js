@@ -10,6 +10,21 @@ function readGenerated(name) {
 const pages = readGenerated('pages.json');
 const meta = readGenerated('meta.json');
 const byFile = Object.fromEntries(pages.map((p) => [p.file, p.id]));
+const SQLI_PAYLOADS = [
+	{ name: 'single-quote-drop', value: "x'); DROP TABLE users; --" },
+	{ name: 'double-quote-drop', value: 'x"); DROP TABLE users; --' },
+	{ name: 'single-quote-or', value: "' OR '1'='1" },
+	{ name: 'double-quote-or', value: '" OR "1"="1' },
+	{ name: 'union-select', value: "' UNION SELECT NULL, NULL, NULL -- " },
+	{ name: 'comment-single', value: "' OR 1=1 /*" },
+	{ name: 'double-quote-comment', value: '" OR 1=1 /*' },
+	{ name: 'backslash-quote', value: "\\' OR 1=1 -- " },
+	{ name: 'paren-or', value: "') OR ('1'='1" },
+	{ name: 'semicolon-select', value: '1; SELECT 1 -- ' },
+	{ name: 'double-quote-only', value: '"' },
+	{ name: 'single-quote-only', value: "'" }
+];
+
 
 async function collectGuiAlerts(page) {
 	try {
@@ -330,4 +345,4 @@ function dbQuery(sql) {
 	return res;
 }
 
-module.exports = { pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue };
+module.exports = { SQLI_PAYLOADS, pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue };

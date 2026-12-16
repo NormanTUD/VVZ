@@ -209,6 +209,7 @@ jobs:
             e2e-artifacts/e2e-php-coverage.json
             e2e-artifacts/js-coverage.json
             e2e-artifacts/playwright-report
+            e2e-artifacts/failure-screenshots
           if-no-files-found: warn
 
   # Dedicated coverage job. It runs the full DB suite and the pure suite

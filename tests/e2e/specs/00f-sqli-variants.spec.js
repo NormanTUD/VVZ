@@ -1,0 +1,81 @@
+const { test, expect } = require('../fixtures');
+const { gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, SQLI_PAYLOADS, collectPageDiagnostics } = require('../helpers');
+
+let seq = 0;
+function uniqueAbk(prefix) {
+	return (prefix + (++seq).toString(36).toUpperCase() + 'ZZZZZZZZZZ').slice(0, 9);
+}
+
+async function submitGebaeude(page, name, abk) {
+	await gotoAdminPage(page, 'gebaeude.php');
+	const block = page.locator('tr:has(input[name="create_gebaeude"])').first();
+	await block.locator('input[name="new_gebaeude_name"]').fill(name);
+	await block.locator('input[name="new_abkuerzung"]').fill(abk);
+	await Promise.all([
+		page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+		block.locator('input[type="submit"][value="Speichern"]').first().click()
+	]);
+	await page.waitForLoadState('domcontentloaded').catch(() => {});
+	await assertNoPhpFailure(page, null, { allowAlerts: true });
+	const text = await page.locator('body').innerText().catch(() => '');
+	expect(text, `SQL-Fehler bei SQLi-Payload\n${await collectPageDiagnostics(page, 'SQLi Formular')}`).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL|Duplicate entry|Unknown column/i);
+	expect((await dbQuery('SHOW TABLES LIKE "users"')).length, 'users-Tabelle nach SQLi fehlt').toBeGreaterThan(0);
+	return text;
+}
+
+test.describe('SQL-Injection-Varianten mit einfachen/doppelten Anführungszeichen', () => {
+	test('alle Payloads in Textfeld inkl. ", \\', Kommentaren und UNION', async ({ page }) => {
+		test.setTimeout(300000);
+		const stamp = Date.now().toString(36);
+		for (let i = 0; i < SQLI_PAYLOADS.length; i++) {
+			const p = SQLI_PAYLOADS[i];
+			const text = await submitGebaeude(page, `E2E SQLi ${stamp} ${i} ${p.value}`, uniqueAbk('S'));
+			if (/erfolgreich eingetragen/i.test(text)) {
+				const rows = dbLookup('gebaeude', { name: `E2E SQLi ${stamp} ${i} ${p.value}` });
+				expect(rows.length, `Gespeicherter SQLi-Text nicht in DB für ${p.name}`).toBeGreaterThan(0);
+			}
+			console.log(`[sqli][gebaeude-name] ${p.name} sicher verarbeitet`);
+		}
+	});
+
+	test('doppelte Anführungszeichen, Backslash und Kommentare in Abkürzung', async ({ page }) => {
+		test.setTimeout(180000);
+		const variants = [
+			{ name: 'double-quote-prefix', value: 'A"' },
+			{ name: 'single-quote-prefix', value: "B'" },
+			{ name: 'double-or', value: 'C" OR 1' },
+			{ name: 'single-or', value: "D' OR 1" },
+			{ name: 'backslash-quote', value: "E\\' OR" },
+			{ name: 'comment', value: 'F/* OR' }
+		];
+		const stamp = Date.now().toString(36);
+		for (const v of variants) {
+			await submitGebaeude(page, `E2E SQLi Abk ${stamp} ${v.name}`, v.value);
+			console.log(`[sqli][gebaeude-abk] ${v.name} sicher verarbeitet`);
+		}
+	});
+
+	test('SQLi im Login (doppelte + einfache Anführungszeichen) wird abgelehnt', async ({ page, browser }) => {
+		test.setTimeout(120000);
+		const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/';
+		const ctx = await browser.newContext({ baseURL });
+		const p = await ctx.newPage();
+		try {
+			await p.goto('admin', { waitUntil: 'domcontentloaded' });
+			await p.locator('input[name="username"]').fill(`Admin" OR "1"="1' OR '1'='1`);
+			await p.locator('input[name="password"]').fill(`x'); DROP TABLE users; --`);
+			await Promise.all([
+				p.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				p.locator('input[value="Anmelden"]').click()
+			]);
+			await p.waitForLoadState('domcontentloaded').catch(() => {});
+			const text = await p.locator('body').innerText().catch(() => '');
+			expect(text).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL/i);
+			expect(await p.locator('a[href="logout.php"]').count()).toBe(0);
+			expect(await p.locator('input[name="username"]').count()).toBeGreaterThan(0);
+			expect((await dbQuery('SHOW TABLES LIKE "users"')).length).toBeGreaterThan(0);
+		} finally {
+			await ctx.close();
+		}
+	});
+});

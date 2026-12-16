@@ -1,5 +1,5 @@
 const { test, expect } = require('../fixtures');
-const { assertNoPhpFailure, dbQuery } = require('../helpers');
+const { assertNoPhpFailure, dbQuery, SQLI_PAYLOADS } = require('../helpers');
 
 const keys = [
 	'vltitel', 'modul', 'veranstaltungstyp_id', 'wochentag', 'stunde', 'dozent',
@@ -7,24 +7,38 @@ const keys = [
 	'institut', 'semester', 'bereich', 'opal_zwingend', 'show_pruefungen'
 ];
 
-test.describe('Öffentliche Filter: SQLi, XSS, kaputte Werte', () => {
-	test('jeder GET-Filterwert wird sicher verarbeitet', async ({ page, request }) => {
-		test.setTimeout(240000);
-		for (const key of keys) {
-			const payload = key === 'semester' || key === 'studiengang' || key === 'institut'
-				? '1 OR 1=1'
-				: `x'); DROP TABLE users; -- <script>window.__xss=1</script>`;
-			const url = `startseite?${encodeURIComponent(key)}=${encodeURIComponent(payload)}`;
-			const resp = await page.goto(url, { waitUntil: 'domcontentloaded' });
-			await assertNoPhpFailure(page, resp);
-			const status = resp ? resp.status() : 200;
-			expect(status, `HTTP status for ${key}`).toBeLessThan(500);
-			const text = await page.locator('body').innerText().catch(() => '');
-			expect(text, `SQL-Fehler bei ${key}`).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL/i);
-			expect(await page.evaluate(() => window.__xss)).toBeUndefined();
-			const users = await dbQuery('SHOW TABLES LIKE "users"');
-			expect(users.length, `users-Tabelle nach ${key} fehlt`).toBeGreaterThan(0);
-			console.log(`[filter-sqli] ${key} sicher verarbeitet`);
+async function checkFilter(page, key, payload, label) {
+	const url = `startseite?${encodeURIComponent(key)}=${encodeURIComponent(payload)}`;
+	const resp = await page.goto(url, { waitUntil: 'domcontentloaded' });
+	await assertNoPhpFailure(page, resp);
+	expect(resp ? resp.status() : 200, `HTTP status for ${label}`).toBeLessThan(500);
+	const text = await page.locator('body').innerText().catch(() => '');
+	expect(text, `SQL-Fehler bei ${label}`).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL/i);
+	expect(text, `SQL-Fehlertext bei ${label}`).not.toMatch(/Duplicate entry|Unknown column|Fatal error/i);
+	expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+	const users = await dbQuery('SHOW TABLES LIKE "users"');
+	expect(users.length, `users-Tabelle nach ${label} fehlt`).toBeGreaterThan(0);
+}
+
+test.describe('Öffentliche Filter: SQLi-Varianten, XSS, kaputte Werte', () => {
+	test('jeder GET-Filter mit rotierenden SQLi-Payloads inkl. doppelten Anführungszeichen', async ({ page }) => {
+		test.setTimeout(300000);
+		for (let i = 0; i < keys.length; i++) {
+			const key = keys[i];
+			const base = SQLI_PAYLOADS[i % SQLI_PAYLOADS.length].value;
+			const payload = `${base} <script>window.__xss=1</script>`;
+			await checkFilter(page, key, payload, `${key} (${SQLI_PAYLOADS[i % SQLI_PAYLOADS.length].name})`);
+			console.log(`[filter-sqli] ${key} mit ${SQLI_PAYLOADS[i % SQLI_PAYLOADS.length].name} sicher verarbeitet`);
+		}
+	});
+
+	test('alle SQLi-Payloads einzeln auf vltitel und studiengang', async ({ page }) => {
+		test.setTimeout(300000);
+		for (const key of ['vltitel', 'studiengang']) {
+			for (const p of SQLI_PAYLOADS) {
+				await checkFilter(page, key, p.value, `${key} (${p.name})`);
+				console.log(`[filter-sqli] ${key} mit ${p.name} sicher verarbeitet`);
+			}
 		}
 	});
 
