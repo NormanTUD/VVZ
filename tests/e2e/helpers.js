@@ -189,7 +189,11 @@ async function selectUnusedDozent(page, block) {
 }
 
 async function hasControlValue(page, expected) {
-	return page.evaluate((v) => Array.from(document.querySelectorAll('input, textarea, select')).some((el) => String(el.value) === String(v) || (el.tagName === 'TEXTAREA' && String(el.textContent) === String(v))), expected).catch(() => false);
+	return page.evaluate((v) => {
+		const norm = (x) => String(x == null ? '' : x).replace(/\r\n/g, '\n');
+		const want = norm(v);
+		return Array.from(document.querySelectorAll('input, textarea, select')).some((el) => norm(el.value) === want || (el.tagName === 'TEXTAREA' && norm(el.textContent) === want));
+	}, expected).catch(() => false);
 }
 
 async function readFormState(page, formSelector) {
