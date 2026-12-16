@@ -3532,6 +3532,14 @@ WHERE 1
 
 	function create_api ($email, $ansprechpartner, $grund) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
+		eval(check_values(
+			[
+				array("table" => "api_auth_codes", "col" => "email", "name" => "E-Mail"),
+				array("table" => "api_auth_codes", "col" => "ansprechpartner", "name" => "Ansprechpartner"),
+				array("table" => "api_auth_codes", "col" => "grund", "name" => "Grund"),
+			]
+		));
+		if($email === null || $grund === null) { return; }
 		$auth_code = generate_random_string(30);
 		while (get_single_row_from_query("select count(*) from api_auth_codes where auth_code = ".esc($auth_code))) {
 			$auth_code = generate_random_string(30);
