@@ -13,7 +13,11 @@
 			$query = 'INSERT IGNORE INTO `session_ids` (`session_id`, `user_id`) VALUES ('.esc($session_id).', '.esc($user_id).')';
 			rquery($query);
 
-			setcookie($GLOBALS["cookie_hash"].'_session_id', $session_id, time() + (7 * 86400), "/");
+			$cookie_options = array('expires' => time() + (7 * 86400), 'path' => '/', 'httponly' => true, 'samesite' => 'Lax');
+			if(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+				$cookie_options['secure'] = true;
+			}
+			setcookie($GLOBALS["cookie_hash"].'_session_id', $session_id, $cookie_options);
 
 			$query = 'SELECT `user_id`, `username`, `dozent_id`, `institut_id`, `accepted_public_data` FROM `view_user_session_id` WHERE `user_id` = '.esc($user_id);
 			$result = rquery($query);
