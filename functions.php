@@ -9850,8 +9850,6 @@ where
     )' : "1").'
 and
     v.semester_id = '.esc($semester_id).(count($zu_untersuchende_pls) ? " and pn.pruefungsnummer in (".implode(", ", array_map("esc", $zu_untersuchende_pls)).")" : "").'
-and
-    v.semester_id = '.$semester_id.'
 order by
     b.id,
     m.id,
