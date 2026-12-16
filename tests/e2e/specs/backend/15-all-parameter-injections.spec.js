@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { pages, meta, assertNoPhpFailure, dbQuery, discoverParamNames } = require('../../helpers');
+const { pages, meta, assertNoPhpFailure, dbQuery, discoverParamNames, progressLogger } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|foreach\(\) argument must be of type|count\(\): Argument #1|implode\(\): Argument #1|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -46,6 +46,9 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 		try {
 			const req = ctx.request;
 			const before = await counts();
+			const totalRequests = fieldsByPage.reduce((n, x) => n + x.names.length * payloads.length * 2, 0) + 2;
+			console.log(`[progress] Admin-Injektionsmatrix: ${fieldsByPage.reduce((n, x) => n + x.names.length, 0)} Parameter, ${totalRequests} Requests ...`);
+			const progress = progressLogger('Admin-Injektionen', totalRequests, Math.max(1, Math.ceil(totalRequests / 20)));
 			let requests = 0;
 			for (const info of fieldsByPage) {
 				for (const name of info.names) {
@@ -55,6 +58,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 						const gb = await g.text();
 						expectClean(g, gb, `GET ${info.page.file} ${name} ${pl.label}`);
 						requests++;
+						progress(requests, info.page.file);
 					}
 					for (const pl of payloads) {
 						const p = await req.post(`admin?page=${info.page.id}`, {
@@ -65,6 +69,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 						const pb = await p.text();
 						expectClean(p, pb, `POST ${info.page.file} ${name} ${pl.label}`);
 						requests++;
+						progress(requests, info.page.file);
 					}
 				}
 			}
@@ -78,6 +83,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 				const b = await r.text();
 				expectClean(r, b, `Login ${pl.label}`);
 				requests++;
+				progress(requests, 'Login');
 			}
 			const after = await counts();
 			expect(after, 'Unauth-Injektionen haben DB-Daten verändert').toEqual(before);

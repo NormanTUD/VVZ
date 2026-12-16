@@ -7,7 +7,7 @@ const { attachConsole } = require('./fixtures');
 module.exports = async function globalSetup() {
 	const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/';
 	const headed = process.env.E2E_HEADED === '1';
-	const slowMo = Number(process.env.E2E_SLOW_MO || (headed ? 300 : 0));
+	const slowMo = Number(process.env.E2E_SLOW_MO || (headed ? 15 : 0));
 	const browser = await chromium.launch({ headless: !headed, slowMo, args: headed ? ['--window-position=0,0', '--window-size=1440,1000', '--start-maximized', '--ozone-platform=x11', '--disable-gpu'] : [] });
 	const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 1000 } });
 	const page = await context.newPage();
@@ -16,7 +16,7 @@ module.exports = async function globalSetup() {
 		await page.bringToFront();
 		await page.evaluate(() => { try { window.focus(); } catch (e) {} });
 	} catch (e) {}
-	const stepDelay = Number(process.env.E2E_STEP_DELAY || (headed ? 180 : 0));
+	const stepDelay = Number(process.env.E2E_STEP_DELAY || (headed ? 15 : 0));
 	const allowAutosubmit = process.env.E2E_ALLOW_AUTOSUBMIT === '1';
 	await page.addInitScript(({ d, allow, headed }) => { window.__VVZ_E2E_STEP_DELAY = d; window.__VVZ_E2E_SUPPRESS_AUTOSUBMIT = !allow; window.__VVZ_E2E_HEADED = headed; }, { d: stepDelay, allow: allowAutosubmit, headed });
 	await login(page);

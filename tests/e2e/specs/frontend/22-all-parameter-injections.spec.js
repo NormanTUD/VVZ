@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { meta, assertNoPhpFailure, dbQuery, discoverPublicRoutes, discoverPublicParams, discoverParamNames } = require('../../helpers');
+const { meta, assertNoPhpFailure, dbQuery, discoverPublicRoutes, discoverPublicParams, discoverParamNames, progressLogger } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|foreach\(\) argument must be of type|count\(\): Argument #1|implode\(\): Argument #1|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -32,12 +32,14 @@ test.describe('Injektionsmatrix: alle öffentlichen Parameter (SQLi + CSS/XSS, o
 		test.setTimeout(1500000);
 		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		const page = await ctx.newPage();
+		console.log('[progress] Öffentliche Angriffsmatrix: erkenne Routen und Parameter ...');
 		const routes = await discoverPublicRoutes(page, { baseURL, extraSeeds: ROUTES });
 		const params = (await discoverPublicParams(page, routes)).filter((n) => !dangerousParam(n));
 		for (const extra of ['auth_code', 'term', 'search', 'id', 'veranstaltung', 'semester', 'studiengang', 'institut', 'vltitel', 'dozent', 'gebaeude', 'raum', 'pruefungsnummer_id']) {
 			if (!params.includes(extra)) params.push(extra);
 		}
 		try {
+			await page.goto('about:blank').catch(() => {});
 			const routesUnused = ROUTES;
 			const payloads = [
 				{ label: 'sqli', value: "x'); DROP TABLE users; -- \" OR 1=1 /*" },
@@ -54,31 +56,42 @@ test.describe('Injektionsmatrix: alle öffentlichen Parameter (SQLi + CSS/XSS, o
 				return out;
 			};
 			const before = await counts();
-			let requests = 0;
+			const jobs = [];
 			for (const route of routes) {
 				for (const name of params) {
 					for (const pl of payloads) {
-						const url = `${route}?${encodeURIComponent(name)}=${encodeURIComponent(pl.value)}`;
-						const g = await request.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-						const gb = await g.text();
-						expectClean(g, gb, `GET ${url.slice(0, 100)} ${pl.label}`);
-						requests++;
-					}
-					for (const pl of payloads) {
-						const p = await request.post(route, {
-							form: { [name]: pl.value },
-							failOnStatusCode: false,
-							maxRedirects: 5
+						jobs.push(async () => {
+							const url = `${route}?${encodeURIComponent(name)}=${encodeURIComponent(pl.value)}`;
+							const g = await request.get(url, { failOnStatusCode: false, maxRedirects: 5 });
+							expectClean(g, await g.text(), `GET ${url.slice(0, 100)} ${pl.label}`);
 						});
-						const pb = await p.text();
-						expectClean(p, pb, `POST ${route} ${name} ${pl.label}`);
-						requests++;
+						jobs.push(async () => {
+							const p = await request.post(route, {
+								form: { [name]: pl.value },
+								failOnStatusCode: false,
+								maxRedirects: 5
+							});
+							expectClean(p, await p.text(), `POST ${route} ${name} ${pl.label}`);
+						});
 					}
 				}
 			}
+			console.log(`[progress] Öffentliche Angriffsmatrix: ${routes.length} Routen × ${params.length} Parameter = ${jobs.length} Requests starten ...`);
+			const progress = progressLogger('Öffentliche Injektionen', jobs.length, Math.max(1, Math.ceil(jobs.length / 20)));
+			let nextJob = 0;
+			let done = 0;
+			const worker = async () => {
+				while (nextJob < jobs.length) {
+					const idx = nextJob++;
+					await jobs[idx]();
+					done++;
+					progress(done);
+				}
+			};
+			await Promise.all(Array.from({ length: Math.min(8, jobs.length) }, () => worker()));
 			const after = await counts();
 			expect(after, 'Öffentliche Injektionen haben DB-Daten verändert').toEqual(before);
-			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[injection-public] ${params.length} Parameter, ${requests} Requests getestet`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[injection-public] ${params.length} Parameter, ${jobs.length} Requests getestet`);
 		} finally {
 			await ctx.close();
 		}
@@ -98,7 +111,11 @@ test.describe('Injektionsmatrix: alle öffentlichen Parameter (SQLi + CSS/XSS, o
 				const ct = String(r.headers()['content-type'] || '').toLowerCase();
 				if (ct.includes('text/html') || ct.includes('application/xhtml')) htmlRoutes.push(route);
 			}
+			const domProgress = progressLogger('DOM-Injektion öffentliche Seiten', htmlRoutes.length, 1);
+			let domDone = 0;
 			for (const route of htmlRoutes) {
+				domDone++;
+				domProgress(domDone, route);
 				const query = params.map((n) => `&${encodeURIComponent(n)}=${encodeURIComponent(cssPayload)}`).join('');
 				const resp = await page.goto(`${route}?zz=1${query}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 				await assertNoPhpFailure(page, resp, { allowAlerts: true });

@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { pages, meta, assertNoPhpFailure, dbQuery, discoverPublicRoutes, discoverParamNames, discoverPublicParams } = require('../../helpers');
+const { pages, meta, assertNoPhpFailure, dbQuery, discoverPublicRoutes, discoverParamNames, discoverPublicParams, progressLogger } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|foreach\(\) argument must be of type|count\(\): Argument #1|implode\(\): Argument #1|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -78,26 +78,29 @@ test.describe('Security-Kitchen-Sink: alle Seiten und alle Parameter mit kombini
 		const req = unauth.request;
 		try {
 			const before = await counts();
+			const totalRequests = adminFields.reduce((n, x) => n + x.names.length * 3, 0) + publicRoutes.length * publicParams.length * 2;
+			console.log(`[progress] Kitchen-Sink-Matrix: ${totalRequests} Requests über ${pages.length} Admin- und ${publicRoutes.length} öffentliche Seiten ...`);
+			const progress = progressLogger('Kitchen-Sink-Angriffe', totalRequests, Math.max(1, Math.ceil(totalRequests / 20)));
 			let requests = 0;
 			for (const info of adminFields) {
 				for (const name of info.names) {
 					const enc = encodeURIComponent(KITCHEN_SINK);
 					const url = `admin?page=${info.page.id}&${encodeURIComponent(name)}=${enc}`;
 					const g = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(g, await g.text(), `unauth GET admin ${info.page.file} ${name}`); requests++;
+					expectSafe(g, await g.text(), `unauth GET admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
 					const p = await req.post(`admin?page=${info.page.id}`, { form: { [name]: KITCHEN_SINK }, failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(p, await p.text(), `unauth POST admin ${info.page.file} ${name}`); requests++;
+					expectSafe(p, await p.text(), `unauth POST admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
 					const ag = await authReq.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(ag, await ag.text(), `auth GET admin ${info.page.file} ${name}`); requests++;
+					expectSafe(ag, await ag.text(), `auth GET admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
 				}
 			}
 			for (const route of publicRoutes) {
 				for (const name of publicParams) {
 					const url = `${route}?${encodeURIComponent(name)}=${encodeURIComponent(KITCHEN_SINK)}`;
 					const g = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(g, await g.text(), `unauth GET ${route} ${name}`); requests++;
+					expectSafe(g, await g.text(), `unauth GET ${route} ${name}`); requests++; progress(requests, route);
 					const p = await req.post(route, { form: { [name]: KITCHEN_SINK }, failOnStatusCode: false, maxRedirects: 5 });
-					expectSafe(p, await p.text(), `unauth POST ${route} ${name}`); requests++;
+					expectSafe(p, await p.text(), `unauth POST ${route} ${name}`); requests++; progress(requests, route);
 				}
 			}
 			const after = await counts();

@@ -1,12 +1,15 @@
 import http from 'http';
 import fs from 'fs';
+import { fileURLToPath } from 'url';
 
 const PORT = Number(process.env.E2E_CONTROL_PORT || 6081);
 const PROGRESS_FILE = process.env.E2E_PROGRESS_FILE || '/var/www/html/e2e-artifacts/progress.json';
+const LIVE_PROGRESS_FILE = process.env.E2E_LIVE_PROGRESS_FILE || '/var/www/html/e2e-artifacts/live-progress.json';
 const PID_FILE = '/tmp/vvz-e2e-runner.pid';
 const PAUSE_FILE = '/tmp/vvz-e2e-paused';
 const FINISH_FILE = '/tmp/vvz-e2e-finish';
 const KEEP_OPEN = process.env.E2E_KEEP_OPEN === '1';
+const BACKGROUND_FILE = fileURLToPath(new URL('./vnc-background.html', import.meta.url));
 let stoppedPid = null;
 
 function cors(res) {
@@ -21,6 +24,12 @@ function json(res, status, data) {
 }
 function readProgress() {
 	try { return JSON.parse(fs.readFileSync(PROGRESS_FILE, 'utf8')); } catch (e) { return null; }
+}
+function readLiveProgress() {
+	try { return JSON.parse(fs.readFileSync(LIVE_PROGRESS_FILE, 'utf8')); } catch (e) { return null; }
+}
+function stateData(extra = {}) {
+	return { paused: isPaused(), keepOpen: KEEP_OPEN, finished: fs.existsSync(FINISH_FILE), progress: readProgress(), live: readLiveProgress(), ...extra };
 }
 function readPid() {
 	try { const p = Number(fs.readFileSync(PID_FILE, 'utf8').trim()); return Number.isFinite(p) && p > 0 ? p : null; } catch (e) { return null; }
@@ -57,25 +66,36 @@ const server = http.createServer((req, res) => {
 	const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
 	if (req.method === 'OPTIONS') { cors(res); res.writeHead(204); res.end(); return; }
 	if (url.pathname === '/state' && req.method === 'GET') {
-		json(res, 200, { paused: isPaused(), keepOpen: KEEP_OPEN, finished: fs.existsSync(FINISH_FILE), progress: readProgress() });
+		json(res, 200, stateData());
+		return;
+	}
+	if (url.pathname === '/background' && req.method === 'GET') {
+		try {
+			const html = fs.readFileSync(BACKGROUND_FILE, 'utf8');
+			res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+			res.end(html);
+		} catch (e) {
+			res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+			res.end('Background page missing');
+		}
 		return;
 	}
 	if (url.pathname === '/finish' && req.method === 'POST') {
 		try { fs.writeFileSync(FINISH_FILE, new Date().toISOString()); } catch (e) {}
 		try { if (stoppedPid) continueGroup(); } catch (e) {}
-		json(res, 200, { paused: false, keepOpen: KEEP_OPEN, finished: true, progress: readProgress() });
+		json(res, 200, stateData({ paused: false, finished: true }));
 		return;
 	}
 	if (url.pathname === '/pause' && (req.method === 'POST' || req.method === 'GET')) {
 		try { fs.writeFileSync(PAUSE_FILE, new Date().toISOString()); } catch (e) {}
 		tick();
-		json(res, 200, { paused: true, progress: readProgress() });
+		json(res, 200, stateData({ paused: true }));
 		return;
 	}
 	if (url.pathname === '/resume' && (req.method === 'POST' || req.method === 'GET')) {
 		try { if (fs.existsSync(PAUSE_FILE)) fs.unlinkSync(PAUSE_FILE); } catch (e) {}
 		tick();
-		json(res, 200, { paused: false, progress: readProgress() });
+		json(res, 200, stateData({ paused: false }));
 		return;
 	}
 	json(res, 404, { error: 'not found' });

@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { meta, pages, assertNoPhpFailure, dbQuery, discoverPublicRoutes } = require('../../helpers');
+const { meta, pages, assertNoPhpFailure, dbQuery, discoverPublicRoutes, progressLogger } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const CLICK_SELECTOR = 'a[href], button, input[type="button"], input[type="submit"], [role="button"], summary, [onclick]';
@@ -126,17 +126,23 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 			const filterUrl = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}`;
 			const discovered = await discoverPublicRoutes(pubPage, { baseURL, extraSeeds: PUBLIC_ROUTES });
 			const publicUrls = [...new Set([...discovered, ...PUBLIC_ROUTES, filterUrl])];
+			const totalTargets = publicUrls.length + pages.length;
+			const progress = progressLogger('Klick-Tour', totalTargets, Math.max(1, Math.ceil(totalTargets / 20)));
+			let targetDone = 0;
 			for (const url of publicUrls) {
 				await clickAllOnPage(pubPage, url);
+				targetDone++;
+				progress(targetDone, `${clickedTotal} Klicks · ${url}`);
+			}
+			for (const p of pages) {
+				await clickAllOnPage(page, `admin?page=${p.id}`);
+				targetDone++;
+				progress(targetDone, `${clickedTotal} Klicks · admin/${p.file}`);
 			}
 		} finally {
 			await publicCtx.close();
 		}
 
-		// Admin-Seiten mit Login
-		for (const p of pages) {
-			await clickAllOnPage(page, `admin?page=${p.id}`);
-		}
 
 		const after = await counts();
 		expect(after, 'Klick-Tour hat DB-Daten verändert').toEqual(before);

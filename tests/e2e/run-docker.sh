@@ -9,6 +9,8 @@ SEEN_SCOPE=""
 CONTINUE_FROM_FAILED=0
 ONLY_FAILED=0
 KEEP_OPEN=0
+CHANGED=0
+CHANGED_BASE="${E2E_CHANGED_BASE:-}"
 FORCE_BUILD=0
 PLAY_ARGS=()
 BUILD_ARGS=()
@@ -22,6 +24,8 @@ for arg in "$@"; do
 		--continue_from_failed|--continue-from-failed) CONTINUE_FROM_FAILED=1 ;;
 		--only-failed|--only_failed) ONLY_FAILED=1; CONTINUE_FROM_FAILED=1 ;;
 		--keep-open) KEEP_OPEN=1 ;;
+		--changed|--relevant|--only-changed) CHANGED=1 ;;
+		--changed-base=*) CHANGED_BASE="${arg#*=}"; CHANGED=1 ;;
 		--rebuild) FORCE_BUILD=1 ;;
 		--no-cache) BUILD_ARGS+=("--no-cache"); FORCE_BUILD=1 ;;
 		*) PLAY_ARGS+=("$arg") ;;
@@ -29,6 +33,32 @@ for arg in "$@"; do
 done
 
 mkdir -p "$OUT"
+if [ "${E2E_CHANGED:-0}" = "1" ]; then CHANGED=1; fi
+if [ "$CHANGED" = "1" ]; then
+	CHANGED_FILE="$OUT/changed-files.txt"
+	: > "$CHANGED_FILE"
+	if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+		BASE="$CHANGED_BASE"
+		if [ -z "$BASE" ]; then
+			for cand in "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}" "${CI_COMMIT_BEFORE_SHA:-}"; do
+				if [ -n "$cand" ] && [ "$cand" != "0000000000000000000000000000000000000000" ]; then BASE="$cand"; break; fi
+			done
+		fi
+		if [ -z "$BASE" ] && { [ -n "${CI:-}" ] || [ -n "${GITHUB_ACTIONS:-}" ]; }; then
+			BASE="$(git -C "$ROOT" rev-parse HEAD~1 2>/dev/null || true)"
+		fi
+		if [ -n "$BASE" ]; then
+			git -C "$ROOT" diff --name-only "$BASE" -- >> "$CHANGED_FILE" 2>/dev/null || true
+		fi
+		git -C "$ROOT" diff --name-only -- >> "$CHANGED_FILE" 2>/dev/null || true
+		git -C "$ROOT" diff --cached --name-only -- >> "$CHANGED_FILE" 2>/dev/null || true
+		git -C "$ROOT" ls-files --others --exclude-standard >> "$CHANGED_FILE" 2>/dev/null || true
+		sort -u -o "$CHANGED_FILE" "$CHANGED_FILE"
+	else
+		echo "WARN: --changed benötigt ein Git-Repository." >&2
+	fi
+	echo "[Changed] Geänderte Dateien: $(wc -l < "$CHANGED_FILE" | tr -d ' ') – relevante Tests werden automatisch gewählt."
+fi
 if [ "$CONTINUE_FROM_FAILED" = "1" ]; then
 	if [ ! -f "$OUT/last-failed-test.json" ] && [ -f "$OUT/failure-screenshots/last-failed-test.json" ]; then
 		cp "$OUT/failure-screenshots/last-failed-test.json" "$OUT/last-failed-test.json"
@@ -51,6 +81,9 @@ if [ "${E2E_SKIP_BUILD:-0}" != "1" ] && [ "$NEED_BUILD" = "1" ]; then
 fi
 
 RUN_ARGS=(--rm --init -v "$ROOT:/var/www/html" -v "$OUT:/var/www/html/e2e-artifacts" -v "$ROOT/tests/e2e/docker-entrypoint.sh:/usr/local/bin/vvz-e2e-entrypoint:ro" -e "E2E_SCOPE=${SCOPE}")
+if [ "$CHANGED" = "1" ]; then
+	RUN_ARGS+=(-e "E2E_CHANGED_FILES_FILE=/var/www/html/e2e-artifacts/changed-files.txt")
+fi
 if [ "$CONTINUE_FROM_FAILED" = "1" ]; then
 	RUN_ARGS+=(-e E2E_CONTINUE_FROM_FAILED=1 -e E2E_RESUME_FILE=/var/www/html/e2e-artifacts/last-failed-test.json)
 fi

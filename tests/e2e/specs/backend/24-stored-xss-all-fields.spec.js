@@ -3,7 +3,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const { test, expect } = require('../../fixtures');
-const { meta, pages, assertNoPhpFailure, discoverPublicRoutes } = require('../../helpers');
+const { meta, pages, assertNoPhpFailure, discoverPublicRoutes, progressLogger } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const MARKER = `E2S${Date.now().toString(36)}`;
@@ -157,10 +157,14 @@ test.describe('Gespeichertes XSS in ALLEN Formularfeldern automatisch', () => {
 				}
 			}
 
+			const totalAttempts = pageForms.reduce((n, item) => n + item.targetFields.length, 0);
+			console.log(`[progress] Stored-XSS-Feldmatrix: ${totalAttempts} Feldversuche auf ${pageForms.length} Formularen in ${new Set(pageForms.map((x) => x.page.file)).size} Seiten ...`);
+			const attemptProgress = progressLogger('Stored-XSS-Feldversuche', totalAttempts, Math.max(1, Math.ceil(totalAttempts / 20)));
 			let attemptNo = 0;
 			for (const item of pageForms) {
 				for (const target of item.targetFields) {
 					attemptNo++;
+					attemptProgress(attemptNo - 1, `${item.page.file}.${target.name}`);
 					const resp = await page.goto(`admin?page=${item.pageId}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 					await assertNoPhpFailure(page, resp);
 					const prepared = await page.evaluate(`(({ bi, fi, targetName, payload, attempt, stamp }) => {
@@ -253,11 +257,16 @@ test.describe('Gespeichertes XSS in ALLEN Formularfeldern automatisch', () => {
 					}), CSS_MARKER);
 					expect(state, `XSS ausgeführt/ungesichert nach Eingabe in ${item.page.file}.${target.name} (Versuch #${attemptNo})`).toEqual({ xss: undefined, markerEl: false, markerStyle: false, injectedScript: false, injectedImg: false });
 					attempts.push({ page: item.page.file, field: target.name, type: target.type });
+					attemptProgress(attemptNo, `${item.page.file}.${target.name}`);
 				}
 			}
 
 			// Alle Admin- und öffentlichen Seiten prüfen, ob einer der gespeicherten Payloads irgendwo ausgeführt wird.
+			const adminCrawlProgress = progressLogger('Stored-XSS Admin-Crawl', pages.length, Math.max(1, Math.ceil(pages.length / 10)));
+			let adminCrawlDone = 0;
 			for (const p of pages) {
+				adminCrawlDone++;
+				adminCrawlProgress(adminCrawlDone, p.file);
 				const resp = await page.goto(`admin?page=${p.id}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 				await assertNoPhpFailure(page, resp, { allowAlerts: true });
 				const state = await page.evaluate((marker) => ({
@@ -274,7 +283,11 @@ test.describe('Gespeichertes XSS in ALLEN Formularfeldern automatisch', () => {
 			try {
 				const pub = await pubCtx.newPage();
 				const routes = new Set([...pagesToCheck, ...(await discoverPublicRoutes(pub, { baseURL }))]);
+				const pubCrawlProgress = progressLogger('Stored-XSS Public-Crawl', routes.size, Math.max(1, Math.ceil(routes.size / 10)));
+				let pubCrawlDone = 0;
 				for (const route of routes) {
+					pubCrawlDone++;
+					pubCrawlProgress(pubCrawlDone, route);
 					const resp = await pub.goto(route, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 					await assertNoPhpFailure(pub, resp, { allowAlerts: true });
 					const state = await pub.evaluate((marker) => ({

@@ -13,6 +13,7 @@
 	#vvz-e2e-hud button { font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid #62b6ff; background: #1f6feb; color: #fff; cursor: pointer; }
 	#vvz-e2e-hud button:hover { background: #2b7cf0; }
 	#vvz-e2e-hud button:disabled { opacity: .5; cursor: default; }
+	#vvz-e2e-live { margin-top: 6px; font-size: 11px; color: #9fd0ff; min-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	#vvz-e2e-progress { height: 7px; margin-top: 7px; background: #253a56; border-radius: 999px; overflow: hidden; }
 	#vvz-e2e-progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #1a7f37, #46c46c); transition: width .25s ease; }
 	#vvz-e2e-hud.paused #vvz-e2e-progress-fill { background: linear-gradient(90deg, #bf8700, #f0b429); }
@@ -31,6 +32,7 @@
 		<button id="vvz-e2e-finish" type="button" style="display:none">Testlauf beenden</button>
 	</div>
 	<div id="vvz-e2e-progress"><div id="vvz-e2e-progress-fill"></div></div>
+	<div id="vvz-e2e-live"></div>
 </div>
 <iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
 <div id="vvz-vnc-control" role="region" aria-label="VNC-Steuerung">
@@ -55,6 +57,7 @@
 	var hud = document.getElementById('vvz-e2e-hud');
 	var textEl = document.getElementById('vvz-e2e-progress-text');
 	var fillEl = document.getElementById('vvz-e2e-progress-fill');
+	var liveEl = document.getElementById('vvz-e2e-live');
 	var pauseBtn = document.getElementById('vvz-e2e-pause');
 	var finishBtn = document.getElementById('vvz-e2e-finish');
 	var paused = false;
@@ -83,6 +86,7 @@
 		if (!progress) {
 			textEl.textContent = 'Tests: warte auf Fortschritt ...';
 			fillEl.style.width = '0%';
+			if (liveEl) liveEl.textContent = '';
 			return;
 		}
 		var total = Number(progress.total || 0);
@@ -101,6 +105,14 @@
 		}
 		var extra = progress.current ? ' · aktuell: ' + progress.current : '';
 		textEl.textContent = 'Tests: ' + done + ' / ' + total + ' erledigt · ' + remaining + ' offen' + etaText + ' · ' + status + extra;
+		var live = state && state.live ? state.live : null;
+		if (live && live.label) {
+			var livePct = Number(live.percent || 0);
+			var liveElapsed = formatDuration(Number(live.elapsedMs || 0));
+			liveEl.textContent = (live.done ? 'Letzter Schritt: ' : 'Aktuell: ') + live.label + ': ' + Number(live.current || 0) + '/' + Number(live.total || 0) + ' (' + livePct + '%, ' + liveElapsed + ')' + (live.detail ? ' — ' + live.detail : '');
+		} else {
+			liveEl.textContent = '';
+		}
 	}
 	async function poll() {
 		try {

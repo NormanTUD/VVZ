@@ -115,6 +115,45 @@ async function discoverPublicParams(page, routes) {
 	return Array.from(names);
 }
 
+
+function progressLogger(label, total, every) {
+	const totalSafe = Math.max(1, Number(total) || 1);
+	const step = Math.max(1, Number(every) || Math.ceil(totalSafe / 10));
+	let next = Math.min(step, totalSafe);
+	const started = Date.now();
+	const liveFile = process.env.E2E_LIVE_PROGRESS_FILE || path.resolve(__dirname, '../../e2e-artifacts/live-progress.json');
+	let lastFileWrite = 0;
+	const writeLive = (current, detail, force = false) => {
+		const now = Date.now();
+		if (!force && now - lastFileWrite < 350 && current < totalSafe) return;
+		lastFileWrite = now;
+		const pct = Math.min(100, Math.round((100 * current) / totalSafe));
+		try {
+			fs.mkdirSync(path.dirname(liveFile), { recursive: true });
+			fs.writeFileSync(liveFile, JSON.stringify({
+				label,
+				current,
+				total: totalSafe,
+				percent: pct,
+				detail: detail || '',
+				elapsedMs: now - started,
+				done: current >= totalSafe,
+				updatedAt: new Date().toISOString()
+			}));
+		} catch (e) {}
+	};
+	writeLive(0, 'startet ...', true);
+	return function progress(current, detail = '') {
+		writeLive(current, detail);
+		if (current >= next || current >= totalSafe) {
+			const pct = Math.min(100, Math.round((100 * current) / totalSafe));
+			const sec = ((Date.now() - started) / 1000).toFixed(1);
+			console.log(`[progress] ${label}: ${current}/${totalSafe} (${pct}%, ${sec}s)${detail ? ' — ' + detail : ''}`);
+			next = Math.max(next + step, current + 1);
+		}
+	};
+}
+
 async function collectGuiAlerts(page) {
 	try {
 		return await page.evaluate(() => {
@@ -469,4 +508,4 @@ function dbQuery(sql) {
 	return res;
 }
 
-module.exports = { SQLI_PAYLOADS, pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue, selectUnusedDozent, confirmDeletionIfNeeded, discoverPublicRoutes, discoverParamNames, discoverPublicParams, PUBLIC_SEED_ROUTES };
+module.exports = { SQLI_PAYLOADS, pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue, selectUnusedDozent, confirmDeletionIfNeeded, discoverPublicRoutes, discoverParamNames, discoverPublicParams, PUBLIC_SEED_ROUTES, progressLogger };

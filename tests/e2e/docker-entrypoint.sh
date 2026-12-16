@@ -122,9 +122,19 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 	fi
 	websockify --web "$VNC_WEB" 0.0.0.0:6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
 	WEBSOCKIFY_PID=$!
-	rm -f /tmp/vvz-e2e-paused /tmp/vvz-e2e-finish /tmp/vvz-e2e-runner.pid /var/www/html/e2e-artifacts/progress.json
+	rm -f /tmp/vvz-e2e-paused /tmp/vvz-e2e-finish /tmp/vvz-e2e-runner.pid /var/www/html/e2e-artifacts/progress.json /var/www/html/e2e-artifacts/live-progress.json
 	node /var/www/html/tests/e2e/control-server.mjs >/tmp/vvz-control-server.log 2>&1 &
 	CONTROL_SERVER_PID=$!
+	for i in $(seq 1 20); do
+		if curl -fsS http://127.0.0.1:${E2E_CONTROL_PORT:-6081}/state >/dev/null 2>&1; then break; fi
+		sleep 0.2
+	done
+	BG_CHROME="$(find /root/.cache/ms-playwright /ms-playwright /opt/e2e -type f \( -name chrome -o -name chromium \) 2>/dev/null | head -1 || true)"
+	if [ -n "$BG_CHROME" ]; then
+		DISPLAY=:99 "$BG_CHROME" --user-data-dir=/tmp/vvz-e2e-bg-profile --no-sandbox --disable-setuid-sandbox --no-first-run --no-default-browser-check --disable-gpu --disable-dev-shm-usage --disable-session-crashed-bubble --hide-scrollbars --app="http://127.0.0.1:${E2E_CONTROL_PORT:-6081}/background" --window-position=0,0 --window-size=1600,1100 >/tmp/vvz-e2e-background.log 2>&1 &
+	else
+		echo "[VNC] Hintergrund-Browser nicht gefunden; Testfenster bleiben trotzdem schnell."
+	fi
 	VNC_URL="http://127.0.0.1:${E2E_HOST_VNC_PORT:-6080}/vvz-control.html?control_port=${E2E_HOST_CONTROL_PORT:-6081}"
 	echo "Headed browser view: $VNC_URL (webroot $VNC_WEB)"
 	for i in $(seq 1 30); do
@@ -163,6 +173,25 @@ done
 
 cd /var/www/html/tests/e2e
 PLAY_ARGS=("$@")
+SELECTED_SPECS=()
+HAS_SELECTION=0
+if [ -n "${E2E_CHANGED_FILES_FILE:-}" ] && [ -f "$E2E_CHANGED_FILES_FILE" ]; then
+	HAS_SELECTION=1
+	SELECTED_LIST_FILE=/tmp/vvz-selected-specs.txt
+	node select-tests.mjs --files="$E2E_CHANGED_FILES_FILE" > "$SELECTED_LIST_FILE"
+	mapfile -t SELECTED_SPECS < "$SELECTED_LIST_FILE"
+	if [ "${E2E_SCOPE:-all}" != "all" ] && [ "${#SELECTED_SPECS[@]}" -gt 0 ]; then
+		FILTERED_SELECTED=()
+		for spec in "${SELECTED_SPECS[@]}"; do
+			if [[ "$spec" == specs/$E2E_SCOPE/* ]]; then FILTERED_SELECTED+=("$spec"); fi
+		done
+		SELECTED_SPECS=("${FILTERED_SELECTED[@]}")
+	fi
+	if [ "${#SELECTED_SPECS[@]}" -eq 0 ] && [ "${E2E_ONLY_FAILED:-0}" != "1" ]; then
+		echo "[Changed] Keine relevanten Tests für die geänderten Dateien – nichts zu tun."
+		exit 0
+	fi
+fi
 if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
 	RESUME_FILE="${E2E_RESUME_FILE:-/var/www/html/e2e-artifacts/last-failed-test.json}"
 	if [ ! -f "$RESUME_FILE" ]; then
@@ -188,7 +217,11 @@ if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
 		frontend) SPEC_ROOT="specs/frontend" ;;
 		*) SPEC_ROOT="specs" ;;
 	esac
-	mapfile -t ALL_SPECS < <(find "$SPEC_ROOT" -type f -name '*.spec.js' | LC_ALL=C sort)
+	if [ "$HAS_SELECTION" = "1" ] && [ "${#SELECTED_SPECS[@]}" -gt 0 ]; then
+		ALL_SPECS=("${SELECTED_SPECS[@]}")
+	else
+		mapfile -t ALL_SPECS < <(find "$SPEC_ROOT" -type f -name '*.spec.js' | LC_ALL=C sort)
+	fi
 	RESUME_FILES=()
 	FOUND=0
 	for spec in "${ALL_SPECS[@]}"; do
@@ -198,12 +231,21 @@ if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ]; then
 		fi
 	done
 	if [ "${#RESUME_FILES[@]}" -eq 0 ]; then
-		echo "FEHLER: Spec $RESUME_SPEC nicht im Bereich ${E2E_SCOPE:-all} gefunden." >&2
-		exit 2
+		if [ "$HAS_SELECTION" = "1" ] && [ "${#SELECTED_SPECS[@]}" -gt 0 ]; then
+			echo "[Changed] Letzter Fehler liegt außerhalb der relevanten Auswahl; starte relevante Tests von Anfang."
+			RESUME_FILES=("${SELECTED_SPECS[@]}")
+		else
+			echo "FEHLER: Spec $RESUME_SPEC nicht im Bereich ${E2E_SCOPE:-all} gefunden." >&2
+			exit 2
+		fi
 	fi
 	echo "[Resume] Setze fort ab ${RESUME_SPEC} (${#RESUME_FILES[@]} Spec-Dateien, inkl. fehlgeschlagenem Test: ${RESUME_TITLE})"
 	PLAY_ARGS+=("${RESUME_FILES[@]}")
 	fi
+fi
+if [ "${E2E_CONTINUE_FROM_FAILED:-0}" != "1" ] && [ "$HAS_SELECTION" = "1" ] && [ "${#SELECTED_SPECS[@]}" -gt 0 ]; then
+	echo "[Changed] Führe ${#SELECTED_SPECS[@]} relevante Spec-Datei(en) aus."
+	PLAY_ARGS+=("${SELECTED_SPECS[@]}")
 fi
 set +e
 rm -f /tmp/vvz-e2e-runner.pid /tmp/vvz-e2e-paused /tmp/vvz-e2e-finish

@@ -489,7 +489,7 @@ const test = base.test.extend({
 			});
 		} catch (e) {}
 		const headed = process.env.E2E_HEADED === '1';
-		const delay = Number(process.env.E2E_STEP_DELAY || (headed ? 180 : 0));
+		const delay = Number(process.env.E2E_STEP_DELAY || (headed ? 15 : 0));
 		const allowAutosubmit = process.env.E2E_ALLOW_AUTOSUBMIT === '1';
 		await page.addInitScript(({ d, allow, headed }) => { window.__VVZ_E2E_STEP_DELAY = d; window.__VVZ_E2E_SUPPRESS_AUTOSUBMIT = !allow; window.__VVZ_E2E_HEADED = headed; }, { d: delay, allow: allowAutosubmit, headed });
 		try {
