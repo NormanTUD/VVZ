@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { assertNoPhpFailure, dbQuery, SQLI_PAYLOADS } = require('../../helpers');
+const { meta, assertNoPhpFailure, dbQuery, SQLI_PAYLOADS } = require('../../helpers');
 
 const keys = [
 	'vltitel', 'modul', 'veranstaltungstyp_id', 'wochentag', 'stunde', 'dozent',
@@ -43,7 +43,8 @@ test.describe('Öffentliche Filter: SQLi-Varianten, XSS, kaputte Werte', () => {
 	});
 
 	test('valider Filter bleibt erhalten und ungültige ID stürzt nicht ab', async ({ page }) => {
-		const resp = await page.goto('startseite?vltitel=E2E&wochentag=Montag&stunde=1', { waitUntil: 'domcontentloaded' });
+		const filterUrl = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}&vltitel=E2E&wochentag=${encodeURIComponent('Mo')}&stunde=1`;
+		const resp = await page.goto(filterUrl, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		expect(await page.locator('input[name="vltitel"]').inputValue()).toBe('E2E');
 		const resp2 = await page.goto('startseite?studiengang=99999999', { waitUntil: 'domcontentloaded' });

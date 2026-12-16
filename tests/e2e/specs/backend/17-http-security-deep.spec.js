@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { test, expect } = require('../../fixtures');
-const { pages, meta, assertNoPhpFailure, dbQuery, dbLookup } = require('../../helpers');
+const { pages, meta, assertNoPhpFailure, dbQuery, dbLookup, discoverPublicRoutes, discoverPublicParams } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -33,9 +33,12 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 		const unauth = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		try {
 			const unauthReq = unauth.request;
+			const publicPage = await unauth.newPage();
+			const publicRoutes = await discoverPublicRoutes(publicPage, { baseURL, extraSeeds: PUBLIC_ROUTES });
+			await publicPage.close();
 			const targets = [
 				...pages.map((p) => ({ label: 'admin/' + p.file, url: `admin?page=${p.id}`, req: authReq })),
-				...PUBLIC_ROUTES.map((r) => ({ label: 'public/' + r, url: r, req: unauthReq }))
+				...publicRoutes.map((r) => ({ label: 'public/' + r, url: r, req: unauthReq }))
 			];
 			for (const t of targets) {
 				const g = await t.req.get(t.url, {
@@ -187,14 +190,12 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 			adminFields.push({ page: p, names: Array.from(new Set([...names.filter((n) => !dangerousParam(n)), ...REDIRECT_PARAMS])) });
 		}
 		const unauth = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
-		const up = await unauth.page();
+		const up = await unauth.newPage();
 		const publicNames = new Set(REDIRECT_PARAMS);
+		let publicRoutes = PUBLIC_ROUTES;
 		try {
-			for (const route of PUBLIC_ROUTES.filter((r) => /^(startseite|faq|docs|kontakt|impressum|zeitraster|api|404\.php|error\.php)/.test(r))) {
-				await up.goto(route, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
-				const found = await up.evaluate(() => Array.from(new Set(Array.from(document.querySelectorAll('input[name],select[name],textarea[name]')).map((e) => e.getAttribute('name')).filter(Boolean))));
-				for (const n of found) if (!dangerousParam(n)) publicNames.add(n);
-			}
+			publicRoutes = await discoverPublicRoutes(up, { baseURL, extraSeeds: PUBLIC_ROUTES });
+			for (const n of await discoverPublicParams(up, publicRoutes)) if (!dangerousParam(n)) publicNames.add(n);
 		} finally {
 			await up.close();
 		}
@@ -226,7 +227,7 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 					}
 				}
 			}
-			for (const route of PUBLIC_ROUTES) {
+			for (const route of publicRoutes) {
 				for (const name of publicNames) {
 					const pls = REDIRECT_PARAMS.includes(name) ? redirectPayloads : [singlePayload];
 					for (const payload of pls) {
@@ -263,9 +264,12 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 		try {
 			const unauthReq = unauth.request;
 			const headerPayload = `"><style>#${CSS_MARKER}{display:none!important}</style><script>window.__xss=1</script><img src=x onerror=window.__xss=1>`;
+			const publicPage = await unauth.newPage();
+			const publicRoutes = await discoverPublicRoutes(publicPage, { baseURL, extraSeeds: PUBLIC_ROUTES });
+			await publicPage.close();
 			const targets = [
 				...pages.map((p) => ({ label: 'admin/' + p.file, url: `admin?page=${p.id}`, req: authReq })),
-				...PUBLIC_ROUTES.map((r) => ({ label: 'public/' + r, url: r, req: unauthReq }))
+				...publicRoutes.map((r) => ({ label: 'public/' + r, url: r, req: unauthReq }))
 			];
 			for (const t of targets) {
 				const resp = await t.req.get(t.url, {

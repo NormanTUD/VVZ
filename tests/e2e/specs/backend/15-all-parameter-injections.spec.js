@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { pages, meta, assertNoPhpFailure, dbQuery } = require('../../helpers');
+const { pages, meta, assertNoPhpFailure, dbQuery, discoverParamNames } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|foreach\(\) argument must be of type|count\(\): Argument #1|implode\(\): Argument #1|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -24,16 +24,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 		for (const p of pages) {
 			await page.goto(`admin?page=${p.id}`, { waitUntil: 'domcontentloaded' });
 			await assertNoPhpFailure(page);
-			const names = await page.evaluate(() => {
-				const out = new Set();
-				for (const el of document.querySelectorAll('input[name], select[name], textarea[name]')) {
-					const type = String(el.getAttribute('type') || '').toLowerCase();
-					if (['submit', 'button', 'reset', 'image', 'file'].includes(type)) continue;
-					const name = el.getAttribute('name');
-					if (name) out.add(name);
-				}
-				return Array.from(out);
-			});
+			const names = await discoverParamNames(page);
 			fieldsByPage.push({ page: p, names: names.filter((n) => !dangerousParam(n)) });
 		}
 
@@ -101,19 +92,8 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 		const cssPayload = `"><style>#${CSS_MARKER}{display:none!important}</style><img src=x onerror="window.__xss=1"><div id="${CSS_MARKER}">x</div>`;
 		let checked = 0;
 		for (const p of pages) {
-			const names = await (async () => {
-				await page.goto(`admin?page=${p.id}`, { waitUntil: 'domcontentloaded' });
-				return page.evaluate(() => {
-					const out = new Set();
-					for (const el of document.querySelectorAll('input[name], select[name], textarea[name]')) {
-						const type = String(el.getAttribute('type') || '').toLowerCase();
-						if (['submit', 'button', 'reset', 'image', 'file'].includes(type)) continue;
-						const name = el.getAttribute('name');
-						if (name) out.add(name);
-					}
-					return Array.from(out);
-				});
-			})();
+			await page.goto(`admin?page=${p.id}`, { waitUntil: 'domcontentloaded' });
+			const names = await discoverParamNames(page);
 			const safeNames = names.filter((n) => !dangerousParam(n));
 			const query = safeNames.map((n) => `&${encodeURIComponent(n)}=${encodeURIComponent(cssPayload)}`).join('');
 			const resp = await page.goto(`admin?page=${p.id}${query}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });

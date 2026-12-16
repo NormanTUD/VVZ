@@ -26,6 +26,95 @@ const SQLI_PAYLOADS = [
 ];
 
 
+
+const PUBLIC_SEED_ROUTES = [
+	'startseite', 'search.php', 'api.php', 'ical.php', 'manifest.webmanifest',
+	'sw.js', 'offline.html', 'robots.txt', '404.php', 'error.php'
+];
+
+async function discoverPublicRoutes(page, options = {}) {
+	const baseUrl = options.baseURL || process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
+	const base = new URL(baseUrl);
+	const basePath = base.pathname.endsWith('/') ? base.pathname : base.pathname + '/';
+	const dangerous = /(?:logout|abmelden|delete|loeschen|löschen|reset|initialdatensatz|new_demo_uni|backup|restore|import|upload|export|download|rechnung|bezahlen|^admin(?:[/?]|$)|^pages\/)/i;
+	const asset = /\.(?:css|js|mjs|map|png|jpe?g|gif|svg|ico|webp|woff2?|ttf|eot|pdf|zip|gz|tar|xlsx?|csv)$/i;
+	const seeds = options.seeds || [...PUBLIC_SEED_ROUTES, ...(options.extraSeeds || [])];
+	const queue = seeds.slice();
+	const seen = new Set();
+	const routes = [];
+	const max = options.max || 150;
+	while (queue.length && routes.length < max) {
+		const route = queue.shift();
+		if (!route || seen.has(route)) continue;
+		seen.add(route);
+		const resp = await page.goto(route, { waitUntil: 'domcontentloaded', failOnStatusCode: false }).catch(() => null);
+		if (resp && resp.status() >= 500) continue;
+		routes.push(route);
+		let found = [];
+		try {
+			found = await page.evaluate((bp) => {
+				const out = [];
+				const add = (raw) => {
+					if (!raw || /^\s*(?:#|javascript:|mailto:|tel:)/i.test(raw)) return;
+					try {
+						const u = new URL(raw, location.href);
+						if (u.origin !== location.origin || !/^https?:$/.test(u.protocol)) return;
+						let p = decodeURIComponent(u.pathname);
+						if (!p.startsWith(bp)) return;
+						p = p.slice(bp.length).replace(/^\/+/, '');
+						if (!p) p = 'startseite';
+						out.push(p);
+					} catch (e) {}
+				};
+				for (const a of document.querySelectorAll('a[href]')) add(a.getAttribute('href'));
+				for (const f of document.querySelectorAll('form[action]')) add(f.getAttribute('action'));
+				return out;
+			}, basePath).catch(() => []);
+		} catch (e) {}
+		for (const raw of found) {
+			if (!raw || dangerous.test(raw) || asset.test(raw) || raw.includes('..')) continue;
+			const clean = raw.replace(/^\/+/, '');
+			if (!seen.has(clean) && !queue.includes(clean)) queue.push(clean);
+		}
+	}
+	return routes;
+}
+
+async function discoverParamNames(page) {
+	return page.evaluate(() => {
+		const names = new Set();
+		for (const el of document.querySelectorAll('input[name],select[name],textarea[name]')) {
+			const type = String(el.getAttribute('type') || '').toLowerCase();
+			if (['submit', 'button', 'reset', 'image', 'file'].includes(type)) continue;
+			const name = el.getAttribute('name');
+			if (name) names.add(name);
+		}
+		for (const el of document.querySelectorAll('a[href],form[action]')) {
+			const raw = el.getAttribute('href') || el.getAttribute('action') || '';
+			if (!raw) continue;
+			try {
+				const u = new URL(raw, location.href);
+				for (const k of u.searchParams.keys()) names.add(k);
+			} catch (e) {}
+		}
+		try {
+			for (const k of new URL(location.href).searchParams.keys()) names.add(k);
+		} catch (e) {}
+		return Array.from(names);
+	});
+}
+
+async function discoverPublicParams(page, routes) {
+	const names = new Set();
+	for (const route of routes) {
+		await page.goto(route, { waitUntil: 'domcontentloaded', failOnStatusCode: false }).catch(() => null);
+		try {
+			for (const n of await discoverParamNames(page)) names.add(n);
+		} catch (e) {}
+	}
+	return Array.from(names);
+}
+
 async function collectGuiAlerts(page) {
 	try {
 		return await page.evaluate(() => {
@@ -380,4 +469,4 @@ function dbQuery(sql) {
 	return res;
 }
 
-module.exports = { SQLI_PAYLOADS, pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue, selectUnusedDozent, confirmDeletionIfNeeded };
+module.exports = { SQLI_PAYLOADS, pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue, selectUnusedDozent, confirmDeletionIfNeeded, discoverPublicRoutes, discoverParamNames, discoverPublicParams, PUBLIC_SEED_ROUTES };

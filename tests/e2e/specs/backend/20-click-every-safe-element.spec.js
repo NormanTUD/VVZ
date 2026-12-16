@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { meta, pages, byFile, assertNoPhpFailure, dbQuery } = require('../../helpers');
+const { meta, pages, assertNoPhpFailure, dbQuery, discoverPublicRoutes } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const CLICK_SELECTOR = 'a[href], button, input[type="button"], input[type="submit"], [role="button"], summary, [onclick]';
@@ -124,7 +124,8 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 		try {
 			const pubPage = await publicCtx.newPage();
 			const filterUrl = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}`;
-			const publicUrls = [...PUBLIC_ROUTES.map((r) => r), filterUrl];
+			const discovered = await discoverPublicRoutes(pubPage, { baseURL, extraSeeds: PUBLIC_ROUTES });
+			const publicUrls = [...new Set([...discovered, ...PUBLIC_ROUTES, filterUrl])];
 			for (const url of publicUrls) {
 				await clickAllOnPage(pubPage, url);
 			}

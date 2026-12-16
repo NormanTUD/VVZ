@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { pages, meta, assertNoPhpFailure, dbQuery } = require('../../helpers');
+const { pages, meta, assertNoPhpFailure, dbQuery, discoverPublicRoutes, discoverParamNames, discoverPublicParams } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|foreach\(\) argument must be of type|count\(\): Argument #1|implode\(\): Argument #1|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -47,46 +47,24 @@ test.describe('Security-Kitchen-Sink: alle Seiten und alle Parameter mit kombini
 		for (const p of pages) {
 			await page.goto(`admin?page=${p.id}`, { waitUntil: 'domcontentloaded' });
 			await assertNoPhpFailure(page);
-			const names = await page.evaluate(() => {
-				const out = new Set();
-				for (const el of document.querySelectorAll('input[name], select[name], textarea[name]')) {
-					const type = String(el.getAttribute('type') || '').toLowerCase();
-					if (['submit', 'button', 'reset', 'image', 'file'].includes(type)) continue;
-					const name = el.getAttribute('name');
-					if (name) out.add(name);
-				}
-				return Array.from(out);
-			});
+			const names = await discoverParamNames(page);
 			adminFields.push({ page: p, names: names.filter((n) => !dangerousParam(n)) });
 		}
 		const authReq = page.context().request;
 
 		const unauth = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		const up = await unauth.newPage();
-		const publicNames = new Set([
-			'auth_code', 'term', 'search', 'id', 'veranstaltung', 'semester', 'studiengang',
-			'institut', 'vltitel', 'dozent', 'gebaeude', 'raum', 'pruefungsnummer_id',
-			'stundenplan_to_be_created', 'alle_pruefungsnummern', 'show_pruefungen'
-		]);
+		let publicRoutes = PUBLIC_ROUTES;
+		let publicParams = [];
 		try {
-			for (const route of PUBLIC_ROUTES.filter((r) => /^(startseite|faq|docs|kontakt|impressum|zeitraster|api|404\.php|error\.php)/.test(r))) {
-				await up.goto(route, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
-				const found = await up.evaluate(() => {
-					const out = [];
-					for (const el of document.querySelectorAll('input[name], select[name], textarea[name]')) {
-						const type = String(el.getAttribute('type') || '').toLowerCase();
-						if (['submit', 'button', 'reset', 'image', 'file'].includes(type)) continue;
-						const name = el.getAttribute('name');
-						if (name) out.push(name);
-					}
-					return out;
-				});
-				for (const n of found) if (!dangerousParam(n)) publicNames.add(n);
+			publicRoutes = await discoverPublicRoutes(up, { baseURL, extraSeeds: PUBLIC_ROUTES });
+			publicParams = (await discoverPublicParams(up, publicRoutes)).filter((n) => !dangerousParam(n));
+			for (const extra of ['auth_code', 'term', 'search', 'id', 'veranstaltung', 'semester', 'studiengang', 'institut', 'vltitel', 'dozent', 'gebaeude', 'raum', 'pruefungsnummer_id']) {
+				if (!publicParams.includes(extra)) publicParams.push(extra);
 			}
 		} finally {
 			await up.close();
 		}
-		const publicParams = Array.from(publicNames);
 
 		const tables = ['gebaeude', 'faq', 'users', 'veranstaltung', 'dozent', 'page', 'role', 'emails'];
 		const counts = async () => {
@@ -113,7 +91,7 @@ test.describe('Security-Kitchen-Sink: alle Seiten und alle Parameter mit kombini
 					expectSafe(ag, await ag.text(), `auth GET admin ${info.page.file} ${name}`); requests++;
 				}
 			}
-			for (const route of PUBLIC_ROUTES) {
+			for (const route of publicRoutes) {
 				for (const name of publicParams) {
 					const url = `${route}?${encodeURIComponent(name)}=${encodeURIComponent(KITCHEN_SINK)}`;
 					const g = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });

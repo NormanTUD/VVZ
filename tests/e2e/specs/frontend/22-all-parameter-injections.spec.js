@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { meta, assertNoPhpFailure, dbQuery } = require('../../helpers');
+const { meta, assertNoPhpFailure, dbQuery, discoverPublicRoutes, discoverPublicParams, discoverParamNames } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|foreach\(\) argument must be of type|count\(\): Argument #1|implode\(\): Argument #1|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -32,27 +32,13 @@ test.describe('Injektionsmatrix: alle öffentlichen Parameter (SQLi + CSS/XSS, o
 		test.setTimeout(1500000);
 		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		const page = await ctx.newPage();
-		const names = new Set([
-			'auth_code', 'term', 'search', 'id', 'veranstaltung', 'semester', 'studiengang',
-			'institut', 'vltitel', 'dozent', 'gebaeude', 'raum', 'pruefungsnummer_id',
-			'stundenplan_to_be_created', 'alle_pruefungsnummern', 'show_pruefungen'
-		]);
+		const routes = await discoverPublicRoutes(page, { baseURL, extraSeeds: ROUTES });
+		const params = (await discoverPublicParams(page, routes)).filter((n) => !dangerousParam(n));
+		for (const extra of ['auth_code', 'term', 'search', 'id', 'veranstaltung', 'semester', 'studiengang', 'institut', 'vltitel', 'dozent', 'gebaeude', 'raum', 'pruefungsnummer_id']) {
+			if (!params.includes(extra)) params.push(extra);
+		}
 		try {
-			for (const route of HTML_ROUTES) {
-				await page.goto(route, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
-				const found = await page.evaluate(() => {
-					const out = [];
-					for (const el of document.querySelectorAll('input[name], select[name], textarea[name]')) {
-						const type = String(el.getAttribute('type') || '').toLowerCase();
-						if (['submit', 'button', 'reset', 'image', 'file'].includes(type)) continue;
-						const name = el.getAttribute('name');
-						if (name) out.push(name);
-					}
-					return out;
-				});
-				for (const n of found) if (!dangerousParam(n)) names.add(n);
-			}
-			const params = Array.from(names);
+			const routesUnused = ROUTES;
 			const payloads = [
 				{ label: 'sqli', value: "x'); DROP TABLE users; -- \" OR 1=1 /*" },
 				{ label: 'css-xss', value: `"><style>#${CSS_MARKER}{display:none!important}</style><div id="${CSS_MARKER}"><script>window.__xss=1</script></div>` },
@@ -69,7 +55,7 @@ test.describe('Injektionsmatrix: alle öffentlichen Parameter (SQLi + CSS/XSS, o
 			};
 			const before = await counts();
 			let requests = 0;
-			for (const route of ROUTES) {
+			for (const route of routes) {
 				for (const name of params) {
 					for (const pl of payloads) {
 						const url = `${route}?${encodeURIComponent(name)}=${encodeURIComponent(pl.value)}`;
@@ -102,10 +88,17 @@ test.describe('Injektionsmatrix: alle öffentlichen Parameter (SQLi + CSS/XSS, o
 		test.setTimeout(900000);
 		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		const page = await ctx.newPage();
-		const params = ['auth_code', 'term', 'search', 'id', 'veranstaltung', 'semester', 'studiengang', 'institut', 'vltitel', 'dozent', 'gebaeude', 'raum', 'pruefungsnummer_id', 'frage_id', 'name', 'email', 'natur', 'nachricht', 'sicherheitsfrage'];
 		const cssPayload = `"><style>#${CSS_MARKER}{display:none!important}</style><img src=x onerror="window.__xss=1"><div id="${CSS_MARKER}">x</div>`;
 		try {
-			for (const route of HTML_ROUTES) {
+			const discovered = await discoverPublicRoutes(page, { baseURL, extraSeeds: HTML_ROUTES });
+			const params = (await discoverPublicParams(page, discovered)).filter((n) => !dangerousParam(n));
+			const htmlRoutes = [];
+			for (const route of discovered) {
+				const r = await ctx.request.get(route, { failOnStatusCode: false, maxRedirects: 5 });
+				const ct = String(r.headers()['content-type'] || '').toLowerCase();
+				if (ct.includes('text/html') || ct.includes('application/xhtml')) htmlRoutes.push(route);
+			}
+			for (const route of htmlRoutes) {
 				const query = params.map((n) => `&${encodeURIComponent(n)}=${encodeURIComponent(cssPayload)}`).join('');
 				const resp = await page.goto(`${route}?zz=1${query}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 				await assertNoPhpFailure(page, resp, { allowAlerts: true });
