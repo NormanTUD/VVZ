@@ -146,6 +146,23 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 			expect(cC.value.length).toBeGreaterThanOrEqual(32);
 			expect(await pC.locator('a[href="logout.php"]').count(), 'Login nach Fixation-Versuch fehlgeschlagen').toBeGreaterThan(0);
 
+			// Gefälschte / manipulierte / SQLi-Session-Cookies dürfen keinen Zugriff geben.
+			const forgedValues = [
+				'sqli' + "' OR 1=1 -- ",
+				'tampered_' + cC.value.slice(0, -1) + (cC.value.slice(-1) === 'A' ? 'B' : 'A'),
+				'X'.repeat(256)
+			];
+			for (const fv of forgedValues) {
+				const ctxF = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+				contexts.push(ctxF);
+				await ctxF.addCookies([{ name: cA.name, value: fv, url: baseURL }]);
+				const pf = await ctxF.newPage();
+				await pf.goto('admin', { waitUntil: 'domcontentloaded' });
+				await assertNoPhpFailure(pf);
+				expect(await pf.locator('a[href="logout.php"]').count(), 'Gefälschtes Session-Cookie akzeptiert').toBe(0);
+				expect(await pf.locator('input[name="password"]').count(), 'Login-Formular bei gefälschtem Cookie fehlt').toBeGreaterThan(0);
+			}
+
 			const adminRows = await dbLookup('users', { id: 1 });
 			expect(adminRows.length, 'Admin-Benutzer fehlt').toBe(1);
 			expect(String(adminRows[0].password_sha256 || ''), 'Passwort nicht als SHA-256-Hash gespeichert').toMatch(/^[0-9a-f]{64}$/i);
