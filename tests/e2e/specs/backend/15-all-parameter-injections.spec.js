@@ -64,7 +64,7 @@ async function discoverAllPages(page) {
 			const names = discoverParamNamesFromHtml(html, p.id);
 			out[i] = { page: p, names: names.filter((n) => !dangerousParam(n)) };
 			done++;
-			progress(done, p.file);
+			progress(done, `Admin-Seite „${p.name || p.file}“ (${p.file}) · Parameter suchen`);
 		}
 	});
 	await Promise.all(workers);
@@ -181,7 +181,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 						maxRedirects: 5
 					});
 					expectClean(r, await r.text(), `Login ${pl.label}`);
-					bump(`POST admin Login · username/password · ${pl.label}`);
+					bump(`Admin-Login · Benutzername/Passwort · ${pl.label}`);
 				});
 			}
 			const batchTasks = [];
@@ -192,7 +192,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 						const g = await req.get(`admin?page=${info.page.id}&${qs}`, { failOnStatusCode: false, maxRedirects: 5 });
 						expectClean(g, await g.text(), `GET-Batch ${info.page.file} ${pl.label}`);
 						const shown = chunk.slice(0, 4).join(', ') + (chunk.length > 4 ? ` +${chunk.length - 4}` : '');
-						bump(`GET-Batch ${info.page.file} · ${chunk.length} Parameter (${shown}) · ${pl.label}`);
+						bump(`Admin-Seite „${info.page.name || info.page.file}“ · ${chunk.length} Parameter (${shown}) · GET ${pl.label}`);
 					});
 					batchTasks.push(async () => {
 						const p = await req.post(`admin?page=${info.page.id}`, {
@@ -203,7 +203,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 						});
 						expectClean(p, await p.text(), `POST-Batch ${info.page.file} ${pl.label}`);
 						const shown = chunk.slice(0, 4).join(', ') + (chunk.length > 4 ? ` +${chunk.length - 4}` : '');
-						bump(`POST-Batch ${info.page.file} · ${chunk.length} Parameter (${shown}) · ${pl.label}`);
+						bump(`Admin-Seite „${info.page.name || info.page.file}“ · ${chunk.length} Parameter (${shown}) · POST ${pl.label}`);
 					});
 				}
 			}
@@ -214,7 +214,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 						const getUrl = `admin?page=${owner.id}&${encodeURIComponent(name)}=${encodeURIComponent(pl.value)}`;
 						const g = await req.get(getUrl, { failOnStatusCode: false, maxRedirects: 5 });
 						expectClean(g, await g.text(), `GET ${owner.file} ${name} ${pl.label}`);
-						bump(`GET ${owner.file} · ${name} · ${pl.label}`);
+						bump(`Admin-Seite „${owner.name || owner.file}“ · Parameter „${name}“ · GET ${pl.label}`);
 					});
 					individualTasks.push(async () => {
 						const p = await req.post(`admin?page=${owner.id}`, {
@@ -223,7 +223,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 							maxRedirects: 5
 						});
 						expectClean(p, await p.text(), `POST ${owner.file} ${name} ${pl.label}`);
-						bump(`POST ${owner.file} · ${name} · ${pl.label}`);
+						bump(`Admin-Seite „${owner.name || owner.file}“ · Parameter „${name}“ · POST ${pl.label}`);
 					});
 				}
 			}

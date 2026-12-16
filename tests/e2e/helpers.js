@@ -116,9 +116,84 @@ async function discoverPublicParams(page, routes) {
 }
 
 
+const LIVE_SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+let liveProgressState = null;
+let liveProgressTimer = null;
+let liveProgressSeq = 0;
+
+function liveProgressEnabled() {
+	return !!(process.stdout && process.stdout.isTTY) && !process.env.CI && process.env.E2E_LIVE_PROGRESS !== '0';
+}
+function formatLiveDuration(ms) {
+	const s = Math.max(0, Math.round(Number(ms || 0) / 1000));
+	if (s < 60) return `${s}s`;
+	const m = Math.floor(s / 60);
+	return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+}
+function drawLiveProgress(force = false) {
+	const st = liveProgressState;
+	if (!st || !st.enabled) return;
+	const now = Date.now();
+	if (!force && now - (st.lastDraw || 0) < 80) return;
+	st.lastDraw = now;
+	const width = Math.max(72, Math.min(180, Number(process.stdout.columns || 120) || 120));
+	const pct = Math.max(0, Math.min(100, Math.round((100 * st.current) / st.total)));
+	const elapsed = now - st.started;
+	const etaMs = st.current > 0 && st.current < st.total && elapsed > 0 ? Math.round((elapsed / st.current) * (st.total - st.current)) : null;
+	const spin = st.done ? '✔' : LIVE_SPINNER[Math.floor(now / 90) % LIVE_SPINNER.length];
+	let label = String(st.label || '');
+	const maxLabel = Math.max(20, Math.floor(width * 0.32));
+	if (label.length > maxLabel) label = label.slice(0, maxLabel - 1) + '…';
+	const barWidth = Math.max(10, Math.min(24, Math.floor(width * 0.16)));
+	const filled = Math.round((barWidth * pct) / 100);
+	const barPlain = '█'.repeat(filled) + '░'.repeat(Math.max(0, barWidth - filled));
+	const timeText = `${formatLiveDuration(elapsed)}${etaMs !== null ? ` · ETA ${formatLiveDuration(etaMs)}` : ''}`;
+	const prefixPlain = `${spin} ${label} ${barPlain} ${st.current}/${st.total} (${pct}%) · ${timeText}`;
+	let detail = String(st.detail || '').replace(/\s+/g, ' ').trim();
+	const maxDetail = width - prefixPlain.length - 3;
+	if (detail && maxDetail > 5) {
+		detail = detail.length > maxDetail ? detail.slice(0, maxDetail - 1) + '…' : detail;
+	} else {
+		detail = '';
+	}
+	const color = st.done ? '\x1b[32m' : (st.failed ? '\x1b[31m' : '\x1b[36m');
+	const barColored = `${color}${'█'.repeat(filled)}\x1b[0m\x1b[2m${'░'.repeat(Math.max(0, barWidth - filled))}\x1b[0m`;
+	const line = `${color}${spin}\x1b[0m \x1b[1m${label}\x1b[0m ${barColored} \x1b[2m${st.current}/${st.total} (${pct}%) · ${timeText}\x1b[0m${detail ? ` — ${detail}` : ''}`;
+	process.stdout.write(`\r\x1b[2K${line}`);
+}
+function startLiveProgressTimer() {
+	if (liveProgressTimer) return;
+	liveProgressTimer = setInterval(() => {
+		if (liveProgressState && !liveProgressState.done) drawLiveProgress(true);
+		else if (!liveProgressState) {
+			clearInterval(liveProgressTimer);
+			liveProgressTimer = null;
+		}
+	}, 200);
+	if (liveProgressTimer.unref) liveProgressTimer.unref();
+}
+function finishLiveProgress(failed = false) {
+	if (!liveProgressState) return;
+	if (failed) liveProgressState.failed = true;
+	drawLiveProgress(true);
+	process.stdout.write('\n');
+	if (liveProgressTimer) {
+		clearInterval(liveProgressTimer);
+		liveProgressTimer = null;
+	}
+	liveProgressState = null;
+}
+process.on('exit', () => {
+	if (liveProgressState) {
+		try { process.stdout.write('\n'); } catch (e) {}
+	}
+});
+
 function progressLogger(label, total, every) {
 	const totalSafe = Math.max(1, Number(total) || 1);
 	const step = Math.max(1, Number(every) || Math.ceil(totalSafe / 10));
+	const owner = ++liveProgressSeq;
+	const liveEnabled = liveProgressEnabled();
 	let next = Math.min(step, totalSafe);
 	const started = Date.now();
 	const startedAtIso = new Date(started).toISOString();
@@ -150,15 +225,38 @@ function progressLogger(label, total, every) {
 		} catch (e) {}
 	};
 	writeLive(0, 'startet ...', true);
-	return function progress(current, detail = '') {
-		writeLive(current, detail);
-		if (current >= next || current >= totalSafe) {
-			const pct = Math.min(100, Math.round((100 * current) / totalSafe));
+	const progress = function progress(current, detail = '') {
+		const cur = Math.max(0, Math.min(totalSafe, Number(current) || 0));
+		const done = cur >= totalSafe;
+		writeLive(cur, detail, done);
+		if (liveEnabled) {
+			if (liveProgressState && liveProgressState.owner !== owner) finishLiveProgress();
+			if (!liveProgressState) {
+				liveProgressState = { owner, enabled: true, label, total: totalSafe, current: cur, detail, started, done: false, failed: false, lastDraw: 0 };
+			} else {
+				liveProgressState.current = cur;
+				liveProgressState.detail = detail;
+				liveProgressState.done = done;
+			}
+			startLiveProgressTimer();
+			drawLiveProgress(done);
+			if (done) finishLiveProgress();
+			return;
+		}
+		if (cur >= next || done) {
+			const pct = Math.min(100, Math.round((100 * cur) / totalSafe));
 			const sec = ((Date.now() - started) / 1000).toFixed(1);
-			console.log(`[progress] ${label}: ${current}/${totalSafe} (${pct}%, ${sec}s)${detail ? ' — ' + detail : ''}`);
-			next = Math.max(next + step, current + 1);
+			console.log(`[progress] ${label}: ${cur}/${totalSafe} (${pct}%, ${sec}s)${detail ? ' — ' + detail : ''}`);
+			next = Math.max(next + step, cur + 1);
 		}
 	};
+	progress.fail = function fail(detail = '') {
+		if (liveEnabled && liveProgressState && liveProgressState.owner === owner) {
+			if (detail) liveProgressState.detail = detail;
+			finishLiveProgress(true);
+		}
+	};
+	return progress;
 }
 
 async function collectGuiAlerts(page) {

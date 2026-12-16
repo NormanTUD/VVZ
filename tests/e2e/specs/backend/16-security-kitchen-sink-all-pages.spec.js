@@ -131,15 +131,15 @@ test.describe('Security-Kitchen-Sink: alle Seiten und alle Parameter mit kombini
 					const url = `admin?page=${info.page.id}&${encodeURIComponent(name)}=${enc}`;
 					pageTasks.push(async () => {
 						const g = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-						expectSafe(g, await g.text(), `unauth GET admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
+						expectSafe(g, await g.text(), `unauth GET admin ${info.page.file} ${name}`); requests++; progress(requests, `Admin-Seite „${info.page.name || info.page.file}“ · Parameter „${name}“ · unangemeldet GET`);
 					});
 					pageTasks.push(async () => {
 						const p = await req.post(`admin?page=${info.page.id}`, { form: { [name]: KITCHEN_SINK }, failOnStatusCode: false, maxRedirects: 5 });
-						expectSafe(p, await p.text(), `unauth POST admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
+						expectSafe(p, await p.text(), `unauth POST admin ${info.page.file} ${name}`); requests++; progress(requests, `Admin-Seite „${info.page.name || info.page.file}“ · Parameter „${name}“ · unangemeldet POST`);
 					});
 					pageTasks.push(async () => {
 						const ag = await authReq.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-						expectSafe(ag, await ag.text(), `auth GET admin ${info.page.file} ${name}`); requests++; progress(requests, info.page.file);
+						expectSafe(ag, await ag.text(), `auth GET admin ${info.page.file} ${name}`); requests++; progress(requests, `Admin-Seite „${info.page.name || info.page.file}“ · Parameter „${name}“ · angemeldet GET`);
 					});
 				}
 				if (pageTasks.length) groups.push(pageTasks);
@@ -150,11 +150,11 @@ test.describe('Security-Kitchen-Sink: alle Seiten und alle Parameter mit kombini
 					const url = `${route}?${encodeURIComponent(name)}=${enc}`;
 					routeTasks.push(async () => {
 						const g = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
-						expectSafe(g, await g.text(), `unauth GET ${route} ${name}`); requests++; progress(requests, route);
+						expectSafe(g, await g.text(), `unauth GET ${route} ${name}`); requests++; progress(requests, `Öffentliche Seite ${route} · Parameter „${name}“ · unangemeldet GET`);
 					});
 					routeTasks.push(async () => {
 						const p = await req.post(route, { form: { [name]: KITCHEN_SINK }, failOnStatusCode: false, maxRedirects: 5 });
-						expectSafe(p, await p.text(), `unauth POST ${route} ${name}`); requests++; progress(requests, route);
+						expectSafe(p, await p.text(), `unauth POST ${route} ${name}`); requests++; progress(requests, `Öffentliche Seite ${route} · Parameter „${name}“ · unangemeldet POST`);
 					});
 				}
 				if (routeTasks.length) groups.push(routeTasks);

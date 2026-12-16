@@ -8,6 +8,36 @@ const PUBLIC_ROUTES = [
 	'impressum', 'impressum.php', 'zeitraster', 'zeitraster.php', 'api', 'api.php',
 	'pruefungsnummer_info', '404.php'
 ];
+const PUBLIC_ROUTE_LABELS = {
+	'startseite': 'Startseite',
+	'startseite.php': 'Startseite',
+	'faq': 'FAQ',
+	'faq.php': 'FAQ',
+	'docs': 'Dokumente',
+	'docs.php': 'Dokumente',
+	'kontakt': 'Kontakt',
+	'kontakt.php': 'Kontakt',
+	'impressum': 'Impressum',
+	'impressum.php': 'Impressum',
+	'zeitraster': 'Zeitraster',
+	'zeitraster.php': 'Zeitraster',
+	'api': 'API-Übersicht',
+	'api.php': 'API',
+	'search.php': 'Suche (JSON)',
+	'manifest.webmanifest': 'PWA-Manifest',
+	'sw.js': 'Service Worker',
+	'offline.html': 'Offline-Seite',
+	'robots.txt': 'robots.txt',
+	'404.php': '404-Fehlerseite',
+	'pruefungsnummer_info': 'Prüfungsnummer-Info'
+};
+function describePublicRoute(url) {
+	const rawUrl = String(url || '');
+	const path = rawUrl.split(/[?#]/)[0].replace(/^\/+/, '') || 'startseite';
+	if (path === 'startseite' && rawUrl.includes('?')) return 'Startseite (gefilterte Ansicht)';
+	const label = PUBLIC_ROUTE_LABELS[path];
+	return label ? `${label} (${path})` : path;
+}
 
 test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen Seiten mindestens 1x', () => {
 	test('alle öffentlichen und Admin-Seiten: jeder eindeutige sichere Link/Button wird angeklickt und geprüft', async ({ browser, page }) => {
@@ -25,7 +55,9 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 		const seen = new Set();
 		let clickedTotal = 0;
 
-		async function clickAllOnPage(targetPage, url) {
+		async function clickAllOnPage(targetPage, url, pageLabel, onActivity) {
+			const activity = (text) => { if (onActivity) onActivity(text); };
+			activity(`Öffne ${pageLabel} …`);
 			const baseResp = await targetPage.goto(url, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 			await assertNoPhpFailure(targetPage, baseResp);
 			const items = await targetPage.evaluate((selector) => {
@@ -74,10 +106,13 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 				return out;
 			}, CLICK_SELECTOR);
 
+			activity(`${pageLabel}: ${items.length} sichere Links/Buttons gefunden`);
 			let clickedHere = 0;
 			for (const item of items) {
 				if (seen.has(item.key)) continue;
 				seen.add(item.key);
+				const targetLabel = item.text ? `„${item.text}“` : (item.tag === 'a' ? 'Link' : item.tag);
+				activity(`Klicke auf ${targetLabel} auf ${pageLabel} (${clickedHere + 1}/${items.length}) …`);
 				const resp = await targetPage.goto(url, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 				await assertNoPhpFailure(targetPage, resp);
 				const marked = await targetPage.evaluate(({ selector, rawIndex }) => {
@@ -129,17 +164,19 @@ test.describe('Wirklich alles anklicken: alle sicheren Links/Buttons auf allen S
 			const publicUrls = [...new Set([...discovered, ...PUBLIC_ROUTES, filterUrl])]
 				.filter((url) => !/^(?:ical|event_file)\.php(?:[?#]|$)/i.test(String(url)));
 			const totalTargets = publicUrls.length + pages.length;
-			const progress = progressLogger('Klick-Tour', totalTargets, Math.max(1, Math.ceil(totalTargets / 20)));
+			const progress = progressLogger('Klick-Tour: sichere Links & Buttons', totalTargets, Math.max(1, Math.ceil(totalTargets / 20)));
 			let targetDone = 0;
 			for (const url of publicUrls) {
-				await clickAllOnPage(pubPage, url);
+				const label = describePublicRoute(url);
+				await clickAllOnPage(pubPage, url, `öffentliche Seite: ${label}`, (detail) => progress(targetDone, detail));
 				targetDone++;
-				progress(targetDone, `${clickedTotal} Klicks · ${url}`);
+				progress(targetDone, `Fertig: ${label} · insgesamt ${clickedTotal} Klicks`);
 			}
 			for (const p of pages) {
-				await clickAllOnPage(page, `admin?page=${p.id}`);
+				const label = `Admin-Seite „${p.name || p.file}“ (${p.file})`;
+				await clickAllOnPage(page, `admin?page=${p.id}`, label, (detail) => progress(targetDone, detail));
 				targetDone++;
-				progress(targetDone, `${clickedTotal} Klicks · admin/${p.file}`);
+				progress(targetDone, `Fertig: ${label} · insgesamt ${clickedTotal} Klicks`);
 			}
 		} finally {
 			await publicCtx.close();

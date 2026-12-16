@@ -250,7 +250,7 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 							const rAuth = await authReq.get(url, { failOnStatusCode: false, maxRedirects: 0 });
 							expectCleanBase(rAuth, await rAuth.text(), `redirect auth admin/${info.page.file} ${name}`);
 							checkLocation(rAuth, `auth admin/${info.page.file} ${name}`);
-							checked++; progress(checked, info.page.file);
+							checked++; progress(checked, `Admin-Seite „${info.page.name || info.page.file}“ · Parameter „${name}“ · Redirect-Ziel prüfen`);
 						});
 					}
 				}
@@ -266,7 +266,7 @@ test.describe('HTTP-/Session-/Exposure-Sicherheitstiefentests über alle Seiten'
 							const r = await unauthReq.get(url, { failOnStatusCode: false, maxRedirects: 0 });
 							expectCleanBase(r, await r.text(), `redirect public/${route} ${name}`);
 							checkLocation(r, `public/${route} ${name}`);
-							checked++; progress(checked, route);
+							checked++; progress(checked, `Öffentliche Seite ${route} · Parameter „${name}“ · Redirect-Ziel prüfen`);
 						});
 					}
 				}

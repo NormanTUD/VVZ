@@ -60,19 +60,23 @@ test.describe('Injektionsmatrix: alle öffentlichen Parameter (SQLi + CSS/XSS, o
 			for (const route of routes) {
 				for (const name of params) {
 					for (const pl of payloads) {
-						jobs.push(async () => {
+						const getJob = async () => {
 							const url = `${route}?${encodeURIComponent(name)}=${encodeURIComponent(pl.value)}`;
 							const g = await request.get(url, { failOnStatusCode: false, maxRedirects: 5 });
 							expectClean(g, await g.text(), `GET ${url.slice(0, 100)} ${pl.label}`);
-						});
-						jobs.push(async () => {
+						};
+						getJob.detail = `Öffentliche Seite ${route} · Parameter „${name}“ · GET mit ${pl.label}`;
+						jobs.push(getJob);
+						const postJob = async () => {
 							const p = await request.post(route, {
 								form: { [name]: pl.value },
 								failOnStatusCode: false,
 								maxRedirects: 5
 							});
 							expectClean(p, await p.text(), `POST ${route} ${name} ${pl.label}`);
-						});
+						};
+						postJob.detail = `Öffentliche Seite ${route} · Parameter „${name}“ · POST mit ${pl.label}`;
+						jobs.push(postJob);
 					}
 				}
 			}
@@ -85,7 +89,7 @@ test.describe('Injektionsmatrix: alle öffentlichen Parameter (SQLi + CSS/XSS, o
 					const idx = nextJob++;
 					await jobs[idx]();
 					done++;
-					progress(done);
+					progress(done, jobs[idx].detail || '');
 				}
 			};
 			await Promise.all(Array.from({ length: Math.min(8, jobs.length) }, () => worker()));
@@ -115,7 +119,7 @@ test.describe('Injektionsmatrix: alle öffentlichen Parameter (SQLi + CSS/XSS, o
 			let domDone = 0;
 			for (const route of htmlRoutes) {
 				domDone++;
-				domProgress(domDone, route);
+				domProgress(domDone, `Öffentliche Seite ${route} · alle Parameter mit CSS/XSS im Browser prüfen`);
 				const query = params.map((n) => `&${encodeURIComponent(n)}=${encodeURIComponent(cssPayload)}`).join('');
 				const resp = await page.goto(`${route}?zz=1${query}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 				await assertNoPhpFailure(page, resp, { allowAlerts: true });
