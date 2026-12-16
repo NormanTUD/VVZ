@@ -165,7 +165,9 @@ test.describe('Valide Parameter: erwartete Daten aus DB/API/Seite müssen wirkli
 			const text = await page.locator('body').innerText();
 			expect(text, `${c.label || c.file}: Rechte-/Fehlermeldung`).not.toMatch(/Sie haben keine Rechte|Fatal error|Warning:|Deprecated:|Undefined array/i);
 			expect(text.length, `${c.label || c.file}: Seite leer`).toBeGreaterThan(80);
-			for (const needle of c.contains) expect(text, `${c.label || c.file}: erwarteter Wert "${needle}" fehlt`).toContain(String(needle));
+			const controlValues = await page.locator('input:not([type="hidden"]), textarea, select').evaluateAll((els) => els.map((el) => el.value || '').join('\n'));
+			const searchableText = `${text}\n${controlValues}`;
+			for (const needle of c.contains) expect(searchableText, `${c.label || c.file}: erwarteter Wert "${needle}" fehlt`).toContain(String(needle));
 			if (c.select) {
 				const [name, value] = c.select;
 				const loc = page.locator(`select[name="${name}"]`).first();
