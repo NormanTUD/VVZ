@@ -170,7 +170,7 @@
 					<tr>
 						<td>
 							<input id="username" type="hidden" autocomplete="username" value="Admin" />
-							Persönliches Administratorpasswort (mindestens 8 Zeichen):</td><td><input type="password" id="password" name="password" placeholder="Mindestens 8 Zeichen" value="<?php print htmlentities(get_post("password") ?? ""); ?>" /><?php
+							Persönliches Administratorpasswort (mindestens 8 Zeichen):</td><td><input autocomplete="new-password" type="password" id="password" name="password" placeholder="Mindestens 8 Zeichen" value="<?php print htmlentities(get_post("password") ?? ""); ?>" /><?php
 								if($password_error) {
 										print "<br><span class='red_text'>$password_error.</span>";
 									}
@@ -195,7 +195,7 @@
 					</tr>
 					<tr>
 						<td>Lizenz:</td>
-						<td>Sie akzeptieren unsere <a target="_blank" href="license.php">Lizenzbedingungen</a> (<a target="_blank" href="license_short.php">Kurzversion</a>)</td>
+						<td>Sie akzeptieren unsere <a target="_blank" rel="noopener noreferrer" href="license.php">Lizenzbedingungen</a> (<a target="_blank" rel="noopener noreferrer" href="license_short.php">Kurzversion</a>)</td>
 					</tr>
 
 					<tr>
