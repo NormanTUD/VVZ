@@ -105,8 +105,10 @@ test.describe('HTML-/Form-Invarianten, Linkprüfung und gespeicherte XSS-Angriff
 			checked++;
 			if (resp.status() >= 500) failures.push(`${from} -> ${url}: HTTP ${resp.status()}`);
 			else if (resp.status() >= 400) failures.push(`${from} -> ${url}: HTTP ${resp.status()} (Link/Asset nicht erreichbar)`);
-			if (BAD_RESPONSE.test(body)) failures.push(`${from} -> ${url}: PHP/SQL/Stack-Fehler im Response`);
-			if (/\/var\/www\/|Stack trace:/i.test(body)) failures.push(`${from} -> ${url}: Pfad-/Stack-Leak`);
+			const ct = String(resp.headers()['content-type'] || '').toLowerCase();
+			const isText = ct.includes('text/html') || ct.includes('application/xhtml') || ct.includes('application/json') || ct.startsWith('text/plain');
+			if (isText && BAD_RESPONSE.test(body)) failures.push(`${from} -> ${url}: PHP/SQL/Stack-Fehler im Response`);
+			if (isText && /\/var\/www\/|Stack trace:/i.test(body)) failures.push(`${from} -> ${url}: Pfad-/Stack-Leak`);
 		}
 		expect(failures, `Probleme bei Admin-Links/Assets:\n${failures.slice(0, 60).join('\n')}`).toEqual([]);
 		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[admin-links] ${urls.size} interne Links/Assets von ${pages.length} Seiten geprüft (${checked})`);

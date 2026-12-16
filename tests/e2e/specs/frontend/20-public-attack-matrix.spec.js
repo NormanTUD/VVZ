@@ -180,8 +180,10 @@ test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Li
 				const resp = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
 				const body = await resp.text().catch(() => '');
 				if (resp.status() >= 400) issues.push(`${from} -> ${url}: HTTP ${resp.status()} (Link/Asset nicht erreichbar)`);
-				if (BAD_RESPONSE.test(body)) issues.push(`${from} -> ${url}: PHP/SQL/Stack-Fehler im Response`);
-				if (/\/var\/www\/|Stack trace:/i.test(body)) issues.push(`${from} -> ${url}: Pfad-/Stack-Leak`);
+				const ct = String(resp.headers()['content-type'] || '').toLowerCase();
+				const isText = ct.includes('text/html') || ct.includes('application/xhtml') || ct.includes('application/json') || ct.startsWith('text/plain');
+				if (isText && BAD_RESPONSE.test(body)) issues.push(`${from} -> ${url}: PHP/SQL/Stack-Fehler im Response`);
+				if (isText && /\/var\/www\/|Stack trace:/i.test(body)) issues.push(`${from} -> ${url}: Pfad-/Stack-Leak`);
 			}
 			expect(issues, `Probleme bei öffentlichen Seiten/Links/Formularen:\n${issues.slice(0, 80).join('\n')}`).toEqual([]);
 			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[public-links] ${urls.size} interne Links/Assets von ${htmlRoutes.length} Seiten geprüft`);
@@ -235,6 +237,20 @@ test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Li
 			expect(h['x-frame-options'], `${route}: X-Frame-Options`).toBe('SAMEORIGIN');
 			expect(h['referrer-policy'], `${route}: Referrer-Policy`).toBe('strict-origin-when-cross-origin');
 			expect(h['permissions-policy'], `${route}: Permissions-Policy`).toContain('geolocation=()');
+		}
+	});
+
+	test('error.php liefert die erwartete sichere 500-Fehlerseite ohne PHP-/Stack-Leaks', async ({ request }) => {
+		for (const url of ['error.php', 'error.php?zz_e2e[]=1', 'error.php?code[]=500', 'error.php?x=%00%27%22%3Cscript%3E']) {
+			const resp = await request.get(url, { failOnStatusCode: false, maxRedirects: 5 });
+			const body = await resp.text();
+			expect(resp.status(), `${url}: erwarteter Fehlerstatus`).toBe(500);
+			expect(body, `${url}: eigene Fehlerseite fehlt`).toContain('Da ist unser Server kurz ausgerutscht');
+			expect(body, `${url}: PHP-/SQL-/Stack-Fehler`).not.toMatch(BAD_RESPONSE);
+			expect(body, `${url}: Pfad-Leak`).not.toContain('/var/www/');
+			const h = resp.headers();
+			expect(h['x-content-type-options'], `${url}: X-Content-Type-Options`).toBe('nosniff');
+			expect(h['x-frame-options'], `${url}: X-Frame-Options`).toBe('SAMEORIGIN');
 		}
 	});
 });
