@@ -3,6 +3,12 @@ set -euo pipefail
 
 cleanup() {
 	trap - INT TERM
+	echo ""
+	echo "[Interrupt] Testlauf unterbrochen. Fortsetzen mit:"
+	echo "  tests/e2e/run-docker.sh --continue_from_failed   (oder --resume)"
+	if [ -f /var/www/html/e2e-artifacts/last-failed-test.json ]; then
+		echo "[Interrupt] Resume-Punkt: $(cat /var/www/html/e2e-artifacts/last-failed-test.json | tr '\n' ' ' | cut -c1-240)"
+	fi
 	echo "E2E abgebrochen, beende Container-Prozesse..."
 	if [ -f /tmp/vvz-e2e-runner.pid ]; then
 		_RPID="$(cat /tmp/vvz-e2e-runner.pid 2>/dev/null || true)"
@@ -277,7 +283,7 @@ if [ "$STATUS" -ne 0 ]; then
 		echo "Nur den fehlgeschlagenen Test lokal erneut ausführen:"
 		echo "  tests/e2e/run-docker.sh --headed --only-failed"
 		echo "Ab dem fehlgeschlagenen Test fortsetzen:"
-		echo "  tests/e2e/run-docker.sh --headed --continue_from_failed"
+		echo "  tests/e2e/run-docker.sh --headed --continue_from_failed   (oder --resume)"
 		echo "Fehlgeschlagener Test: ${FAILED_SPEC} › ${FAILED_TITLE}"
 	fi
 	if [ "${E2E_KEEP_OPEN:-0}" = "1" ]; then

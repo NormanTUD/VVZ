@@ -21,7 +21,7 @@ for arg in "$@"; do
 		--ci) PLAY_ARGS+=("$arg") ;;
 		--frontend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "frontend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=frontend; SEEN_SCOPE=frontend ;;
 		--backend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "backend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=backend; SEEN_SCOPE=backend ;;
-		--continue_from_failed|--continue-from-failed) CONTINUE_FROM_FAILED=1 ;;
+		--continue_from_failed|--continue-from-failed|--resume|--resume-from-last|--resume_from_last) CONTINUE_FROM_FAILED=1 ;;
 		--only-failed|--only_failed) ONLY_FAILED=1; CONTINUE_FROM_FAILED=1 ;;
 		--keep-open) KEEP_OPEN=1 ;;
 		--changed|--relevant|--only-changed) CHANGED=1 ;;
