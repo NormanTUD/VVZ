@@ -30,7 +30,9 @@
 		ensureStyle();
 		var entry = { type: type, target: describe(target), detail: detail || '', path: location.pathname + location.search, time: Date.now() };
 		state.actions.push(entry);
-		try { console.info('[VVZ_E2E] ' + type + ': ' + entry.target + (detail ? ' => ' + detail : '')); } catch (e) {}
+		if(type !== 'field') {
+			try { console.info('[VVZ_E2E] ' + type + ': ' + entry.target + (detail ? ' => ' + detail : '')); } catch (e) {}
+		}
 		var log = document.getElementById('vvz-e2e-activity');
 		if (log) {
 			var line = document.createElement('div');
@@ -180,6 +182,7 @@
 			});
 			state.fields += total;
 			state.clicked += clicked;
+			try { console.info('[VVZ_E2E] fields exercised: ' + total); } catch (e) {}
 			return { fields: total, clicked: clicked, actions: state.actions.length };
 		},
 		snapshot: function () {

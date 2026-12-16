@@ -74,7 +74,7 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 	fi
 	websockify --web "$VNC_WEB" 0.0.0.0:6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
 	WEBSOCKIFY_PID=$!
-	VNC_URL="http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=true&resize=scale"
+	VNC_URL="http://127.0.0.1:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=true&resize=scale&path=websockify"
 	echo "Headed browser view: $VNC_URL (webroot $VNC_WEB)"
 	for i in $(seq 1 30); do
 		if curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1; then break; fi
@@ -90,7 +90,18 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 	kill -0 "$XVFB_PID" 2>/dev/null || { echo "WARN: Xvfb beendet"; tail -20 /tmp/xvfb.log 2>/dev/null || true; }
 	kill -0 "$X11VNC_PID" 2>/dev/null || { echo "WARN: x11vnc beendet"; tail -20 /tmp/x11vnc.log 2>/dev/null || true; }
 	kill -0 "$WEBSOCKIFY_PID" 2>/dev/null || { echo "WARN: websockify beendet"; tail -20 /tmp/websockify.log 2>/dev/null || true; }
-	sleep 1
+	RFB_BANNER="$(timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/5900; dd bs=1 count=12 <&3 2>/dev/null' 2>/dev/null || true)"
+	echo "VNC RFB-Banner: ${RFB_BANNER}"
+	if [[ "$RFB_BANNER" != RFB* ]]; then
+		echo "WARN: x11vnc liefert kein RFB-Banner"; tail -40 /tmp/x11vnc.log /tmp/xvfb.log /tmp/openbox.log 2>/dev/null || true
+	fi
+	WS_STATUS="$(curl -s -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' http://127.0.0.1:6080/websockify | head -1 | tr -d '\r' || true)"
+	echo "VNC WebSocket: ${WS_STATUS}"
+	if [[ "$WS_STATUS" != *"101"* ]]; then
+		echo "WARN: websockify Handshake fehlgeschlagen"; tail -40 /tmp/websockify.log /tmp/x11vnc.log 2>/dev/null || true
+	fi
+	echo "VNC bereit. Verbinde dich jetzt mit $VNC_URL - Browser startet in ${E2E_START_DELAY:-5}s..."
+	sleep "${E2E_START_DELAY:-5}"
 fi
 
 apache2-foreground >/tmp/apache.log 2>&1 &

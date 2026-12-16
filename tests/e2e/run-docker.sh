@@ -27,8 +27,8 @@ if [ -t 0 ] && [ -t 1 ]; then
 fi
 if [ "$HEADED" = "1" ]; then
 	VNC_PORT="${E2E_VNC_PORT:-6080}"
-	RUN_ARGS+=(-e E2E_HEADED=1 -e "E2E_HOST_VNC_PORT=${VNC_PORT}" -e "E2E_HOLD_SECONDS=${E2E_HOLD_SECONDS:-30}" -p "${VNC_PORT}:6080")
-	echo "Headed browser view: http://localhost:${VNC_PORT}/vnc.html?autoconnect=1&resize=scale"
+	RUN_ARGS+=(-e E2E_HEADED=1 -e "E2E_HOST_VNC_PORT=${VNC_PORT}" -e "E2E_HOLD_SECONDS=${E2E_HOLD_SECONDS:-30}" -p "127.0.0.1:${VNC_PORT}:6080")
+	echo "Starte Container... die VNC-URL erscheint, sobald Xvfb/noVNC bereit sind."
 fi
 
 docker run "${RUN_ARGS[@]}" vvz-e2e "${PLAY_ARGS[@]}"

@@ -5,10 +5,10 @@ const path = require('path');
 function attachConsole(page, testInfo) {
 	page.on('console', (msg) => {
 		const loc = msg.location ? ` @ ${msg.location().url || ''}:${msg.location().lineNumber || 0}` : '';
-		console.log(`[browser console][${testInfo ? testInfo.title : 'setup'}][${msg.type()}] ${msg.text()}${loc}`);
+		console.log(`[browser][${testInfo ? testInfo.title : 'setup'}][${msg.type()}] ${msg.text()}${loc}`);
 	});
-	page.on('pageerror', (err) => console.log(`[browser pageerror][${testInfo ? testInfo.title : 'setup'}] ${err && err.stack ? err.stack : err}`));
-	page.on('requestfailed', (req) => console.log(`[browser requestfailed][${testInfo ? testInfo.title : 'setup'}] ${req.url()} ${req.failure() ? req.failure().errorText : ''}`));
+	page.on('pageerror', (err) => console.log(`[browser ERROR][${testInfo ? testInfo.title : 'setup'}] ${err && err.stack ? err.stack : err}`));
+	page.on('requestfailed', (req) => console.log(`[browser REQUESTFAILED][${testInfo ? testInfo.title : 'setup'}] ${req.url()} ${req.failure() ? req.failure().errorText : ''}`));
 }
 
 const test = base.test.extend({
