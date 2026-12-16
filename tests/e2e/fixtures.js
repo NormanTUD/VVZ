@@ -1,6 +1,7 @@
 const base = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 function attachConsole(page, testInfo) {
 	const label = testInfo ? testInfo.title : 'setup';
@@ -28,6 +29,29 @@ function assertNoUnexpectedErrors(page) {
 	}
 }
 
+
+function snapshotDb() {
+	const target = process.env.E2E_DB_SNAPSHOT_FILE || path.resolve(__dirname, '../../e2e-artifacts/resume-db.sql');
+	const tmp = `${target}.tmp.${process.pid}.${Date.now()}`;
+	const args = ['--socket=/run/mysqld/mysqld.sock', '-uroot', '--databases', 'vvz_global', 'db_vvz_fakeuni', 'startpage'];
+	const env = { ...process.env, MYSQL_PWD: process.env.MYSQL_PWD || 'rootpw' };
+	const bins = ['mariadb-dump', 'mysqldump'];
+	let lastErr = null;
+	for (const bin of bins) {
+		try {
+			const output = execFileSync(bin, args, { env, maxBuffer: 64 * 1024 * 1024 });
+			fs.mkdirSync(path.dirname(target), { recursive: true });
+			fs.writeFileSync(tmp, output);
+			fs.renameSync(tmp, target);
+			return true;
+		} catch (e) {
+			lastErr = e;
+			try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (e2) {}
+		}
+	}
+	console.log('[db-snapshot] WARNUNG: Snapshot fehlgeschlagen: ' + (lastErr && lastErr.message ? lastErr.message : lastErr));
+	return false;
+}
 
 function failureArtifactDir() {
 	return process.env.E2E_FAILURE_DIR || path.resolve(__dirname, '../../e2e-artifacts/failure-screenshots');
@@ -102,6 +126,7 @@ async function saveFailureArtifacts(page, testInfo, label) {
 			scope: meta.scope,
 			specFile,
 			title: meta.title,
+			titlePath: Array.isArray(testInfo.titlePath) ? testInfo.titlePath : [],
 			line: meta.line,
 			url,
 			pageTitle: title
@@ -120,7 +145,59 @@ async function saveFailureArtifacts(page, testInfo, label) {
 	return pngPath;
 }
 
+let resumeSpecFile = null;
+let resumeTitle = null;
+let resumeTitlePath = null;
+let resumeMatched = false;
+let resumeLoaded = false;
+
+function loadResumeState() {
+	if (resumeLoaded) return;
+	resumeLoaded = true;
+	if (process.env.E2E_CONTINUE_FROM_FAILED !== '1') return;
+	const file = process.env.E2E_RESUME_FILE;
+	if (!file || !fs.existsSync(file)) return;
+	try {
+		const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+		resumeSpecFile = j.specFile || null;
+		resumeTitle = j.title || null;
+		resumeTitlePath = Array.isArray(j.titlePath) ? j.titlePath : null;
+	} catch (e) {
+		console.log('[resume] WARNUNG: Resume-Datei nicht lesbar: ' + (e && e.message ? e.message : e));
+	}
+}
+
 const test = base.test.extend({
+	_resumeGate: [async ({}, use, testInfo) => {
+		loadResumeState();
+		if (resumeSpecFile && resumeTitle) {
+			let currentSpec = '';
+			try {
+				currentSpec = path.relative(path.resolve(__dirname, 'specs'), path.resolve(testInfo.file)).replace(/\\/g, '/');
+			} catch (e) {}
+			if (currentSpec !== resumeSpecFile || resumeMatched) {
+				resumeMatched = true;
+			} else {
+				const currentTitle = String(testInfo.title || '');
+				const currentPath = Array.isArray(testInfo.titlePath) ? testInfo.titlePath : [];
+				const matchesTitle = currentTitle === resumeTitle || (resumeTitlePath && resumeTitlePath.length && currentPath.length === resumeTitlePath.length && currentPath.every((v, i) => v === resumeTitlePath[i]));
+				if (!matchesTitle) {
+					testInfo.skip(true, `Resume: überspringe bereits abgeschlossenen Test (${currentSpec} › ${currentTitle})`);
+				} else {
+					resumeMatched = true;
+				}
+			}
+		}
+		await use();
+	}, { auto: true }],
+	_dbSnapshot: [async ({ page, _browserConsole }, use, testInfo) => {
+		await use();
+		const browserErrors = page.__vvzE2EErrors && page.__vvzE2EErrors.length && !process.env.E2E_ALLOW_BROWSER_ERRORS;
+		const failed = (testInfo.status && testInfo.status !== testInfo.expectedStatus) || (testInfo.errors && testInfo.errors.length > 0) || browserErrors;
+		if (!failed && testInfo.status === 'passed' && process.env.E2E_DB_SNAPSHOT !== '0') {
+			snapshotDb();
+		}
+	}, { auto: true }],
 	_failureScreenshot: [async ({ page, _browserConsole }, use, testInfo) => {
 		await use();
 		const browserErrors = page.__vvzE2EErrors && page.__vvzE2EErrors.length && !process.env.E2E_ALLOW_BROWSER_ERRORS;
@@ -134,6 +211,10 @@ const test = base.test.extend({
 		const headed = process.env.E2E_HEADED === '1';
 		const delay = Number(process.env.E2E_STEP_DELAY || (headed ? 180 : 0));
 		await page.addInitScript((d) => { window.__VVZ_E2E_STEP_DELAY = d; }, delay);
+		try {
+			await page.bringToFront();
+			await page.evaluate(() => { try { window.focus(); } catch (e) {} });
+		} catch (e) {}
 		await use();
 		if (page.__vvzE2EErrors && page.__vvzE2EErrors.length && !process.env.E2E_ALLOW_BROWSER_ERRORS) {
 			throw new Error('Unerwartete Browser-Fehler/Warnungen:\n' + page.__vvzE2EErrors.join('\n'));
@@ -163,4 +244,4 @@ const test = base.test.extend({
 	}, { auto: true }]
 });
 
-module.exports = { test, expect: base.expect, attachConsole, assertNoUnexpectedErrors, saveFailureArtifacts };
+module.exports = { test, expect: base.expect, attachConsole, assertNoUnexpectedErrors, saveFailureArtifacts, snapshotDb };

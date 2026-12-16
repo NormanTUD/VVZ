@@ -7,33 +7,25 @@
 <style>
 	html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: system-ui, sans-serif; }
 	iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
-	#vvz-vnc-guard { position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; background: rgba(10, 18, 30, .93); color: #fff; text-align: center; padding: 24px; box-sizing: border-box; }
-	#vvz-vnc-guard .box { max-width: 560px; background: #16243b; border: 1px solid #33527a; border-radius: 12px; padding: 28px 32px; box-shadow: 0 12px 50px rgba(0,0,0,.5); }
-	#vvz-vnc-guard h1 { margin: 0 0 12px; font-size: 22px; }
-	#vvz-vnc-guard p { margin: 0 0 20px; line-height: 1.5; color: #d5e2f3; }
-	#vvz-vnc-enable { font-size: 17px; padding: 12px 22px; border-radius: 8px; border: 1px solid #62b6ff; background: #1f6feb; color: #fff; cursor: pointer; }
-	#vvz-vnc-enable:hover { background: #2b7cf0; }
-	#vvz-vnc-note { margin-top: 14px; font-size: 12px; color: #9ab0cb; }
+	#vvz-vnc-control { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 12px; background: rgba(12, 24, 40, .94); color: #fff; padding: 9px 12px 9px 16px; border: 1px solid #3f6ea8; border-radius: 999px; box-shadow: 0 4px 24px rgba(0,0,0,.45); font-size: 13px; white-space: nowrap; }
+	#vvz-vnc-control button { font-size: 13px; padding: 7px 14px; border-radius: 999px; border: 1px solid #62b6ff; background: #1f6feb; color: #fff; cursor: pointer; }
+	#vvz-vnc-control button:hover { background: #2b7cf0; }
+	#vvz-vnc-control .hint { color: #cfe0f5; }
 </style>
 </head>
 <body>
 <iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
-<div id="vvz-vnc-guard" role="dialog" aria-modal="true" aria-labelledby="vvz-vnc-title">
-	<div class="box">
-		<h1 id="vvz-vnc-title">VNC-Steuerung ist standardmäßig gesperrt</h1>
-		<p>Klicks und Tastatureingaben werden erst an den Test-Browser übertragen, nachdem du die Steuerung ausdrücklich freigibst. Die VNC-Verbindung wird dabei nicht neu aufgebaut.</p>
-		<button id="vvz-vnc-enable" type="button">Steuerung jetzt aktivieren</button>
-		<div id="vvz-vnc-note">Du kannst diese Seite schließen oder neu laden, um die Steuerung wieder zu sperren.</div>
-	</div>
+<div id="vvz-vnc-control" role="region" aria-label="VNC-Steuerung">
+	<span class="hint">VNC live · Maus/Tastatur gesperrt</span>
+	<button id="vvz-vnc-enable" type="button">Steuerung aktivieren</button>
 </div>
 <script>
 (function () {
 	var btn = document.getElementById('vvz-vnc-enable');
-	var guard = document.getElementById('vvz-vnc-guard');
+	var bar = document.getElementById('vvz-vnc-control');
 	var frame = document.getElementById('vvz-vnc-frame');
-	btn.focus();
 	btn.addEventListener('click', function () {
-		guard.remove();
+		bar.remove();
 		frame.removeAttribute('inert');
 		frame.setAttribute('tabindex', '0');
 		try { frame.focus(); } catch (e) {}
