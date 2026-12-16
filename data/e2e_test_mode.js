@@ -43,10 +43,12 @@
 		}
 		return entry;
 	}
-	function overlay(el, label) {
+	function overlay(el, label, skipScroll) {
 		ensureStyle();
 		if (!el || !el.getBoundingClientRect) return;
-		try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) {}
+		if (!skipScroll) {
+			try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) {}
+		}
 		var r = el.getBoundingClientRect();
 		var cur = document.getElementById('vvz-e2e-cursor');
 		if (cur) {
@@ -304,7 +306,7 @@
 		if (value.length > 32) value = value.slice(0, 32) + '…';
 		var label = tag === 'select' ? ('Auswahl: ' + name + ' = ' + value) : (tag === 'textarea' ? ('Text: ' + name) : ('Eingabe: ' + name + (value ? ' = ' + value : '')));
 		if (label.length > 80) label = label.slice(0, 80) + '…';
-		overlay(el, label);
+		overlay(el, label, true);
 	}
 	document.addEventListener('focusin', function (e) { revealHeadedField(e.target); }, true);
 	document.addEventListener('input', function (e) { revealHeadedField(e.target); }, true);

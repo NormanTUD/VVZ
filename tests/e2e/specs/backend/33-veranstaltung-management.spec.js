@@ -180,7 +180,9 @@ test.describe('Backend: Veranstaltungsverwaltung mit Prüfungsleistungen und Met
 			const apiBody = await apiResp.text();
 			expect(apiBody).not.toMatch(BAD);
 			const api = JSON.parse(apiBody);
-			const apiPnIds = (api.pruefungsnummern || []).map((p) => Number(p.id)).sort((a, b) => a - b);
+			const apiPns = api.pruefungsnummern;
+			const apiPnList = Array.isArray(apiPns) ? apiPns : (apiPns && typeof apiPns === 'object' ? Object.values(apiPns) : []);
+			const apiPnIds = apiPnList.map((p) => Number(p.id)).sort((a, b) => a - b);
 			expect(apiPnIds, 'API-Details enthalten die gewählten Prüfungsleistungen nicht').toEqual(selectedPnIds);
 
 			await gotoAdminPage(page, 'veranstaltungen.php');
