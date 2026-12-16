@@ -121,6 +121,7 @@ function progressLogger(label, total, every) {
 	const step = Math.max(1, Number(every) || Math.ceil(totalSafe / 10));
 	let next = Math.min(step, totalSafe);
 	const started = Date.now();
+	const startedAtIso = new Date(started).toISOString();
 	const liveFile = process.env.E2E_LIVE_PROGRESS_FILE || path.resolve(__dirname, '../../e2e-artifacts/live-progress.json');
 	let lastFileWrite = 0;
 	const writeLive = (current, detail, force = false) => {
@@ -128,6 +129,9 @@ function progressLogger(label, total, every) {
 		if (!force && now - lastFileWrite < 350 && current < totalSafe) return;
 		lastFileWrite = now;
 		const pct = Math.min(100, Math.round((100 * current) / totalSafe));
+		const elapsedMs = Math.max(0, now - started);
+		const ratePerSecond = current > 0 && elapsedMs > 0 ? current / (elapsedMs / 1000) : 0;
+		const etaMs = current > 0 && current < totalSafe && elapsedMs > 0 ? Math.round((elapsedMs / current) * (totalSafe - current)) : null;
 		try {
 			fs.mkdirSync(path.dirname(liveFile), { recursive: true });
 			fs.writeFileSync(liveFile, JSON.stringify({
@@ -136,7 +140,10 @@ function progressLogger(label, total, every) {
 				total: totalSafe,
 				percent: pct,
 				detail: detail || '',
-				elapsedMs: now - started,
+				elapsedMs,
+				ratePerSecond,
+				etaMs,
+				startedAt: startedAtIso,
 				done: current >= totalSafe,
 				updatedAt: new Date().toISOString()
 			}));

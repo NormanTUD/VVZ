@@ -29,7 +29,27 @@ function readLiveProgress() {
 	try { return JSON.parse(fs.readFileSync(LIVE_PROGRESS_FILE, 'utf8')); } catch (e) { return null; }
 }
 function stateData(extra = {}) {
-	return { paused: isPaused(), keepOpen: KEEP_OPEN, finished: fs.existsSync(FINISH_FILE), progress: readProgress(), live: readLiveProgress(), ...extra };
+	const progress = readProgress();
+	if (progress && progress.currentStartedAt) {
+		const started = Date.parse(progress.currentStartedAt);
+		if (Number.isFinite(started)) {
+			progress.currentElapsedMs = Math.max(Number(progress.currentElapsedMs || 0), Math.max(0, Date.now() - started));
+		}
+	}
+	const live = readLiveProgress();
+	if (live && live.startedAt) {
+		const started = Date.parse(live.startedAt);
+		if (Number.isFinite(started)) live.elapsedMs = Math.max(Number(live.elapsedMs || 0), Math.max(0, Date.now() - started));
+	}
+	return {
+		serverTime: new Date().toISOString(),
+		paused: isPaused(),
+		keepOpen: KEEP_OPEN,
+		finished: fs.existsSync(FINISH_FILE),
+		progress,
+		live,
+		...extra
+	};
 }
 function readPid() {
 	try { const p = Number(fs.readFileSync(PID_FILE, 'utf8').trim()); return Number.isFinite(p) && p > 0 ? p : null; } catch (e) { return null; }

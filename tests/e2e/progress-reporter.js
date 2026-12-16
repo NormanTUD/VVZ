@@ -3,22 +3,35 @@ const path = require('path');
 
 class ProgressReporter {
 
+	specFileOf(test) {
+		if (!test || !test.location || !test.location.file) return '';
+		try {
+			return path.relative(path.resolve(__dirname, 'specs'), path.resolve(test.location.file)).replace(/\\/g, '/');
+		} catch (e) {
+			return String(test.location.file);
+		}
+	}
+
+	testMeta(test) {
+		const titlePath = test && typeof test.titlePath === 'function' ? test.titlePath() : [];
+		return {
+			title: String((test && test.title) || ''),
+			specFile: this.specFileOf(test),
+			line: test && test.location && test.location.line ? Number(test.location.line) : '',
+			titlePath: Array.isArray(titlePath) ? titlePath.filter((x) => x !== '' && x !== null && typeof x !== 'undefined').map(String) : []
+		};
+	}
+
 	writeResume(test, status = 'running') {
 		if (!test) return;
-		let specFile = '';
-		try {
-			specFile = path.relative(path.resolve(__dirname, 'specs'), path.resolve(test.location.file)).replace(/\\/g, '/');
-		} catch (e) {
-			specFile = String(test.location && test.location.file ? test.location.file : '');
-		}
-		const titlePath = typeof test.titlePath === 'function' ? test.titlePath() : [];
+		const meta = this.testMeta(test);
 		const payload = {
 			time: new Date().toISOString(),
 			scope: process.env.E2E_SCOPE || 'all',
-			specFile,
-			title: String(test.title || ''),
-			titlePath: Array.isArray(titlePath) ? titlePath : [],
-			line: test.location && test.location.line ? Number(test.location.line) : '',
+			specFile: meta.specFile,
+			title: meta.title,
+			titlePath: meta.titlePath,
+			line: meta.line,
 			url: '',
 			pageTitle: '',
 			status
@@ -32,26 +45,41 @@ class ProgressReporter {
 			} catch (e) {}
 		}
 	}
+
 	constructor(options = {}) {
 		this.file = options.file || process.env.E2E_PROGRESS_FILE || path.resolve(__dirname, '../../e2e-artifacts/progress.json');
 		this.total = 0;
 		this.completed = 0;
 		this.current = null;
+		this.currentFile = '';
+		this.currentLine = '';
+		this.currentTitlePath = [];
+		this.currentStartedAt = null;
+		this.currentStartedMs = null;
+		this.currentIndex = -1;
 		this.startedAt = new Date().toISOString();
 		this.startedMs = Date.now();
 		this.last = null;
 		this.status = 'starting';
 		this.tests = [];
-		this.currentIndex = -1;
 		this.resumeFile = process.env.E2E_RESUME_STATE_FILE || path.join(path.dirname(this.file), 'last-failed-test.json');
 		this.resumeFailureFile = path.join(path.dirname(this.file), 'failure-screenshots', 'last-failed-test.json');
+		this.counts = { passed: 0, failed: 0, skipped: 0, timedOut: 0, interrupted: 0, other: 0 };
+		this.specStats = {};
+		this.recent = [];
+		this.slowest = [];
+		this.tickTimer = null;
 	}
+
 	write(extra = {}) {
 		const now = Date.now();
 		const elapsedMs = Math.max(0, now - this.startedMs);
 		const remaining = Math.max(0, this.total - this.completed);
 		const averageMs = this.completed > 0 ? elapsedMs / this.completed : 0;
 		const etaMs = this.completed > 0 && remaining > 0 && this.total > 0 ? Math.round(averageMs * remaining) : null;
+		const currentElapsedMs = this.current && this.currentStartedMs ? Math.max(0, now - this.currentStartedMs) : 0;
+		const currentSpec = this.currentFile && this.specStats[this.currentFile] ? this.specStats[this.currentFile] : null;
+		const failedTotal = this.counts.failed + this.counts.timedOut + this.counts.interrupted;
 		const data = {
 			startedAt: this.startedAt,
 			updatedAt: new Date().toISOString(),
@@ -63,42 +91,185 @@ class ProgressReporter {
 			etaMs,
 			etaSeconds: etaMs !== null ? Math.round(etaMs / 1000) : null,
 			current: this.current,
+			currentFile: this.currentFile,
+			currentLine: this.currentLine,
+			currentTitlePath: this.currentTitlePath,
+			currentStartedAt: this.currentStartedAt,
+			currentElapsedMs,
+			currentSpec,
 			last: this.last,
 			status: this.status,
+			passed: this.counts.passed,
+			failed: this.counts.failed,
+			failedTotal,
+			skipped: this.counts.skipped,
+			timedOut: this.counts.timedOut,
+			interrupted: this.counts.interrupted,
+			other: this.counts.other,
+			counts: { ...this.counts },
+			recent: this.recent,
+			slowest: this.slowest,
+			specs: Object.values(this.specStats),
+			specsTotal: Object.keys(this.specStats).length,
+			specsCompleted: Object.values(this.specStats).filter((s) => s.total > 0 && s.completed >= s.total).length,
+			run: {
+				scope: process.env.E2E_SCOPE || 'all',
+				baseURL: process.env.E2E_BASE_URL || '',
+				headed: process.env.E2E_HEADED === '1'
+			},
 			...extra
 		};
 		try {
 			fs.mkdirSync(path.dirname(this.file), { recursive: true });
-			fs.writeFileSync(this.file, JSON.stringify(data, null, 2));
+			const tmp = this.file + '.tmp.' + process.pid;
+			fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+			fs.renameSync(tmp, this.file);
 		} catch (e) {}
 	}
+
+	startTick() {
+		this.stopTick();
+		this.tickTimer = setInterval(() => {
+			if (this.current) this.write();
+		}, 1000);
+		if (this.tickTimer && typeof this.tickTimer.unref === 'function') this.tickTimer.unref();
+	}
+
+	stopTick() {
+		if (this.tickTimer) {
+			clearInterval(this.tickTimer);
+			this.tickTimer = null;
+		}
+	}
+
+	extractSteps(result) {
+		const out = [];
+		const walk = (steps, depth = 0) => {
+			if (!Array.isArray(steps) || depth > 6) return;
+			for (const s of steps) {
+				if (!s) continue;
+				const durationMs = Math.round(Number(s.duration || 0));
+				if (durationMs > 0 && s.title) {
+					out.push({
+						title: String(s.title).slice(0, 240),
+						category: String(s.category || ''),
+						durationMs,
+						error: s.error ? String(s.error.message || s.error.value || '').slice(0, 300) : undefined
+					});
+				}
+				if (Array.isArray(s.steps)) walk(s.steps, depth + 1);
+			}
+		};
+		walk(result && result.steps, 0);
+		return out.slice(-16);
+	}
+
+	summaryOf(test, result) {
+		const meta = this.testMeta(test);
+		const status = String((result && result.status) || 'failed');
+		const resultErrors = result && Array.isArray(result.errors) ? result.errors : [];
+		const firstError = resultErrors.length ? resultErrors[0] : (result && result.error ? result.error : null);
+		const errorMessage = firstError ? String(firstError.message || firstError.value || firstError).slice(0, 500) : '';
+		return {
+			title: meta.title,
+			specFile: meta.specFile,
+			line: meta.line,
+			titlePath: meta.titlePath,
+			status,
+			durationMs: Math.round(Number((result && result.duration) || 0)),
+			retry: Number((result && result.retry) || 0),
+			error: errorMessage || undefined,
+			steps: this.extractSteps(result)
+		};
+	}
+
 	onBegin(config, suite) {
 		this.tests = suite.allTests();
 		this.total = this.tests.length;
+		this.specStats = {};
+		for (const t of this.tests) {
+			const file = this.specFileOf(t);
+			if (!file) continue;
+			if (!this.specStats[file]) {
+				this.specStats[file] = { file, total: 0, completed: 0, passed: 0, failed: 0, skipped: 0, timedOut: 0, interrupted: 0, durationMs: 0, current: '' };
+			}
+			this.specStats[file].total++;
+		}
 		this.status = 'running';
 		this.write();
 	}
+
 	onTestBegin(test, result) {
-		this.current = test.title;
+		const meta = this.testMeta(test);
+		this.current = meta.title;
+		this.currentFile = meta.specFile;
+		this.currentLine = meta.line;
+		this.currentTitlePath = meta.titlePath;
+		this.currentStartedAt = new Date().toISOString();
+		this.currentStartedMs = Date.now();
 		this.currentIndex = this.tests.indexOf(test);
-		if (this.currentIndex < 0) this.currentIndex = this.tests.findIndex((t) => t && t.location && test && test.location && t.location.file === test.location.file && t.title === test.title);
+		if (this.currentIndex < 0) {
+			this.currentIndex = this.tests.findIndex((t) => t && t.location && test && test.location && t.location.file === test.location.file && t.title === test.title);
+		}
+		if (this.currentFile && this.specStats[this.currentFile]) {
+			this.specStats[this.currentFile].current = meta.title;
+		}
 		this.writeResume(test, 'running');
 		this.write();
+		this.startTick();
 	}
+
 	onTestEnd(test, result) {
+		this.stopTick();
 		this.completed++;
-		this.last = { title: test.title, status: result.status, duration: result.duration };
-		this.current = null;
-		if (result.status === 'passed' || result.status === 'skipped') {
+		const status = String((result && result.status) || 'failed');
+		if (status === 'passed') this.counts.passed++;
+		else if (status === 'skipped') this.counts.skipped++;
+		else if (status === 'timedOut') this.counts.timedOut++;
+		else if (status === 'interrupted') this.counts.interrupted++;
+		else if (status === 'failed') this.counts.failed++;
+		else this.counts.other++;
+		const summary = this.summaryOf(test, result);
+		this.last = summary;
+		const file = summary.specFile;
+		if (file && this.specStats[file]) {
+			const st = this.specStats[file];
+			st.completed++;
+			if (status === 'passed') st.passed++;
+			else if (status === 'skipped') st.skipped++;
+			else if (status === 'timedOut') st.timedOut++;
+			else if (status === 'interrupted') st.interrupted++;
+			else st.failed++;
+			st.durationMs += summary.durationMs;
+			if (st.current === summary.title) st.current = '';
+		}
+		this.recent.unshift({ ...summary, steps: undefined, error: undefined });
+		if (this.recent.length > 25) this.recent.length = 25;
+		if (summary.durationMs > 0) {
+			this.slowest.push({ title: summary.title, specFile: summary.specFile, line: summary.line, status, durationMs: summary.durationMs });
+			this.slowest.sort((a, b) => b.durationMs - a.durationMs);
+			if (this.slowest.length > 10) this.slowest.length = 10;
+		}
+		if (status === 'passed' || status === 'skipped') {
 			const next = this.currentIndex >= 0 ? this.tests[this.currentIndex + 1] : null;
 			if (next) this.writeResume(next, 'pending');
 		}
+		this.current = null;
+		this.currentFile = '';
+		this.currentLine = '';
+		this.currentTitlePath = [];
+		this.currentStartedAt = null;
+		this.currentStartedMs = null;
 		this.write();
 	}
+
 	onEnd(result) {
+		this.stopTick();
 		this.status = result && result.status ? result.status : 'finished';
 		this.current = null;
-		this.write({ done: true });
+		this.currentStartedAt = null;
+		this.currentStartedMs = null;
+		this.write({ done: true, finishedAt: new Date().toISOString() });
 	}
 }
 
