@@ -10760,9 +10760,14 @@ order by
 	}
 
 	function search_veranstaltung ($term) {
+		$term_like = addcslashes((string)$term, '%_\\');
 		$veranstaltung_page = get_page_id_by_filename("veranstaltung.php");
-		$query = 'select concat("goto_page=admin?page='.$veranstaltung_page.'&id=", v.id) as id, concat(v.name, " (", s.typ, " ", s.jahr, ")") as label, concat(v.name, " (", s.typ, " ", s.jahr, ")") as value from veranstaltung v left join semester s on v.semester_id = s.id where name like '.esc("%$term%");
 		$logged_in_user_id = isset($GLOBALS["logged_in_user_id"]) ? $GLOBALS["logged_in_user_id"] : null;
+		$is_privileged = $logged_in_user_id && (user_is_admin($logged_in_user_id) || user_is_verwalter($logged_in_user_id));
+		$goto_prefix = ($is_privileged && $veranstaltung_page)
+			? "goto_page=admin?page=".$veranstaltung_page."&id="
+			: "goto_page=startseite?veranstaltung=";
+		$query = 'select concat("'.$goto_prefix.'", v.id) as id, concat(v.name, " (", s.typ, " ", s.jahr, ")") as label, concat(v.name, " (", s.typ, " ", s.jahr, ")") as value from veranstaltung v left join semester s on v.semester_id = s.id where name like '.esc("%$term_like%");
 		if($logged_in_user_id && !user_is_admin($logged_in_user_id)) {
 			$allowed_dozenten = array();
 			$own_dozent = get_dozent_id_by_user_id($logged_in_user_id);
