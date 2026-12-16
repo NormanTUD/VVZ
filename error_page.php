@@ -4,6 +4,7 @@
 			$status = (int)$status;
 
 			if(!headers_sent()) {
+				header_remove('X-Powered-By');
 				http_response_code($status);
 				header('Content-Type: text/html; charset=utf-8');
 				header('Cache-Control: no-store, no-cache, must-revalidate');
