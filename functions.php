@@ -92,16 +92,21 @@ declare(ticks=1);
 
 	if(get_get('stundenplan_addieren')) {
 		$additiver_stundenplan = array();
-		$bisherige_veranstaltungen = explode(",", get_cookie('additiver_stundenplan'));
+		$raw_additiv = get_cookie('additiver_stundenplan');
+		$bisherige_veranstaltungen = explode(",", $raw_additiv === null ? '' : (string)$raw_additiv);
 		foreach ($bisherige_veranstaltungen as $this_bisherige_veranstaltung) {
-			$additiver_stundenplan[] = $this_bisherige_veranstaltung;
+			if($this_bisherige_veranstaltung !== '') $additiver_stundenplan[] = $this_bisherige_veranstaltung;
 		}
 
-		foreach (get_get('veranstaltung') as $this_bisherige_veranstaltung) {
-			$additiver_stundenplan[] = $this_bisherige_veranstaltung;
+		$neue_veranstaltungen = get_get('veranstaltung');
+		if(!is_array($neue_veranstaltungen)) {
+			$neue_veranstaltungen = ($neue_veranstaltungen === null || $neue_veranstaltungen === '') ? array() : array($neue_veranstaltungen);
+		}
+		foreach ($neue_veranstaltungen as $this_bisherige_veranstaltung) {
+			if($this_bisherige_veranstaltung !== '') $additiver_stundenplan[] = $this_bisherige_veranstaltung;
 		}
 
-		$additiver_stundenplan = array_unique($additiver_stundenplan);
+		$additiver_stundenplan = array_values(array_unique($additiver_stundenplan));
 		setcookie('additiver_stundenplan', join(',', $additiver_stundenplan), time() + (86400 * 365));
 	}
 
@@ -6343,6 +6348,9 @@ INSERT INTO
 		if(!is_array($veranstaltungen)) {
 			$veranstaltungen = ($veranstaltungen === null || $veranstaltungen === '') ? array() : array($veranstaltungen);
 		}
+		if($dozent !== null && !is_array($dozent)) {
+			$dozent = ($dozent === '') ? null : array($dozent);
+		}
 		$stundenplan = array(
 			'Mo' => array('', '', '', '', '', '', '', '', ''),
 			'Di' => array('', '', '', '', '', '', '', '', ''),
@@ -6703,7 +6711,15 @@ INSERT INTO
 				$str .= "</table>\n";
 			}
 		} else {
-			$str .= '<i class="red_text">Es ist ein Fehler aufgetreten: die gewählten Veranstaltungen scheinen nicht zu existieren.</i><br>'."\n";
+			if(count($veranstaltungen)) {
+				$str .= '<i class="red_text">Es ist ein Fehler aufgetreten: die gewählten Veranstaltungen scheinen nicht zu existieren.</i><br>'."\n";
+			} else if($dozent) {
+				$str .= '<i>Für die gewählten Dozenten wurden keine Veranstaltungen gefunden.</i><br>'."\n";
+			} else if($semester !== null && $semester !== '') {
+				$str .= '<i>Für das gewählte Semester wurden keine Veranstaltungen gefunden.</i><br>'."\n";
+			} else {
+				$str .= '<i>Es wurden keine Veranstaltungen gefunden.</i><br>'."\n";
+			}
 		}
 
 		return array($str, $gebaeudeliste_gezeigt, $pruefungsliste_gezeigt);

@@ -944,7 +944,7 @@
 		if(get_get('erstelle_stundenplan')) {
 			$this_module = array();
 			$query = 'select modulname from view_veranstaltung_nach_modul where veranstaltung_id = '.esc($id);
-			if(count(get_get('modul'))) {
+			if(is_array(get_get('modul')) && count(get_get('modul'))) {
 				$query .= ' and modul_id in ('.join(", ", array_map('esc', get_get('modul'))).')';
 			}
 			$query .= ' group by modulname ORDER BY modulname asc';
@@ -1725,7 +1725,7 @@
 
 			$GLOBALS['shown_no_tag'] = 0;
 
-			if(get_get('erstelle_stundenplan')) {
+			if(get_get('erstelle_stundenplan') && isset($_GET['modul']) && is_array($_GET['modul'])) {
 				foreach ($_GET['modul'] as $this_modul) {
 ?>
 						<input type="hidden" name="modul[]" value="<?php print htmlentities($this_modul); ?>" />
