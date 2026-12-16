@@ -411,7 +411,8 @@ if(!$GLOBALS['logged_in']) {
 						print "<ul class='submenu_ul'>\n";
 						foreach ($subpage_data as $row) {
 							if($row[1]) {
-								print "<li class='submenu_li margin_5px_0'><a href='admin?page=$row[0]'>$row[1]</a> ".($subpage_texts[$row[0]] ? "&mdash; ".htmlentities($subpage_texts[$row[0]]) : "")."</li>\n";
+								$subpage_text = (is_array($subpage_texts) && array_key_exists($row[0], $subpage_texts)) ? $subpage_texts[$row[0]] : '';
+								print "<li class='submenu_li margin_5px_0'><a href='admin?page=$row[0]'>$row[1]</a> ".($subpage_text ? "&mdash; ".htmlentities($subpage_text) : "")."</li>\n";
 							}
 						}
 						print "</ul>\n";
