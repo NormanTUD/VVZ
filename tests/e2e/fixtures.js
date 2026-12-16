@@ -66,9 +66,20 @@ function failureArtifactDir() {
 	return process.env.E2E_FAILURE_DIR || path.resolve(__dirname, '../../e2e-artifacts/failure-screenshots');
 }
 
-async function annotateFailureScreenshot(page, testInfo) {
+async function annotateFailureScreenshot(page, testInfo, context = {}) {
 	try {
-		await page.evaluate((errorText) => {
+		await page.evaluate(({ errorText, banner }) => {
+			function addBanner() {
+				const old = document.getElementById('vvz-failure-banner');
+				if (old) old.remove();
+				if (!banner) return;
+				const box = document.createElement('div');
+				box.id = 'vvz-failure-banner';
+				box.style.cssText = 'position:fixed;left:10px;right:10px;top:10px;z-index:2147483647;max-height:42vh;overflow:auto;background:#fff5f5;color:#7f1d1d;border:2px solid #dc2626;border-radius:8px;padding:10px 12px;font:13px/1.35 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25);white-space:pre-wrap;';
+				box.textContent = banner;
+				document.body.appendChild(box);
+			}
+			addBanner();
 			const styleId = 'vvz-failure-annotation-style';
 			if (!document.getElementById(styleId)) {
 				const st = document.createElement('style');
@@ -86,6 +97,7 @@ async function annotateFailureScreenshot(page, testInfo) {
 			let target = null;
 			const meaningful = (el) => {
 				if (!visible(el)) return false;
+				if (el.id === 'vvz-failure-banner' || (el.closest && el.closest('#vvz-failure-banner'))) return false;
 				if (el.closest('.warning_studienordnung_div')) return false;
 				if (/Trotz aller Sorgfaltsmaßnahmen/i.test(el.innerText || el.textContent || '')) return false;
 				return true;
@@ -160,7 +172,10 @@ async function annotateFailureScreenshot(page, testInfo) {
 			path.setAttribute('stroke-linejoin', 'round');
 			arrow.appendChild(path);
 			document.body.appendChild(arrow);
-		}, testInfo && Array.isArray(testInfo.errors) ? testInfo.errors.map((e) => e && (e.message || String(e))).join('\n') : '');
+		}, {
+			errorText: testInfo && Array.isArray(testInfo.errors) ? testInfo.errors.map((e) => e && (e.message || String(e))).join('\n') : '',
+			banner: context.banner || ''
+		});
 	} catch (e) {}
 }
 
@@ -286,6 +301,18 @@ async function saveFailureArtifacts(page, testInfo, label) {
 	if (consoleErrors.length) hints.push('Browser-Fehler: ' + consoleErrors.slice(-5).join(' || '));
 	if (requestFailures.length) hints.push('Fehlgeschlagene Requests: ' + requestFailures.slice(-5).join(' || '));
 	if (actions && actions.length) hints.push('Letzte E2E-Aktionen: ' + actions.slice(-5).map((a) => `${a.type}:${a.target}${a.detail ? '=' + a.detail : ''}`).join(' | '));
+	const expectedMatch = errorText.match(/Expected substring:\s*(not\s+)?"([^"]*)"/i) || errorText.match(/Expected pattern:\s*(not\s+)?\/(.+?)\//i);
+	if (expectedMatch) {
+		const negated = !!expectedMatch[1];
+		const needle = String(expectedMatch[2] || '');
+		if (negated) {
+			hints.push(`Unerwarteter Text "${needle}" wurde auf der Seite gefunden. Prüfe Filter/URL und ob unerwünschte Datensätze oder Admin-Daten sichtbar sind.`);
+		} else {
+			const hintParts = [`Erwarteter Text "${needle}" fehlt in der gerenderten Seite.`];
+			if (!body.includes(needle)) hintParts.push('Prüfe: Datensatz in DB vorhanden, richtige Ansicht/URL gewählt (startseite zeigt ohne studiengang die Übersicht; Filteransicht braucht studiengang=...&semester=...&institut=...), Filter blendet Treffer aus, oder Toggle/Filter ist zugeklappt.');
+			hints.push(hintParts.join(' '));
+		}
+	}
 	const contextLines = [];
 	contextLines.push(`Fehler: ${firstErrorLine || (label || 'unbekannter Fehler')}`);
 	contextLines.push(`Seite: ${url || '(keine URL)'} — ${title || '(kein Titel)'}`);
@@ -295,7 +322,14 @@ async function saveFailureArtifacts(page, testInfo, label) {
 	contextLines.push(`Details: ${metaPath} (diagnosis + bodyText + HTML-Snapshot)`);
 	console.log('[failure-context]\n' + contextLines.join('\n'));
 
-	await annotateFailureScreenshot(page, testInfo);
+	const bannerLines = [
+		'E2E-Test fehlgeschlagen',
+		firstErrorLine || String(label || 'Unbekannter Fehler'),
+		`URL: ${url || '(keine URL)'} — ${title || '(kein Titel)'}`,
+		...(hints.slice(0, 2).map((h) => 'Hinweis: ' + h.slice(0, 500))),
+		`Details: ${metaPath}`
+	];
+	await annotateFailureScreenshot(page, testInfo, { banner: bannerLines.join('\n') });
 	try {
 		await page.screenshot({ path: pngPath, fullPage: true, timeout: 15000, animations: 'disabled' });
 		fs.copyFileSync(pngPath, latestPng);

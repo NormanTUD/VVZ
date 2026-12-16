@@ -79,10 +79,13 @@ test.describe('Frontend-Sicherheit', () => {
 	test('Vom Backend angelegte reale Veranstaltung ist im Frontend sichtbar', async ({ page, request }) => {
 		const realName = 'E2E Real Veranstaltung Frontend EDIT';
 		const rows = dbLookup('veranstaltung', { name: realName }).length ? dbLookup('veranstaltung', { name: realName }) : dbLookup('veranstaltung', { name: 'E2E Real Veranstaltung Frontend' });
-		const event = rows.length ? rows[0] : { id: meta.fake.veranstaltungId, name: meta.fake.veranstaltungName };
-		const resp = await page.goto(`startseite?vltitel=${encodeURIComponent(event.name)}`, { waitUntil: 'domcontentloaded' });
+		const event = rows.length ? rows[0] : { id: meta.fake.veranstaltungId, name: meta.fake.veranstaltungName, semester_id: meta.fake.semesterId, institut_id: meta.fake.instituteId };
+		const sem = event.semester_id || meta.fake.semesterId;
+		const inst = event.institut_id || meta.fake.instituteId;
+		const filterUrl = `startseite?studiengang=alle&semester=${encodeURIComponent(sem)}&institut=${encodeURIComponent(inst)}&vltitel=${encodeURIComponent(event.name)}`;
+		const resp = await page.goto(filterUrl, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
-		expect(await page.locator('body').innerText()).toContain(event.name);
+		expect(await page.locator('body').innerText(), `Veranstaltung "${event.name}" fehlt in gefilterter Startseite: ${filterUrl}`).toContain(event.name);
 		const detail = await page.goto(`startseite?veranstaltung=${event.id}`, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, detail);
 		expect(await page.locator('body').innerText()).toContain(event.name);
