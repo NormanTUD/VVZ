@@ -107,7 +107,8 @@ test.describe('Startseite: ausführlicher Abschluss-Test (öffentlich)', () => {
 			const otherResp = await page.goto(otherSemUrl, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
 			await assertNoPhpFailure(page, otherResp);
 			filtered = await page.locator('body').innerText();
-			expect(filtered, `Veranstaltung erscheint fälschlich im anderen Semester ${otherSemester[0].id}`).not.toContain(ev.name);
+			expect(await page.locator(`#title_vorlesung_id_${Number(ev.id)}`).count(), `Veranstaltung erscheint fälschlich im anderen Semester ${otherSemester[0].id}`).toBe(0);
+			expect(await page.locator(`input[name="veranstaltung[]"][value="${Number(ev.id)}"]`).count(), `Veranstaltungs-Checkbox erscheint im anderen Semester ${otherSemester[0].id}`).toBe(0);
 			expect(filtered).not.toMatch(/Fatal error|Warning:|Undefined array key/i);
 		}
 		const invalidResp = await page.goto(`startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=999999&institut=${encodeURIComponent(meta.fake.instituteId)}&vltitel=${encodeURIComponent(ev.name)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
