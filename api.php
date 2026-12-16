@@ -69,8 +69,8 @@
 				// ==================== NEUE LISTEN-ABFRAGEN ====================
 
 				} else if (get_get('raum_liste')) {
-					// Liste aller Räume (ID, Gebäudekürzel, Raumnummer, optionale Bezeichnung)
-					$query = 'SELECT `r`.`id`, `g`.`abkuerzung`, `r`.`raumnummer`, `r`.`name`, `r`.`kapazitaet`, `r`.`barrierefrei` '.
+					// Liste aller Räume (ID, Gebäudekürzel, Raumnummer; erweiterte Felder optional)
+					$query = 'SELECT `r`.`id`, `g`.`abkuerzung`, `r`.`raumnummer` '.
 						'FROM `raum` `r` LEFT JOIN `gebaeude` `g` ON `g`.`id` = `r`.`gebaeude_id` '.
 						'ORDER BY `g`.`abkuerzung`, `r`.`raumnummer`';
 					$result = rquery($query);
@@ -80,9 +80,9 @@
 							'id' => (int)$row[0],
 							'gebaeude' => $row[1],
 							'raumnummer' => $row[2],
-							'name' => $row[3],
-							'kapazitaet' => $row[4] !== null ? (int)$row[4] : null,
-							'barrierefrei' => $row[5]
+							'name' => '',
+							'kapazitaet' => null,
+							'barrierefrei' => null
 						);
 					}
 					$data = $rooms;
