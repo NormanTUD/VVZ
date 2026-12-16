@@ -1,0 +1,170 @@
+const { test, expect } = require('../fixtures');
+const { meta, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery } = require('../helpers');
+
+const configs = [
+	{ file: 'gebaeude.php', marker: 'E2E Gebäude' },
+	{ file: 'bereiche.php', marker: 'E2E Bereich' },
+	{ file: 'pruefungstypen.php', marker: 'E2E Prüfungstyp' },
+	{ file: 'titel.php', marker: 'E2E Titel' },
+	{ file: 'institute.php', marker: 'E2E Institut' },
+	{ file: 'dozenten.php', marker: 'E2E Dozent' },
+	{ file: 'sprachen.php', marker: 'E2E Sprache' },
+	{ file: 'veranstaltungstypen.php', marker: 'E2E Veranstaltungstyp' },
+	{ file: 'faecher.php', marker: 'E2E Fach' },
+	{ file: 'pruefung_zeitraum.php', marker: 'E2E Zeitraum' },
+	{ file: 'pruefungsaemter.php', marker: 'E2E Prüfungsamt' }
+];
+
+function columnFor(field) {
+	let f = field.replace(/^new_/, '');
+	if (f === 'faculty_name') return 'name';
+	f = f.replace(/^(dozent|gebaeude|veranstaltungstyp|pruefungstyp|titel|pruefungsamt)_/, '');
+	return f;
+}
+function valueFor(field, type, stamp) {
+	const f = field.toLowerCase();
+	if (f.includes('abkuerzung')) return ('X' + stamp).slice(0, 12);
+	if (f.includes('email')) return `e2e-${stamp}@example.org`;
+	if (f.includes('start_nr') || f.includes('startnr') || f.includes('wie_oft') || f.includes('order_key') || f.includes('semester') || f.includes('jahr')) return String(1000 + (parseInt(stamp.slice(-4), 36) % 8000));
+	if (f.includes('date') || f.includes('termin')) return '2099-12-31';
+	if (f.includes('url')) return 'https://example.org/e2e';
+	if (type === 'number') return String(10 + (parseInt(stamp.slice(-2), 36) % 80));
+	if (type === 'textarea') return `E2E Textarea ${field} ${stamp}`;
+	return `E2E ${field} ${stamp}`;
+}
+function sqlPayloadFor(field, type) {
+	if (type === 'number' || /nr$|_nr$|id$/.test(field)) return "-1 OR 1=1; DROP TABLE users; --";
+	if (type === 'date') return "2099-13-45' OR '1'='1";
+	if (type === 'email') return `x'); DROP TABLE users; --@example.org`;
+	return `x'); DROP TABLE users; -- ${field}`;
+}
+
+async function getCreateFields(page) {
+	return page.evaluate(() => {
+		const form = Array.from(document.querySelectorAll('form')).find((f) => f.querySelector('input[name^="create_"]'));
+		if (!form) return null;
+		const hidden = form.querySelector('input[name^="create_"]');
+		return {
+			hiddenName: hidden.getAttribute('name'),
+			table: hidden.getAttribute('name').replace(/^create_/, ''),
+			fields: Array.from(form.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="file"]),textarea,select')).map((el) => ({
+				name: el.getAttribute('name'),
+				tag: el.tagName.toLowerCase(),
+				type: (el.getAttribute('type') || '').toLowerCase(),
+				options: el.tagName.toLowerCase() === 'select' ? Array.from(el.options).map((o) => ({ value: o.value, text: (o.text || '').trim() })) : []
+			})).filter((f) => f.name)
+		};
+	});
+}
+
+async function submitCreate(page, form, values) {
+	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+	for (const [name, value] of Object.entries(values)) {
+		const loc = page.locator(`${form} [name="${name}"]`).first();
+		await loc.waitFor({ state: 'visible', timeout: 10000 });
+		const info = await loc.evaluate((el) => ({ tag: el.tagName.toLowerCase(), type: (el.getAttribute('type') || '').toLowerCase(), options: el.tagName.toLowerCase() === 'select' ? Array.from(el.options).map((o) => o.value) : [] }));
+		if (info.tag === 'select') {
+			const opts = info.options.filter(Boolean);
+			if (opts.length) await loc.selectOption(opts[Math.min(1, opts.length - 1)]);
+		} else {
+			await loc.fill(String(value));
+		}
+	}
+	await Promise.all([
+		page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+		page.locator(`${form} input[type="submit"][value="Speichern"], ${form} button[type="submit"]`).first().click()
+	]);
+	await page.waitForLoadState('domcontentloaded').catch(() => {});
+	await assertNoPhpFailure(page);
+	return page.locator('body').innerText().catch(() => '');
+}
+
+for (const cfg of configs) {
+	test(`Systematische Formprüfung: ${cfg.file} (jedes Feld leer/SQLi/valide/Edit + DB-Prüfung)`, async ({ page }) => {
+		test.setTimeout(300000);
+		const stamp = Date.now().toString(36);
+		await gotoAdminPage(page, cfg.file);
+		const info = await getCreateFields(page);
+		expect(info, `Create-Formular auf ${cfg.file} nicht gefunden`).not.toBeNull();
+		const form = `form:has(input[name="${info.hiddenName}"])`;
+		const fields = info.fields;
+		expect(fields.length).toBeGreaterThan(0);
+		const valid = {};
+		for (const f of fields) valid[f.name] = valueFor(f.name, f.type, stamp);
+
+		for (const f of fields) {
+			const val = valueFor(f.name, f.type, stamp + '_' + f.name.replace(/[^a-z0-9]/gi, ''));
+			const oneMissing = { ...valid, [f.name]: '' };
+			await gotoAdminPage(page, cfg.file);
+			const missingText = await submitCreate(page, form, oneMissing);
+			expect(missingText).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht/i);
+			await dbQuery('SHOW TABLES LIKE "users"');
+
+			const inject = { ...valid, [f.name]: sqlPayloadFor(f.name, f.type) };
+			await gotoAdminPage(page, cfg.file);
+			const injectText = await submitCreate(page, form, inject);
+			expect(injectText).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL/i);
+			const usersTables = await dbQuery('SHOW TABLES LIKE "users"');
+			expect(usersTables.length).toBeGreaterThan(0);
+			expect(injectText).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht/i);
+			console.log(`[systematic][${cfg.file}] ${f.name} (${f.tag}/${f.type}) leer+SQLi getestet`);
+		}
+
+		await gotoAdminPage(page, cfg.file);
+		const createMarker = `${cfg.marker} ${stamp}`;
+		const first = fields[0];
+		valid[first.name] = valueFor(first.name, first.type, stamp);
+		if (first.name === 'new_faculty_name') valid[first.name] = createMarker;
+		if (first.name === 'new_gebaeude_name') valid[first.name] = createMarker;
+		if (first.name === 'new_dozent_first_name') valid[first.name] = 'E2E';
+		if (first.name === 'new_titel_abkuerzung') valid[first.name] = 'ET' + stamp.slice(-4);
+		const okText = await submitCreate(page, form, valid);
+		expect(okText, `Erfolgsmeldung fehlt auf ${cfg.file}`).toMatch(/erfolgreich eingetragen|erfolgreich eingefügt|erfolgreich geändert/i);
+		const firstCol = columnFor(first.name);
+		let lookupVal = valid[first.name];
+		if (first.name === 'new_dozent_first_name') {
+			const second = fields.find((x) => x.name !== first.name);
+			lookupVal = valid[second.name];
+			const rows = dbLookup(info.table, { [columnFor(second.name)]: lookupVal });
+			expect(rows.length, `DB-Eintrag fehlt für ${cfg.file}`).toBeGreaterThan(0);
+			const rowForm = page.locator('form').filter({ hasText: lookupVal }).first();
+			const editVal = `E2E${stamp}`;
+			await Promise.all([
+				page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				(async () => {
+					const editForm = page.locator(`form:has(input[value="${lookupVal}"])`).first();
+					if (await editForm.count()) {
+						await editForm.locator(`[name="${second.name}"]`).fill(editVal);
+						await editForm.locator('input[type="submit"][value="Speichern"]').first().click();
+					} else {
+						await page.locator('input[type="submit"][value="Speichern"]').first().click();
+					}
+				})()
+			]);
+			await page.waitForLoadState('domcontentloaded').catch(() => {});
+			await assertNoPhpFailure(page);
+			const rows2 = dbLookup(info.table, { [columnFor(second.name)]: editVal });
+			expect(rows2.length, `Edit-DB-Eintrag fehlt für ${cfg.file}`).toBeGreaterThan(0);
+			expect(await page.locator('body').innerText()).toContain(editVal);
+			return;
+		}
+		const rows = dbLookup(info.table, { [firstCol]: lookupVal });
+		expect(rows.length, `DB-Eintrag fehlt für ${cfg.file}: ${firstCol}=${lookupVal}`).toBeGreaterThan(0);
+		expect(await page.locator('body').innerText()).toContain(lookupVal);
+
+		const editVal = `${lookupVal} EDIT`;
+		const editForm = page.locator(`form:has(input[value="${lookupVal}"])`).first();
+		expect(await editForm.count(), `Edit-Formular fehlt auf ${cfg.file}`).toBeGreaterThan(0);
+		const editField = editForm.locator(`[name="${columnFor(first.name)}"]`).first();
+		await editField.fill(editVal);
+		await Promise.all([
+			page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+			editForm.locator('input[type="submit"][value="Speichern"]').first().click()
+		]);
+		await page.waitForLoadState('domcontentloaded').catch(() => {});
+		await assertNoPhpFailure(page);
+		const editedRows = dbLookup(info.table, { [firstCol]: editVal });
+		expect(editedRows.length, `Edit nicht in DB für ${cfg.file}: ${firstCol}=${editVal}`).toBeGreaterThan(0);
+		expect(await page.locator('body').innerText()).toContain(editVal);
+	});
+}

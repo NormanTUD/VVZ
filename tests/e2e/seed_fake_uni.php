@@ -149,8 +149,30 @@ foreach (glob($root . '/pages/*.php') as $file) {
 		e2e_sql("INSERT INTO page (name,file,show_in_navigation,parent,show_in_startpage) VALUES (" . esc('E2E ' . $base) . ',' . esc($base) . ",'0',NULL,0)");
 		$existing = mysqli_insert_id($GLOBALS['dbh']);
 	}
-	$pageFiles[] = array('id' => (int)$existing, 'name' => get_single_row_from_query("SELECT name FROM page WHERE id = " . esc((int)$existing)), 'file' => $base, 'url' => '/admin?page=' . (int)$existing);
+	$pageFiles[] = array('id' => (int)$existing, 'file' => $base);
 }
+$pageParentMap = array();
+$pageNameMap = array();
+$rr = e2e_sql("SELECT id,name,parent FROM page");
+while ($row = mysqli_fetch_assoc($rr)) {
+	$pageParentMap[(int)$row['id']] = $row['parent'] !== null ? (int)$row['parent'] : null;
+	$pageNameMap[(int)$row['id']] = $row['name'];
+}
+$isSystemPage = function ($id) use ($pageParentMap) {
+	$guard = 0;
+	while ($id && $guard++ < 20) {
+		if ($id === 25) return true;
+		$id = isset($pageParentMap[$id]) ? $pageParentMap[$id] : null;
+	}
+	return false;
+};
+foreach ($pageFiles as &$pf) {
+	$pf['name'] = $pageNameMap[$pf['id']] ?? $pf['file'];
+	$pf['parent'] = $pageParentMap[$pf['id']] ?? null;
+	$pf['isSystem'] = $isSystemPage($pf['id']);
+	$pf['url'] = '/admin?page=' . $pf['id'];
+}
+unset($pf);
 foreach ($pageFiles as $p) {
 	e2e_sql("INSERT IGNORE INTO role_to_page (role_id,page_id) VALUES (" . esc($roleAdmin) . ',' . esc($p['id']) . ")");
 }

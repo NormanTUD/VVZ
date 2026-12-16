@@ -15,7 +15,7 @@
 		if (document.getElementById('vvz-e2e-style')) return;
 		var st = document.createElement('style');
 		st.id = 'vvz-e2e-style';
-		st.textContent = '#vvz-e2e-cursor{position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #ff3b30;background:rgba(255,59,48,.15);border-radius:4px;transition:all .12s ease;box-shadow:0 0 0 3px rgba(255,59,48,.18)}#vvz-e2e-activity{position:fixed;right:8px;bottom:8px;z-index:2147483647;max-width:360px;max-height:180px;overflow:auto;background:rgba(10,20,35,.92);color:#fff;font:11px/1.35 monospace;padding:6px 8px;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.35)}';
+		st.textContent = '#vvz-e2e-cursor{position:fixed;z-index:2147483647;pointer-events:none;border:3px solid #ff2d55;background:rgba(255,45,85,.18);border-radius:5px;transition:all .10s ease;box-shadow:0 0 0 4px rgba(255,45,85,.25)}#vvz-e2e-cursor:after{content:attr(data-label);position:absolute;left:-3px;top:-22px;background:#ff2d55;color:#fff;font:bold 11px/1 monospace;padding:4px 6px;border-radius:3px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)}#vvz-e2e-activity{position:fixed;right:8px;bottom:8px;z-index:2147483647;max-width:420px;max-height:220px;overflow:auto;background:rgba(10,20,35,.94);color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.35)}';
 		(document.head || document.documentElement).appendChild(st);
 		var cursor = document.createElement('div');
 		cursor.id = 'vvz-e2e-cursor';
@@ -159,18 +159,41 @@
 			if (!input) throw new Error('VVZ_E2E.search: no search input found');
 			return api.fill(input, text);
 		},
-		exerciseControls: function () {
+		exerciseControls: async function () {
 			ensureStyle();
-			var controls = Array.prototype.slice.call(document.querySelectorAll('input,textarea,select,button'));
-			var total = 0;
-			var clicked = 0;
-			controls.forEach(function (el) {
-				if (!isVisible(el) || el.disabled) return;
+			var allControls = Array.prototype.slice.call(document.querySelectorAll('input,textarea,select,button')).filter(function (el) {
+				if (!isVisible(el) || el.disabled) return false;
+				var type = (el.getAttribute('type') || '').toLowerCase();
+				return type !== 'hidden' && type !== 'submit' && type !== 'reset' && type !== 'button' && type !== 'file';
+			});
+			var groups = {};
+			allControls.forEach(function (el, idx) {
 				var tag = el.tagName.toLowerCase();
 				var type = (el.getAttribute('type') || '').toLowerCase();
-				if (type === 'hidden' || type === 'submit' || type === 'reset' || type === 'button' || type === 'file') return;
+				var namePat = (el.getAttribute('name') || '').replace(/\d+/g, '#').replace(/\[[^\]]*\]/g, '[]');
+				var key = tag + '|' + type + '|' + namePat;
+				if (!groups[key]) groups[key] = [];
+				groups[key].push({ el: el, idx: idx });
+			});
+			var sampled = [];
+			Object.keys(groups).forEach(function (key) {
+				var arr = groups[key];
+				if (arr.length <= 3) { sampled = sampled.concat(arr); return; }
+				var picks = [arr[0], arr[Math.floor(arr.length / 2)], arr[arr.length - 1]];
+				sampled = sampled.concat(picks);
+			});
+			sampled.sort(function (a, b) { return a.idx - b.idx; });
+			var total = 0;
+			var clicked = 0;
+			var skipped = allControls.length - sampled.length;
+			var baseDelay = Number(window.__VVZ_E2E_STEP_DELAY || 0);
+			var delay = baseDelay > 0 ? Math.min(baseDelay, Math.floor(8000 / Math.max(1, sampled.length))) : 0;
+			for (var idx = 0; idx < sampled.length; idx++) {
+				var el = sampled[idx].el;
+				var tag = el.tagName.toLowerCase();
+				var type = (el.getAttribute('type') || '').toLowerCase();
 				total++;
-				overlay(el, 'field');
+				overlay(el, 'field ' + total + '/' + sampled.length);
 				if (el.focus) el.focus();
 				if (tag === 'textarea' || tag === 'select') {
 					try { el.click(); } catch (e) {}
@@ -179,11 +202,15 @@
 				}
 				logAction('field', el, type || tag);
 				clicked++;
-			});
+				if (delay > 0) await new Promise(function (resolve) { setTimeout(resolve, delay); });
+				else await Promise.resolve();
+			}
 			state.fields += total;
 			state.clicked += clicked;
-			try { console.info('[VVZ_E2E] fields exercised: ' + total); } catch (e) {}
-			return { fields: total, clicked: clicked, actions: state.actions.length };
+			try {
+				console.info('[VVZ_E2E] fields exercised: ' + total + ' (smart sampled from ' + allControls.length + ' controls, ' + skipped + ' gleiche Typen übersprungen)');
+			} catch (e) {}
+			return { fields: total, clicked: clicked, actions: state.actions.length, totalControls: allControls.length, skipped: skipped };
 		},
 		snapshot: function () {
 			return { fields: state.fields, clicked: state.clicked, actions: state.actions.slice() };

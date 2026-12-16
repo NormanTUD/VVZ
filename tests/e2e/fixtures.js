@@ -3,18 +3,41 @@ const fs = require('fs');
 const path = require('path');
 
 function attachConsole(page, testInfo) {
+	const label = testInfo ? testInfo.title : 'setup';
+	if (!page.__vvzE2EErrors) page.__vvzE2EErrors = [];
+	const fail = (kind, text) => {
+		const msg = `[browser ${kind}][${label}] ${text}`;
+		console.log(msg);
+		page.__vvzE2EErrors.push(msg);
+	};
 	page.on('console', (msg) => {
 		const loc = msg.location ? ` @ ${msg.location().url || ''}:${msg.location().lineNumber || 0}` : '';
-		console.log(`[browser][${testInfo ? testInfo.title : 'setup'}][${msg.type()}] ${msg.text()}${loc}`);
+		const line = `[browser][${label}][${msg.type()}] ${msg.text()}${loc}`;
+		console.log(line);
+		if (msg.type() === 'warning' || msg.type() === 'error') {
+			fail(msg.type().toUpperCase(), `${msg.text()}${loc}`);
+		}
 	});
-	page.on('pageerror', (err) => console.log(`[browser ERROR][${testInfo ? testInfo.title : 'setup'}] ${err && err.stack ? err.stack : err}`));
-	page.on('requestfailed', (req) => console.log(`[browser REQUESTFAILED][${testInfo ? testInfo.title : 'setup'}] ${req.url()} ${req.failure() ? req.failure().errorText : ''}`));
+	page.on('pageerror', (err) => fail('ERROR', err && err.stack ? err.stack : String(err)));
+	page.on('requestfailed', (req) => fail('REQUESTFAILED', `${req.method()} ${req.url()} ${req.failure() ? req.failure().errorText : ''}`));
+}
+
+function assertNoUnexpectedErrors(page) {
+	if (page.__vvzE2EErrors && page.__vvzE2EErrors.length && !process.env.E2E_ALLOW_BROWSER_ERRORS) {
+		throw new Error(page.__vvzE2EErrors.join('\n'));
+	}
 }
 
 const test = base.test.extend({
 	_browserConsole: [async ({ page }, use, testInfo) => {
 		attachConsole(page, testInfo);
+		const headed = process.env.E2E_HEADED === '1';
+		const delay = Number(process.env.E2E_STEP_DELAY || (headed ? 180 : 0));
+		await page.addInitScript((d) => { window.__VVZ_E2E_STEP_DELAY = d; }, delay);
 		await use();
+		if (page.__vvzE2EErrors && page.__vvzE2EErrors.length && !process.env.E2E_ALLOW_BROWSER_ERRORS) {
+			throw new Error('Unerwartete Browser-Fehler/Warnungen:\n' + page.__vvzE2EErrors.join('\n'));
+		}
 	}, { auto: true }],
 	_jsCoverage: [async ({ page }, use, testInfo) => {
 		const enabled = process.env.E2E_JS_COVERAGE !== '0';
@@ -40,4 +63,4 @@ const test = base.test.extend({
 	}, { auto: true }]
 });
 
-module.exports = { test, expect: base.expect, attachConsole };
+module.exports = { test, expect: base.expect, attachConsole, assertNoUnexpectedErrors };

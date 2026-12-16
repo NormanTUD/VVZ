@@ -7,7 +7,8 @@ module.exports = defineConfig({
 	expect: { timeout: 10 * 1000 },
 	fullyParallel: false,
 	workers: 1,
-	retries: process.env.CI ? 1 : 0,
+	retries: 0,
+	maxFailures: 1,
 	globalSetup: require.resolve('./global-setup.js'),
 	reporter: [
 		['list'],

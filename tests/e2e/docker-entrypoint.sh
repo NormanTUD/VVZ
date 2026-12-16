@@ -51,16 +51,15 @@ chmod -R a+rwX /var/www/html/e2e-artifacts /var/www/html/tests/e2e/generated
 
 if [ "${E2E_HEADED:-0}" = "1" ]; then
 	export DISPLAY=:99
-	Xvfb :99 -screen 0 1600x1100x24 -ac >/tmp/xvfb.log 2>&1 &
+	Xtigervnc :99 -geometry 1600x1100 -depth 24 -SecurityTypes None -AlwaysShared -rfbport 5900 -localhost yes >/tmp/tigervnc.log 2>&1 &
 	XVFB_PID=$!
-	for i in $(seq 1 30); do
+	X11VNC_PID=$XVFB_PID
+	for i in $(seq 1 50); do
 		if [ -S /tmp/.X11-unix/X99 ]; then break; fi
 		sleep 0.2
 	done
 	sleep 0.5
 	DISPLAY=:99 openbox >/tmp/openbox.log 2>&1 &
-	x11vnc -display :99 -forever -shared -nopw -listen 127.0.0.1 -rfbport 5900 >/tmp/x11vnc.log 2>&1 &
-	X11VNC_PID=$!
 	VNC_WEB=""
 	for cand in /usr/share/novnc /usr/share/novnc-pve /usr/share/javascript/novnc; do
 		if [ -f "$cand/vnc.html" ]; then VNC_WEB="$cand"; break; fi
@@ -85,20 +84,20 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 		sleep 0.3
 	done
 	if ! curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1; then
-		echo "WARN: noVNC antwortet nicht"; tail -20 /tmp/websockify.log /tmp/x11vnc.log /tmp/xvfb.log 2>/dev/null || true
+		echo "WARN: noVNC antwortet nicht"; tail -20 /tmp/websockify.log /tmp/tigervnc.log 2>/dev/null || true
 	fi
 	kill -0 "$XVFB_PID" 2>/dev/null || { echo "WARN: Xvfb beendet"; tail -20 /tmp/xvfb.log 2>/dev/null || true; }
-	kill -0 "$X11VNC_PID" 2>/dev/null || { echo "WARN: x11vnc beendet"; tail -20 /tmp/x11vnc.log 2>/dev/null || true; }
+	kill -0 "$X11VNC_PID" 2>/dev/null || { echo "WARN: x11vnc beendet"; tail -20 /tmp/tigervnc.log 2>/dev/null || true; }
 	kill -0 "$WEBSOCKIFY_PID" 2>/dev/null || { echo "WARN: websockify beendet"; tail -20 /tmp/websockify.log 2>/dev/null || true; }
 	RFB_BANNER="$(timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/5900; dd bs=1 count=12 <&3 2>/dev/null' 2>/dev/null || true)"
 	echo "VNC RFB-Banner: ${RFB_BANNER}"
 	if [[ "$RFB_BANNER" != RFB* ]]; then
-		echo "WARN: x11vnc liefert kein RFB-Banner"; tail -40 /tmp/x11vnc.log /tmp/xvfb.log /tmp/openbox.log 2>/dev/null || true
+		echo "WARN: x11vnc liefert kein RFB-Banner"; tail -40 /tmp/tigervnc.log /tmp/openbox.log 2>/dev/null || true
 	fi
 	WS_STATUS="$(curl -s -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' http://127.0.0.1:6080/websockify | head -1 | tr -d '\r' || true)"
 	echo "VNC WebSocket: ${WS_STATUS}"
 	if [[ "$WS_STATUS" != *"101"* ]]; then
-		echo "WARN: websockify Handshake fehlgeschlagen"; tail -40 /tmp/websockify.log /tmp/x11vnc.log 2>/dev/null || true
+		echo "WARN: websockify Handshake fehlgeschlagen"; tail -40 /tmp/websockify.log /tmp/tigervnc.log 2>/dev/null || true
 	fi
 	echo "VNC bereit. Verbinde dich jetzt mit $VNC_URL - Browser startet in ${E2E_START_DELAY:-5}s..."
 	sleep "${E2E_START_DELAY:-5}"
@@ -115,6 +114,24 @@ set +e
 npx playwright test "$@"
 STATUS=$?
 set -e
+
+if [ "$STATUS" -ne 0 ]; then
+	echo "============================================================"
+	echo "E2E FEHLGESCHLAGEN (Exit-Code $STATUS) - Testlauf sofort beendet."
+	echo "Details stehen direkt oben in der Playwright-Ausgabe."
+	echo "============================================================"
+	echo "--- Apache log (tail) ---"
+	tail -100 /tmp/apache.log || true
+	if [ "${E2E_HEADED:-0}" = "1" ]; then
+		echo "--- VNC/TigerVNC logs ---"
+		tail -40 /tmp/tigervnc.log /tmp/websockify.log 2>/dev/null || true
+	fi
+	if [ -d /out ]; then
+		mkdir -p /out
+		cp -r /var/www/html/e2e-artifacts/. /out/ 2>/dev/null || true
+	fi
+	exit "$STATUS"
+fi
 
 php /var/www/html/tests/coverage/report.php \
 	--dir="$VVZ_E2E_COVERAGE_DIR" \
@@ -135,14 +152,6 @@ if [ -d /out ]; then
 	cp -r /var/www/html/e2e-artifacts/. /out/
 fi
 
-if [ "$STATUS" -ne 0 ]; then
-	echo "--- Apache log (tail) ---"
-	tail -100 /tmp/apache.log || true
-	if [ "${E2E_HEADED:-0}" = "1" ]; then
-		echo "--- Xvfb/x11vnc/websockify logs ---"
-		tail -40 /tmp/xvfb.log /tmp/x11vnc.log /tmp/websockify.log 2>/dev/null || true
-	fi
-fi
 if [ "${E2E_HEADED:-0}" = "1" ]; then
 	HOLD="${E2E_HOLD_SECONDS:-30}"
 	if [ "$HOLD" != "0" ]; then

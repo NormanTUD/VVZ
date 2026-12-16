@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { expect } = require('@playwright/test');
 
 function readGenerated(name) {
@@ -11,11 +12,84 @@ const meta = readGenerated('meta.json');
 const byFile = Object.fromEntries(pages.map((p) => [p.file, p.id]));
 
 async function assertNoPhpFailure(page, response) {
-	if (response) {
-		expect(response.status(), `HTTP status for ${page.url()}`).toBeLessThan(500);
-	}
+	const url = page.url();
 	const body = await page.locator('body').innerText().catch(() => '');
-	expect(body, `PHP fatal error on ${page.url()}`).not.toMatch(/Fatal error|Parse error|Uncaught (TypeError|Error)|Call to undefined function/);
+	const stack = new Error('Diagnose-Stack').stack || '';
+	const diag = await collectPageDiagnostics(page, `assertNoPhpFailure ${url}`);
+	if (response && response.status() >= 500) {
+		throw new Error(`HTTP ${response.status()} auf ${url}\n${diag}\nMögliche Ursache: PHP-Fatal/Exception oder Apache-Fehler; Apache-Log/PHP-Log prüfen.\nStack:\n${stack}`);
+	}
+	const bad = body.match(/Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined function|mysqli_sql_exception/i);
+	if (bad) {
+		const lines = body.split(/\r?\n/).filter((line) => /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught|Call to undefined|mysqli_sql_exception/i.test(line));
+		const loc = (lines.join(' ').match(/(?:in \/|on line )([^\s]+)/i) || [])[0] || '';
+		let hint = 'Ursache: PHP-Meldung; die genannte Datei/Zeile und den auslösenden Request prüfen.';
+		if (/mysqli_sql|SQL/i.test(bad[0])) hint = 'Ursache: Datenbankfehler/SQL; Query und DB-Schema prüfen (Werte müssen escaped werden).';
+		else if (loc) hint = `Ursache: PHP-Meldung in ${loc}; dort Eingabetyp/Prüfung korrigieren.`;
+		throw new Error(`Unerwarteter PHP-Fehler/Warnung auf ${url}\nTreffer: ${bad[0]}\n${lines.slice(0, 12).join('\n') || body.slice(0, 1500)}\n${hint}\n${diag}\nStack:\n${stack}`);
+	}
+	if (typeof page.__vvzE2EErrors !== 'undefined' && page.__vvzE2EErrors.length && !process.env.E2E_ALLOW_BROWSER_ERRORS) {
+		throw new Error(`Unerwarteter Browser-Fehler auf ${url}\n${page.__vvzE2EErrors.join('\n')}\nUrsache: Browser-Konsole/JS-Fehler; Stack und URL oben prüfen.\n${diag}\nStack:\n${stack}`);
+	}
+}
+
+
+async function collectPageDiagnostics(page, context = '') {
+	const info = { url: '', title: '', actions: [], messages: [], snippets: [], html: '' };
+	try { info.url = page.url(); } catch (e) {}
+	try { info.title = await page.title(); } catch (e) {}
+	try {
+		info.actions = await page.evaluate(() => (window.__VVZ_E2E_ACTIONS || []).slice(-10));
+	} catch (e) {}
+	try {
+		info.messages = await page.evaluate(() => {
+			const out = [];
+			const nodes = Array.from(document.querySelectorAll('.message_text, .error_text, .warning_text, .class_red, .red_text, .red_large, .error, .warning, .success, [class*="error"], [class*="warning"], [class*="message"]'));
+			const seen = new Set();
+			for (const n of nodes) {
+				if (!n || !n.innerText) continue;
+				const t = n.innerText.trim().replace(/\s+/g, ' ').slice(0, 500);
+				if (!t || seen.has(t)) continue;
+				seen.add(t);
+				out.push({ tag: n.tagName.toLowerCase(), cls: n.className || '', text: t, html: (n.outerHTML || '').slice(0, 400) });
+				if (out.length >= 12) break;
+			}
+			return out;
+		});
+	} catch (e) {}
+	try {
+		const body = await page.locator('body').innerText();
+		const lines = body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+		const rx = /fehler|error|warning|warnung|notice|deprecated|fatal|konnte nicht|darf nicht|existierte|ungültig|nicht gefunden|sql/i;
+		info.snippets = lines.filter((l) => rx.test(l)).slice(0, 20);
+		info.html = body.slice(0, 2500);
+	} catch (e) {}
+	const parts = [];
+	parts.push(`Kontext: ${context || 'unbekannt'}`);
+	parts.push(`URL: ${info.url}`);
+	parts.push(`Seitentitel: ${info.title}`);
+	if (info.messages.length) {
+		parts.push('Sichtbare Meldungen:');
+		for (const m of info.messages) parts.push(`  - <${m.tag} class="${m.cls}"> ${m.text} | HTML: ${m.html}`);
+	}
+	if (info.snippets.length) {
+		parts.push('Verdächtige Zeilen:');
+		for (const l of info.snippets) parts.push(`  - ${l}`);
+	}
+	if (info.actions.length) {
+		parts.push('Letzte E2E-Aktionen:');
+		for (const a of info.actions) parts.push(`  - ${a.type}: ${a.target}${a.detail ? ' => ' + a.detail : ''} (${a.path})`);
+	}
+	if (info.html && !info.messages.length && !info.snippets.length) parts.push('Body-Auszug: ' + info.html.slice(0, 800).replace(/\s+/g, ' '));
+	return parts.join('\n');
+}
+
+async function logPageReaction(page, context) {
+	try {
+		const diag = await collectPageDiagnostics(page, context);
+		const msgs = diag.split('\n').filter((l) => /Sichtbare Meldungen|^  -|Verdächtige Zeilen/.test(l));
+		if (msgs.length) console.log(`[seite][${context}]\n${msgs.join('\n')}`);
+	} catch (e) {}
 }
 
 async function handlePrivacy(page) {
@@ -66,6 +140,8 @@ async function submitWithE2E(page, target) {
 	await nav;
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
 	await handlePrivacy(page);
+	await assertNoPhpFailure(page);
+	await logPageReaction(page, 'submitWithE2E ' + target);
 	return clicked;
 }
 
@@ -88,6 +164,27 @@ async function fillAndSubmit(page, formSelector, values, submitText = 'Speichern
 	]);
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
 	await handlePrivacy(page);
+	await assertNoPhpFailure(page);
 }
 
-module.exports = { pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit };
+function dbCall(payload) {
+	const php = process.env.E2E_PHP_BIN || 'php';
+	const arg = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64');
+	const out = execFileSync(php, [path.join(__dirname, 'db_query.php'), arg], {
+		encoding: 'utf8',
+		env: { ...process.env, XDEBUG_MODE: 'off', E2E_DB_NAME: meta.dbname, REDIRECT_URL: '/v/fakeuni/' }
+	});
+	return JSON.parse(out);
+}
+function dbLookup(table, where) {
+	const res = dbCall({ lookup: { table, where } });
+	if (res && res.error) throw new Error('DB lookup failed: ' + res.error);
+	return res;
+}
+function dbQuery(sql) {
+	const res = dbCall({ sql });
+	if (res && res.error) throw new Error('DB query failed: ' + res.error);
+	return res;
+}
+
+module.exports = { pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, logPageReaction };

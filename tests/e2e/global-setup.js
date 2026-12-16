@@ -12,6 +12,8 @@ module.exports = async function globalSetup() {
 	const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 1000 } });
 	const page = await context.newPage();
 	attachConsole(page, null);
+	const stepDelay = Number(process.env.E2E_STEP_DELAY || (headed ? 180 : 0));
+	await page.addInitScript((d) => { window.__VVZ_E2E_STEP_DELAY = d; }, stepDelay);
 	await login(page);
 	const loggedIn = await page.locator('a[href="logout.php"]').count();
 	if (!loggedIn) {
