@@ -17,6 +17,14 @@ function autosubmit (identifier=".form_autosubmit, :input") {
 	$(identifier).each(function (index) {
 		if(!$(this).attr('noautosubmit')) {
 			$(this).change(function (index) {
+				// Beim Klick auf einen Submit-Button löst der Browser zuerst blur/change
+				// des bearbeiteten Feldes aus. In diesem Fall übernimmt der normale
+				// Formular-Submit; ein paralleler AJAX-Autosubmit würde doppelt speichern.
+				var active = document.activeElement;
+				var activeType = active && active.tagName ? (active.getAttribute('type') || active.tagName).toLowerCase() : '';
+				if (active && active !== this && (activeType === 'submit' || activeType === 'button')) {
+					return;
+				}
 				var loc = window.location.pathname;
 				var dir = window.location.protocol  + "//" + window.location.host + "/" + loc.substring(0, loc.lastIndexOf('/'));
 				var submitfile = dir + '/submit.php';
