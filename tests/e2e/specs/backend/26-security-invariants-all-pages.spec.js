@@ -139,6 +139,7 @@ test.describe('Automatische Sicherheits-Invarianten über alle Seiten', () => {
 				if (h['x-frame-options'] !== 'SAMEORIGIN') issues.push(`${t.label}: X-Frame-Options fehlt/falsch (${h['x-frame-options'] || ''})`);
 				if (h['referrer-policy'] !== 'strict-origin-when-cross-origin') issues.push(`${t.label}: Referrer-Policy fehlt/falsch (${h['referrer-policy'] || ''})`);
 				if (!String(h['permissions-policy'] || '').includes('geolocation=()')) issues.push(`${t.label}: Permissions-Policy fehlt`);
+				if (!/frame-ancestors\s+'self'/i.test(String(h['content-security-policy'] || ''))) issues.push(`${t.label}: Content-Security-Policy frame-ancestors fehlt`);
 				if (String(h['x-powered-by'] || '').match(/php/i)) issues.push(`${t.label}: X-Powered-By verrät PHP`);
 				const acao = String(h['access-control-allow-origin'] || '');
 				if (acao === '*' || /evil\.example/i.test(acao)) issues.push(`${t.label}: unsichere CORS-Origin "${acao}"`);
