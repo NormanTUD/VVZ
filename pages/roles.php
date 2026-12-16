@@ -39,7 +39,7 @@
 							}
 ?>
 						</td>
-						<td><input name="beschreibung" type="text" value="<?php print get_rolle_beschreibung($row[0]); ?>" /></td>
+						<td><input name="beschreibung" type="text" value="<?php print htmlentities((string)(get_rolle_beschreibung($row[0]) ?? "")); ?>" /></td>
 						<td><input type="submit" value="Speichern" /></td>
 						<td><input type="submit" name="delete" value="Löschen" /></td>
 					</form>
