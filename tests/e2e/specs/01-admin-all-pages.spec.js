@@ -4,7 +4,7 @@ const { pages, assertNoPhpFailure } = require('../helpers');
 test.describe('Admin: alle Unterseiten', () => {
 	for (const entry of pages) {
 		test(`Unterseite ${entry.file} (#${entry.id}) lädt und Felder sind bedienbar`, async ({ page }) => {
-			const response = await page.goto(`/admin?page=${entry.id}`, { waitUntil: 'domcontentloaded' });
+			const response = await page.goto(`admin?page=${entry.id}`, { waitUntil: 'domcontentloaded' });
 			await assertNoPhpFailure(page, response);
 			const bodyText = await page.locator('body').innerText().catch(() => '');
 			expect(bodyText, `No access for ${entry.file}`).not.toContain('Sie haben keine Rechte');

@@ -3,7 +3,7 @@ const { meta, assertNoPhpFailure } = require('../helpers');
 
 test.describe('Test-Modus JS', () => {
 	test('VVZ_E2E API suchen, finden, klicken, füllen und Overlay anzeigen', async ({ page }) => {
-		const resp = await page.goto('/startseite', { waitUntil: 'domcontentloaded' });
+		const resp = await page.goto('startseite', { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		const apiInfo = await page.evaluate(() => ({
 			version: window.VVZ_E2E && window.VVZ_E2E.version,

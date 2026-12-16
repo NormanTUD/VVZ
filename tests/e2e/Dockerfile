@@ -28,7 +28,7 @@ RUN cd tests/e2e && npm install --no-audit --no-fund \
 COPY . /var/www/html
 
 RUN printf 'auto_prepend_file=/var/www/html/tests/e2e/php_coverage_bootstrap.php\nmysqli.default_socket=/run/mysqld/mysqld.sock\nxdebug.mode=coverage\n' > /usr/local/etc/php/conf.d/zz-e2e.ini \
-    && printf 'PassEnv VVZ_E2E_MODE VVZ_E2E_COVERAGE_DIR XDEBUG_MODE\n' > /etc/apache2/conf-available/e2e.conf \
+    && printf 'PassEnv VVZ_E2E_MODE VVZ_E2E_COVERAGE_DIR XDEBUG_MODE REDIRECT_URL\n' > /etc/apache2/conf-available/e2e.conf \
     && a2enconf e2e
 
 COPY tests/e2e/docker-entrypoint.sh /usr/local/bin/vvz-e2e-entrypoint

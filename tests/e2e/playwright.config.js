@@ -16,7 +16,7 @@ module.exports = defineConfig({
 	],
 	outputDir: process.env.E2E_OUTPUT_DIR || 'playwright-artifacts',
 	use: {
-		baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1',
+		baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/',
 		headless: process.env.E2E_HEADED !== '1',
 		viewport: { width: 1440, height: 1000 },
 		storageState: 'generated/auth.json',

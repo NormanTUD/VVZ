@@ -4,9 +4,6 @@ require_once __DIR__ . '/../cli_guard.php';
 $root = dirname(__DIR__, 2);
 $GLOBALS['no_selftest'] = 1;
 $GLOBALS['no_selftest_force'] = 1;
-require_once $root . '/functions.php';
-require_once __DIR__ . '/../setup_db.php';
-
 function e2e_sql($sql) {
 	try {
 		return rquery($sql);
@@ -15,6 +12,15 @@ function e2e_sql($sql) {
 		throw $e;
 	}
 }
+
+require_once $root . '/functions.php';
+
+$fakeDb = 'db_vvz_fakeuni';
+e2e_sql("CREATE DATABASE IF NOT EXISTS `" . $fakeDb . "`");
+$GLOBALS['dbname'] = $fakeDb;
+e2e_sql("USE `" . $fakeDb . "`");
+require_once __DIR__ . '/../setup_db.php';
+e2e_sql("INSERT INTO vvz_global.kundendaten (anrede, universitaet, name, strasse, plz, ort, dbname, urlname, plan_id, personalized, email) VALUES ('Hallo','Fake Universitaet Musterstadt','Fake Uni','Teststrasse 1','12345','Musterstadt'," . esc($fakeDb) . ",'fakeuni',1,1,'e2e@example.org') ON DUPLICATE KEY UPDATE universitaet='Fake Universitaet Musterstadt', name='Fake Uni', urlname='fakeuni', plan_id=1, personalized=1, email='e2e@example.org'");
 
 $dbname = $GLOBALS['dbname'];
 e2e_sql("UPDATE vvz_global.kundendaten SET plan_id = 1, universitaet = 'Fake Universitaet Musterstadt', anrede = 'Hallo', name = 'Fake Uni', strasse = 'Teststrasse 1', plz = '12345', ort = 'Musterstadt', email = 'e2e@example.org', personalized = 1 WHERE dbname = " . esc($dbname));
@@ -155,7 +161,7 @@ if (!is_dir($generatedDir)) mkdir($generatedDir, 0777, true);
 file_put_contents($generatedDir . '/pages.json', json_encode($pageFiles, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 file_put_contents($generatedDir . '/meta.json', json_encode(array(
 	'dbname' => $dbname,
-	'baseURL' => getenv('E2E_BASE_URL') ?: 'http://127.0.0.1',
+	'baseURL' => getenv('E2E_BASE_URL') ?: 'http://127.0.0.1/v/fakeuni/',
 	'credentials' => array('username' => 'Admin', 'password' => 'test'),
 	'pagesByFile' => array_column($pageFiles, 'id', 'file'),
 	'fake' => array(

@@ -32,7 +32,7 @@ async function handlePrivacy(page) {
 }
 
 async function login(page, username = meta.credentials.username, password = meta.credentials.password) {
-	await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+	await page.goto('admin', { waitUntil: 'domcontentloaded' });
 	await page.waitForTimeout(150);
 	if (await page.locator('input[name="username"]').isVisible().catch(() => false)) {
 		await Promise.all([
@@ -52,7 +52,7 @@ async function login(page, username = meta.credentials.username, password = meta
 async function gotoAdminPage(page, pageOrFile) {
 	const id = typeof pageOrFile === 'number' ? pageOrFile : byFile[pageOrFile];
 	if (!id) throw new Error('Unknown admin page: ' + pageOrFile);
-	const response = await page.goto(`/admin?page=${encodeURIComponent(id)}`, { waitUntil: 'domcontentloaded' });
+	const response = await page.goto(`admin?page=${encodeURIComponent(id)}`, { waitUntil: 'domcontentloaded' });
 	await assertNoPhpFailure(page, response);
 	return response;
 }

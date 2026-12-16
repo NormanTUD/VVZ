@@ -24,7 +24,7 @@ fi
 RUN_ARGS=(--rm -v "$OUT:/out")
 if [ "$HEADED" = "1" ]; then
 	VNC_PORT="${E2E_VNC_PORT:-6080}"
-	RUN_ARGS+=(-e E2E_HEADED=1 -e "E2E_HOST_VNC_PORT=${VNC_PORT}" -p "${VNC_PORT}:6080")
+	RUN_ARGS+=(-e E2E_HEADED=1 -e "E2E_HOST_VNC_PORT=${VNC_PORT}" -e "E2E_HOLD_SECONDS=${E2E_HOLD_SECONDS:-10}" -p "${VNC_PORT}:6080")
 	echo "Headed browser view: http://localhost:${VNC_PORT}/vnc.html?autoconnect=1&resize=scale"
 fi
 

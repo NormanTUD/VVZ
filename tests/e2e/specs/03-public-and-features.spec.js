@@ -5,7 +5,7 @@ test.describe('Öffentlich ohne Login', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
 	test('falscher Login und korrekter Login', async ({ page }) => {
-		await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+		await page.goto('admin', { waitUntil: 'domcontentloaded' });
 		await Promise.all([
 			page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
 			page.evaluate(() => {
@@ -22,7 +22,7 @@ test.describe('Öffentlich ohne Login', () => {
 	});
 
 	test('alle öffentlichen Seiten laden ohne PHP-Fehler', async ({ page }) => {
-		for (const path of ['/startseite', '/faq', '/docs', '/kontakt', '/impressum', '/zeitraster', '/api']) {
+		for (const path of ['startseite', 'faq', 'docs', 'kontakt', 'impressum', 'zeitraster', 'api']) {
 			const resp = await page.goto(path, { waitUntil: 'domcontentloaded' });
 			await assertNoPhpFailure(page, resp);
 			const loaded = await page.evaluate(() => !!window.VVZ_E2E);
@@ -32,7 +32,7 @@ test.describe('Öffentlich ohne Login', () => {
 
 	test('Startseite: Suche, Filter und Teilen/QR', async ({ page, context }) => {
 		await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
-		const resp = await page.goto('/startseite', { waitUntil: 'domcontentloaded' });
+		const resp = await page.goto('startseite', { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		const search = page.locator('#filter_vltitel');
 		await expect(search).toBeVisible();
@@ -57,34 +57,34 @@ test.describe('Öffentlich ohne Login', () => {
 
 	test('Veranstaltungsdetails, ICS, Manifest, Service Worker', async ({ page, request }) => {
 		const eventId = meta.fake.veranstaltungId;
-		const resp = await page.goto(`/startseite?veranstaltung=${eventId}`, { waitUntil: 'domcontentloaded' });
+		const resp = await page.goto(`startseite?veranstaltung=${eventId}`, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		const text = await page.locator('body').innerText();
 		expect(text).toContain(meta.fake.veranstaltungName);
 		const stats = await page.evaluate(() => window.VVZ_E2E.exerciseControls());
 		expect(stats.clicked).toBe(stats.fields);
 
-		const ics = await request.get(`/ical.php?veranstaltung=${eventId}&download=1`);
+		const ics = await request.get(`ical.php?veranstaltung=${eventId}&download=1`);
 		expect(ics.ok()).toBeTruthy();
 		expect((await ics.headers())['content-type'] || '').toContain('text/calendar');
 		const icsBody = await ics.text();
 		expect(icsBody).toContain('BEGIN:VCALENDAR');
 		expect(icsBody).toContain('BEGIN:VEVENT');
 
-		const manifest = await request.get('/manifest.webmanifest');
+		const manifest = await request.get('manifest.webmanifest');
 		expect(manifest.ok()).toBeTruthy();
 		expect(await manifest.text()).toContain('Vorlesungsverzeichnis');
-		const sw = await request.get('/sw.js');
+		const sw = await request.get('sw.js');
 		expect(sw.ok()).toBeTruthy();
 		expect(await sw.text()).toContain('addEventListener');
-		const offline = await request.get('/offline.html');
+		const offline = await request.get('offline.html');
 		expect(offline.ok()).toBeTruthy();
 	});
 });
 
 test.describe('Angemeldete Admin-Features', () => {
 	test('Dashboard, Shortcuts und Links anklicken', async ({ page }) => {
-		const resp = await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+		const resp = await page.goto('admin', { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		const text = await page.locator('body').innerText();
 		expect(text).toMatch(/Willkommen|Administration|Shortcuts/i);

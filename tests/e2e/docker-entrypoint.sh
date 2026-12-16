@@ -36,7 +36,8 @@ export E2E_JS_COVERAGE_DIR=/var/www/html/e2e-artifacts/js-coverage
 export E2E_HTML_REPORT=/var/www/html/e2e-artifacts/playwright-report
 export E2E_OUTPUT_DIR=/var/www/html/e2e-artifacts/playwright-artifacts
 export E2E_JSON_REPORT=/var/www/html/e2e-artifacts/playwright-report.json
-export E2E_BASE_URL=http://127.0.0.1
+export E2E_BASE_URL=http://127.0.0.1/v/fakeuni/
+export REDIRECT_URL=/v/fakeuni/
 export XDEBUG_MODE=coverage
 chmod -R a+rwX /var/www/html/e2e-artifacts /var/www/html/tests/e2e/generated
 
@@ -47,6 +48,11 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 	x11vnc -display :99 -forever -shared -nopw -listen 127.0.0.1 -rfbport 5900 >/tmp/x11vnc.log 2>&1 &
 	websockify --web /usr/share/novnc 6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
 	echo "Headed browser view: http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=1&resize=scale"
+	for i in $(seq 1 20); do
+		if curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1; then break; fi
+		sleep 0.5
+	done
+	sleep 2
 fi
 
 apache2-foreground >/tmp/apache.log 2>&1 &
@@ -83,5 +89,16 @@ fi
 if [ "$STATUS" -ne 0 ]; then
 	echo "--- Apache log (tail) ---"
 	tail -100 /tmp/apache.log || true
+	if [ "${E2E_HEADED:-0}" = "1" ]; then
+		echo "--- Xvfb/x11vnc/websockify logs ---"
+		tail -40 /tmp/xvfb.log /tmp/x11vnc.log /tmp/websockify.log 2>/dev/null || true
+	fi
+fi
+if [ "${E2E_HEADED:-0}" = "1" ]; then
+	HOLD="${E2E_HOLD_SECONDS:-10}"
+	if [ "$HOLD" != "0" ]; then
+		echo "Headed browser bleibt noch ${HOLD}s unter http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=1&resize=scale sichtbar..."
+		sleep "$HOLD"
+	fi
 fi
 exit "$STATUS"
