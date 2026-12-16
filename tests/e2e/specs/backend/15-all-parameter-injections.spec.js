@@ -121,7 +121,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 						maxRedirects: 5
 					});
 					expectClean(r, await r.text(), `Login ${pl.label}`);
-					bump('Login');
+					bump(`POST admin Login · username/password · ${pl.label}`);
 				});
 			}
 			const batchTasks = [];
@@ -131,7 +131,8 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 						const qs = chunk.map((n) => `${encodeURIComponent(n)}=${encodeURIComponent(pl.value)}`).join('&');
 						const g = await req.get(`admin?page=${info.page.id}&${qs}`, { failOnStatusCode: false, maxRedirects: 5 });
 						expectClean(g, await g.text(), `GET-Batch ${info.page.file} ${pl.label}`);
-						bump(info.page.file + ' (batch)');
+						const shown = chunk.slice(0, 4).join(', ') + (chunk.length > 4 ? ` +${chunk.length - 4}` : '');
+						bump(`GET-Batch ${info.page.file} · ${chunk.length} Parameter (${shown}) · ${pl.label}`);
 					});
 					batchTasks.push(async () => {
 						const p = await req.post(`admin?page=${info.page.id}`, {
@@ -141,7 +142,8 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 							maxRedirects: 5
 						});
 						expectClean(p, await p.text(), `POST-Batch ${info.page.file} ${pl.label}`);
-						bump(info.page.file + ' (batch)');
+						const shown = chunk.slice(0, 4).join(', ') + (chunk.length > 4 ? ` +${chunk.length - 4}` : '');
+						bump(`POST-Batch ${info.page.file} · ${chunk.length} Parameter (${shown}) · ${pl.label}`);
 					});
 				}
 			}
@@ -152,7 +154,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 						const getUrl = `admin?page=${owner.id}&${encodeURIComponent(name)}=${encodeURIComponent(pl.value)}`;
 						const g = await req.get(getUrl, { failOnStatusCode: false, maxRedirects: 5 });
 						expectClean(g, await g.text(), `GET ${owner.file} ${name} ${pl.label}`);
-						bump(owner.file);
+						bump(`GET ${owner.file} · ${name} · ${pl.label}`);
 					});
 					individualTasks.push(async () => {
 						const p = await req.post(`admin?page=${owner.id}`, {
@@ -161,7 +163,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 							maxRedirects: 5
 						});
 						expectClean(p, await p.text(), `POST ${owner.file} ${name} ${pl.label}`);
-						bump(owner.file);
+						bump(`POST ${owner.file} · ${name} · ${pl.label}`);
 					});
 				}
 			}
@@ -202,11 +204,13 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 		const cssPayload = `"><style>#${CSS_MARKER}{display:none!important}</style><img src=x onerror="window.__xss=1"><div id="${CSS_MARKER}">x</div>`;
 		let checked = 0;
 		for (const p of pages) {
-			await page.goto(`admin?page=${p.id}`, { waitUntil: 'domcontentloaded' });
+			await page.goto(`admin?page=${p.id}`, { waitUntil: 'load' });
+			await page.waitForLoadState('load').catch(() => {});
 			const names = await discoverParamNames(page);
 			const safeNames = names.filter((n) => !dangerousParam(n));
 			const query = safeNames.map((n) => `&${encodeURIComponent(n)}=${encodeURIComponent(cssPayload)}`).join('');
-			const resp = await page.goto(`admin?page=${p.id}${query}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+			const resp = await page.goto(`admin?page=${p.id}${query}`, { waitUntil: 'load', failOnStatusCode: false });
+			await page.waitForLoadState('load').catch(() => {});
 			await assertNoPhpFailure(page, resp, { allowAlerts: true });
 			const state = await page.evaluate((marker) => ({
 				xss: window.__xss,
