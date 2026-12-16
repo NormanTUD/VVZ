@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, dbLookup, dbQuery, collectPageDiagnostics, hasControlValue, selectUnusedDozent } = require('../../helpers');
+const { meta, gotoAdminPage, fillAndSubmit, assertNoPhpFailure, dbLookup, dbQuery, collectPageDiagnostics, hasControlValue, selectUnusedDozent, confirmDeletionIfNeeded } = require('../../helpers');
 
 const stamp = Date.now().toString(36);
 
@@ -14,6 +14,8 @@ async function deleteRowAndCheck(page, file, rowSelector, table, where, label) {
 		del.click()
 	]);
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
+	await assertNoPhpFailure(page, null, { allowAlerts: true });
+	await confirmDeletionIfNeeded(page);
 	await assertNoPhpFailure(page);
 	expect(dbLookup(table, where).length, `${label}: Datensatz nach Löschen noch in DB`).toBe(0);
 	const text = await page.locator('body').innerText().catch(() => '');

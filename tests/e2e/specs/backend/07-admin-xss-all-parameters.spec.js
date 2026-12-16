@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { pages, meta, byFile, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery } = require('../../helpers');
+const { pages, meta, byFile, gotoAdminPage, assertNoPhpFailure, dbLookup, dbQuery, confirmDeletionIfNeeded } = require('../../helpers');
 
 const XSS_PAYLOADS = [
 	`<script>window.__xss=1</script>`,
@@ -85,7 +85,10 @@ test.describe('Sicherheit: XSS/SQLi über Admin-Parameter und gespeicherte Inhal
 				deleteBtn.click()
 			]);
 			await page.waitForLoadState('domcontentloaded').catch(() => {});
+			await assertNoPhpFailure(page, null, { allowAlerts: true });
+			await confirmDeletionIfNeeded(page);
 			await assertNoPhpFailure(page);
+			expect(dbLookup('faq', { id: rows[0].id }).length, 'XSS-FAQ wurde nicht gelöscht').toBe(0);
 		}
 	});
 

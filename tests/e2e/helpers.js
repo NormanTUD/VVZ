@@ -176,6 +176,19 @@ async function logPageReaction(page, context) {
 }
 
 
+async function confirmDeletionIfNeeded(page, options = {}) {
+	const sure = page.locator('input[name="delete_for_sure"][value="1"], input[value="Ja, ich bin mir sicher!"]').first();
+	if (!(await sure.count().catch(() => 0))) return false;
+	if (!(await sure.isVisible().catch(() => false))) return false;
+	await Promise.all([
+		page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+		sure.click()
+	]);
+	await page.waitForLoadState('domcontentloaded').catch(() => {});
+	await assertNoPhpFailure(page, null, options);
+	return true;
+}
+
 async function selectUnusedDozent(page, block) {
 	const sel = block.locator('select[name="dozent"]');
 	if (!(await sel.count())) return null;
@@ -364,4 +377,4 @@ function dbQuery(sql) {
 	return res;
 }
 
-module.exports = { SQLI_PAYLOADS, pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue, selectUnusedDozent };
+module.exports = { SQLI_PAYLOADS, pages, meta, byFile, assertNoPhpFailure, handlePrivacy, login, gotoAdminPage, submitWithE2E, fillAndSubmit, dbLookup, dbQuery, collectPageDiagnostics, collectGuiAlerts, logPageReaction, readFormState, assertPersistedState, hasControlValue, selectUnusedDozent, confirmDeletionIfNeeded };
