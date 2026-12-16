@@ -1,70 +1,80 @@
 <?php
 	include_once("functions.php");
+
+	if(!function_exists('imagecreatetruecolor')) {
+		header('Content-Type: text/plain; charset=utf-8');
+		print 'GD-Erweiterung nicht verfügbar.';
+		exit(0);
+	}
+
 	$query = 'select sum(c) as c, concat(year, "-", month, "-", day) as date from ua_overview where 1';
-	if(isset($query_addon)) {
+	if(isset($query_addon) && is_string($query_addon)) {
 		$query .= $query_addon;
 	}
 	$query .= ' GROUP BY `day`, `month`, `year` order by date asc';
 	$qt = rquery($query);
 
-	set_time_limit(100);
-	define('GRAPH_WIDTH',  500);
-	define('GRAPH_HEIGHT', 400);
-	include_once ('classes/Plot.php');
-	include_once ('classes/CubicSplines.php');
-
-
-/// NEW
-
-	$iPoints = mysqli_num_rows($qt);
-	$dx = (GRAPH_WIDTH - 40) / ($iPoints - 1);
-	while ($row = mysqli_fetch_row($qt)) {
-		$y = $row[0];
-		$aCoords[$x] = $y;
-		$x+= $dx;
+	$points = array();
+	while ($row = mysqli_fetch_assoc($qt)) {
+		$points[] = array(
+			'date' => isset($row['date']) ? (string)$row['date'] : '',
+			'value' => isset($row['c']) ? (float)$row['c'] : 0.0
+		);
 	}
 
-/*
-	$iPoints = 15;
-	$dx = (GRAPH_WIDTH - 40) / ($iPoints - 1);
-	$x = 20;
-	for ($i = 0; $i < $iPoints; $i++) {
-		$y = rand(20, GRAPH_HEIGHT - 20);
-		$aCoords[$x] = $y;
-		$x+= $dx;
+	if(!defined('GRAPH_WIDTH')) define('GRAPH_WIDTH', 500);
+	if(!defined('GRAPH_HEIGHT')) define('GRAPH_HEIGHT', 400);
+
+	$width = GRAPH_WIDTH + 50;
+	$height = GRAPH_HEIGHT + 30;
+	$image = imagecreatetruecolor($width, $height);
+	if(!$image) {
+		header('Content-Type: text/plain; charset=utf-8');
+		print 'Grafik konnte nicht erstellt werden.';
+		exit(0);
 	}
-*/
-	$vImagegHeight = GRAPH_HEIGHT + 30;
-	$vImage = imagecreatetruecolor(GRAPH_WIDTH + 50, $vImagegHeight);
-	$vBgColor = imagecolorallocate($vImage, 255, 255, 255);
-	$vTextColor = imagecolorallocate($vImage, 0, 0, 0);
-	$vAxisColor = imagecolorallocate($vImage, 0, 0, 0);
-	$vDotColor  = imagecolorallocate($vImage, 192, 64, 64);
-	imagefill($vImage, 0, 0, $vBgColor);
-	$oPlot = new Plot($aCoords);
-	$oPlot->drawDots($vImage, $vDotColor, 10, GRAPH_HEIGHT, 8);
-	$oCurve = new CubicSplines();
-	$vColor = imagecolorallocate($vImage, 225, 64, 64);
-	$iStart = microtime(1);
-	if ($oCurve) {
-		$oCurve->setInitCoords($aCoords, 1);
-		$r = $oCurve->processCoords();
-		if ($r) {
-			$curveGraph = new Plot($r);
-		}
+
+	$bg = imagecolorallocate($image, 255, 255, 255);
+	$textColor = imagecolorallocate($image, 0, 0, 0);
+	$axisColor = imagecolorallocate($image, 0, 0, 0);
+	$dotColor = imagecolorallocate($image, 192, 64, 64);
+	$lineColor = imagecolorallocate($image, 225, 64, 64);
+	imagefill($image, 0, 0, $bg);
+
+	$left = 30;
+	$right = GRAPH_WIDTH - 10;
+	$top = 20;
+	$bottom = GRAPH_HEIGHT;
+	imageline($image, $left, $top, $left, $bottom, $axisColor);
+	imageline($image, $left, $bottom, $right, $bottom, $axisColor);
+
+	if(!count($points)) {
+		imagestring($image, 4, $left + 10, (int)(($height - 14) / 2), 'Keine Daten vorhanden', $textColor);
 	} else {
-		$curveGraph = $oPlot;
+		$values = array_map(function ($p) { return $p['value']; }, $points);
+		$min = min($values);
+		$max = max($values);
+		if($max == $min) {
+			$max = $min + 1;
+		}
+		$count = count($points);
+		$path = array();
+		foreach($points as $index => $point) {
+			$ratioX = $count > 1 ? $index / ($count - 1) : 0.5;
+			$x = (int)round($left + ($right - $left) * $ratioX);
+			$ratioY = ($point['value'] - $min) / ($max - $min);
+			$y = (int)round($bottom - ($bottom - $top) * $ratioY);
+			$path[] = array($x, $y);
+			imagefilledellipse($image, $x, $y, 8, 8, $dotColor);
+		}
+		for($i = 1; $i < count($path); $i++) {
+			imageline($image, $path[$i - 1][0], $path[$i - 1][1], $path[$i][0], $path[$i][1], $lineColor);
+		}
+		imagestring($image, 2, $left + 4, 4, 'Max: ' . rtrim(rtrim(number_format($max, 2, '.', ''), '0'), '.'), $textColor);
+		imagestring($image, 2, $left + 140, 4, 'Min: ' . rtrim(rtrim(number_format($min, 2, '.', ''), '0'), '.'), $textColor);
 	}
-	$curveGraph->drawLine($vImage, $vColor, 10, GRAPH_HEIGHT);
-	// unset($oCurve);
-	$sTime = sprintf("%1.4f", microtime(1) - $iStart);
-	imagefilledrectangle($vImage, 0, GRAPH_HEIGHT, GRAPH_WIDTH + 50, $vImagegHeight, $vBgColor);
-	$oPlot->drawAxis($vImage, $vAxisColor, 10, GRAPH_HEIGHT);
-	$iPanelY = GRAPH_HEIGHT;
-	imagefilledrectangle($vImage, 10, $iPanelY + 10, 20, $iPanelY + 20, $vColor);
-	imagerectangle($vImage, 10, $iPanelY + 10, 20, $iPanelY + 20, $vAxisColor);
-	imagettftext($vImage, 10, 0, 30, $iPanelY + 20, $vTextColor, 'ttfonts/FreeSerif.ttf', 'Cubic splines in PHP for graphs:         ' . $sTime . ' sec');
+
 	header("Content-type: image/png");
-	imagepng($vImage);
-	imagedestroy($vImage);
+	imagepng($image);
+	imagedestroy($image);
 ?>
