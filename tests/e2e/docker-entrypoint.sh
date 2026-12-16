@@ -218,13 +218,17 @@ if [ "$STATUS" -ne 0 ]; then
 	echo "E2E FEHLGESCHLAGEN (Exit-Code $STATUS) - Testlauf sofort beendet."
 	echo "Details stehen direkt oben in der Playwright-Ausgabe."
 	echo "============================================================"
-	echo "--- Apache log (tail) ---"
-	tail -100 /tmp/apache.log || true
-	if [ "${E2E_HEADED:-0}" = "1" ]; then
-		echo "--- VNC/TigerVNC logs ---"
-		tail -40 /tmp/tigervnc.log /tmp/websockify.log 2>/dev/null || true
+	if [ "${E2E_DEBUG_LOGS:-0}" = "1" ]; then
+		echo "--- Apache log (tail, E2E_DEBUG_LOGS=1) ---"
+		tail -100 /tmp/apache.log || true
+		if [ "${E2E_HEADED:-0}" = "1" ]; then
+			echo "--- VNC/TigerVNC logs ---"
+			tail -40 /tmp/tigervnc.log /tmp/websockify.log 2>/dev/null || true
+		fi
+	elif [ -f /tmp/apache.log ] && grep -Eq '" 5[0-9][0-9] |PHP (Fatal|Parse) error|Uncaught ' /tmp/apache.log; then
+		echo "--- Apache log (nur harte Serverfehler) ---"
+		grep -E '" 5[0-9][0-9] |PHP (Fatal|Parse) error|Uncaught ' /tmp/apache.log | tail -30
 	fi
-	generate_coverage_reports
 	if [ -f /var/www/html/e2e-artifacts/last-failed-test.json ]; then
 		FAILED_SPEC="$(node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(String(j.specFile||""));' /var/www/html/e2e-artifacts/last-failed-test.json)"
 		FAILED_TITLE="$(node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(String(j.title||""));' /var/www/html/e2e-artifacts/last-failed-test.json)"

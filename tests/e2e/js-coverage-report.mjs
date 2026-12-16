@@ -11,7 +11,12 @@ const jsonFile = args.json || path.join(path.dirname(dir), 'js-coverage.json');
 
 const files = new Map();
 function addRanges(list, ranges) {
-	for (const r of ranges || []) list.push({ start: Number(r.start || 0), end: Number(r.end || 0) });
+	for (const r of ranges || []) {
+		if (!(Number(r.count) > 0)) continue;
+		const start = Number(r.startOffset ?? r.start ?? 0);
+		const end = Number(r.endOffset ?? r.end ?? 0);
+		list.push({ start, end });
+	}
 }
 function collectFunctions(fns, out) {
 	for (const fn of fns || []) {

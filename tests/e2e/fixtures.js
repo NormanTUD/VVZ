@@ -340,7 +340,8 @@ const test = base.test.extend({
 			await page.coverage.startJSCoverage({ resetOnNavigation: false, reportAnonymousScripts: false });
 		}
 		await use();
-		if (enabled) {
+		const shouldSaveCoverage = enabled && testInfo.status === 'passed';
+		if (shouldSaveCoverage) {
 			try {
 				const entries = await page.coverage.stopJSCoverage();
 				const dir = process.env.E2E_JS_COVERAGE_DIR || path.join(__dirname, 'e2e-js-coverage');
