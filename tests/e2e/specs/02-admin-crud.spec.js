@@ -12,7 +12,7 @@ async function testSimpleEditCrud(page, file, config) {
 		throw new Error(`Create form for ${config.table} not found on ${file}`);
 	}
 	if (config.wrong) {
-		await fillAndSubmit(page, formSel, config.wrong.values, config.submitText || 'Speichern');
+		await fillAndSubmit(page, formSel, config.wrong.values, config.submitText || 'Speichern', { allowAlerts: true });
 		const errText = await bodyText(page);
 		expect(errText, `Expected validation/warning for ${file}`).toMatch(new RegExp(config.wrong.expect, 'i'));
 	}
@@ -25,7 +25,7 @@ async function testSimpleEditCrud(page, file, config) {
 	}
 	if (config.duplicate) {
 		await gotoAdminPage(page, file);
-		await fillAndSubmit(page, formSel, config.valid.values, config.submitText || 'Speichern');
+		await fillAndSubmit(page, formSel, config.valid.values, config.submitText || 'Speichern', { allowAlerts: true });
 		const dupText = await bodyText(page);
 		expect(dupText, `Expected duplicate warning for ${file}`).toMatch(/existierte bereits|existiert bereits|nicht neu/i);
 	}
@@ -118,7 +118,7 @@ test.describe('Admin: falsche und richtige Eingaben', () => {
 	test('FAQ: leer und korrekt', async ({ page }) => {
 		await gotoAdminPage(page, 'faq.php');
 		const createForm = 'tr:has(input[name="create_faq"])';
-		await fillAndSubmit(page, createForm, { frage: '', antwort: '', wie_oft_gestellt: 'abc' });
+		await fillAndSubmit(page, createForm, { frage: '', antwort: '', wie_oft_gestellt: 'abc' }, 'Speichern', { allowAlerts: true });
 		expect(await bodyText(page)).toMatch(/darf nicht leer sein|konnte nicht|erfolgreich/i);
 		await gotoAdminPage(page, 'faq.php');
 		await fillAndSubmit(page, createForm, { frage: `E2E Frage ${stamp}`, antwort: `E2E Antwort ${stamp}`, wie_oft_gestellt: '3' });

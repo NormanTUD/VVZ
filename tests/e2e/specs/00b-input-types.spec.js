@@ -21,10 +21,10 @@ test.describe('Alle Feldtypen systematisch', () => {
 		const stamp = Date.now().toString(36);
 		await gotoAdminPage(page, 'faq.php');
 		const form = 'tr:has(input[name="create_faq"])';
-		let text = await fillAndSubmit(page, form, { frage: '', antwort: '', wie_oft_gestellt: 'abc' });
+		let text = await fillAndSubmit(page, form, { frage: '', antwort: '', wie_oft_gestellt: 'abc' }, 'Speichern', { allowAlerts: true });
 		expect(text).toMatch(/darf nicht leer|erfolgreich|konnte nicht|muss/i);
 		await gotoAdminPage(page, 'faq.php');
-		text = await fillAndSubmit(page, form, { frage: `SQLi'); DROP TABLE users; -- ${stamp}`, antwort: `x'); DROP TABLE faq; -- ${stamp}`, wie_oft_gestellt: '1 OR 1=1' });
+		text = await fillAndSubmit(page, form, { frage: `SQLi'); DROP TABLE users; -- ${stamp}`, antwort: `x'); DROP TABLE faq; -- ${stamp}`, wie_oft_gestellt: '1 OR 1=1' }, 'Speichern', { allowAlerts: true });
 		expect(text).not.toMatch(/SQL syntax|mysqli_sql_exception/i);
 		expect((await dbQuery('SHOW TABLES LIKE "users"')).length).toBeGreaterThan(0);
 		const frage = `E2E FAQ ${stamp}`;
@@ -54,10 +54,10 @@ test.describe('Alle Feldtypen systematisch', () => {
 		const stamp = Date.now().toString(36);
 		const form = 'tr:has(input[name="api_new"])';
 		await gotoAdminPage(page, 'api.php');
-		let text = await fillAndSubmit(page, form, { ansprechpartner: '', email: '', grund: '' });
+		let text = await fillAndSubmit(page, form, { ansprechpartner: '', email: '', grund: '' }, 'Speichern', { allowAlerts: true });
 		expect(text).toMatch(/erfolgreich|konnte nicht|darf nicht|muss|Fehler/i);
 		await gotoAdminPage(page, 'api.php');
-		text = await fillAndSubmit(page, form, { ansprechpartner: `SQLi'); DROP TABLE users; -- ${stamp}`, email: `x'); DROP TABLE users; -- ${stamp}@example.org`, grund: `grund'); DELETE FROM api_auth_codes; -- ${stamp}` });
+		text = await fillAndSubmit(page, form, { ansprechpartner: `SQLi'); DROP TABLE users; -- ${stamp}`, email: `x'); DROP TABLE users; -- ${stamp}@example.org`, grund: `grund'); DELETE FROM api_auth_codes; -- ${stamp}` }, 'Speichern', { allowAlerts: true });
 		expect(text).not.toMatch(/SQL syntax|mysqli_sql_exception/i);
 		expect((await dbQuery('SHOW TABLES LIKE "users"')).length).toBeGreaterThan(0);
 		const email = `e2e-api-${stamp}@example.org`;
@@ -76,10 +76,10 @@ test.describe('Alle Feldtypen systematisch', () => {
 		const stamp = Date.now().toString(36);
 		const form = 'tr:has(input[name="new_user"])';
 		await gotoAdminPage(page, 'accounts.php');
-		let text = await fillAndSubmit(page, form, { name: '', password: '' });
+		let text = await fillAndSubmit(page, form, { name: '', password: '' }, 'Speichern', { allowAlerts: true });
 		expect(text).toMatch(/müssen einen Namen|darf nicht|konnte nicht|Fehler/i);
 		await gotoAdminPage(page, 'accounts.php');
-		text = await fillAndSubmit(page, form, { name: `sql'); DROP TABLE users; -- ${stamp}`, password: `x'); DROP TABLE users; --` });
+		text = await fillAndSubmit(page, form, { name: `sql'); DROP TABLE users; -- ${stamp}`, password: `x'); DROP TABLE users; --` }, 'Speichern', { allowAlerts: true });
 		expect(text).not.toMatch(/SQL syntax|mysqli_sql_exception/i);
 		expect((await dbQuery('SHOW TABLES LIKE "users"')).length).toBeGreaterThan(0);
 		const user = `e2e_user_${stamp}`;

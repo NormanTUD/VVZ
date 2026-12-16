@@ -78,7 +78,7 @@ async function getCreateFields(page) {
 	});
 }
 
-async function submitCreate(page, form, values) {
+async function submitCreate(page, form, values, options = {}) {
 	const block = page.locator(form).first();
 	await block.scrollIntoViewIfNeeded().catch(() => {});
 	for (const [name, value] of Object.entries(values)) {
@@ -99,7 +99,7 @@ async function submitCreate(page, form, values) {
 		submit.click()
 	]);
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
-	await assertNoPhpFailure(page);
+	await assertNoPhpFailure(page, null, options);
 	return page.locator('body').innerText().catch(() => '');
 }
 
@@ -134,14 +134,14 @@ for (const cfg of configs) {
 			const missingFresh = makeFresh('missing_' + fieldIdx);
 			const oneMissing = { ...missingFresh, [f.name]: '' };
 			await gotoAdminPage(page, cfg.file);
-			const missingText = await submitCreate(page, form, oneMissing);
+			const missingText = await submitCreate(page, form, oneMissing, { allowAlerts: true });
 			expect(missingText, `Leer-Prüfung fehlgeschlagen: ${cfg.file} Feld ${f.name} (${f.tag}/${f.type}) leer; Meldung fehlt.\n${await collectPageDiagnostics(page, 'leer ' + cfg.file + ' ' + f.name)}`).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht|keine ganze Zahl|ungültig|ungueltig|nicht erlaubt/i);
 			await dbQuery('SHOW TABLES LIKE "users"');
 
 			const injectFresh = makeFresh('inject_' + fieldIdx);
 			const inject = { ...injectFresh, [f.name]: sqlPayloadFor(f.name, f.type) };
 			await gotoAdminPage(page, cfg.file);
-			const injectText = await submitCreate(page, form, inject);
+			const injectText = await submitCreate(page, form, inject, { allowAlerts: true });
 			expect(injectText).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL/i);
 			const usersTables = await dbQuery('SHOW TABLES LIKE "users"');
 			expect(usersTables.length).toBeGreaterThan(0);

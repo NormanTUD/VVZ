@@ -1,7 +1,7 @@
 const { test, expect } = require('../fixtures');
 const { gotoAdminPage, assertNoPhpFailure, dbLookup, assertPersistedState, collectPageDiagnostics } = require('../helpers');
 
-async function submitBlock(page, selector) {
+async function submitBlock(page, selector, options = {}) {
 	const block = page.locator(selector).first();
 	expect(await block.count(), `Block fehlt: ${selector}\n${await collectPageDiagnostics(page, 'Block fehlt')}`).toBeGreaterThan(0);
 	const submit = block.locator('input[type="submit"][value="Speichern"], button[type="submit"]').first();
@@ -11,7 +11,7 @@ async function submitBlock(page, selector) {
 		submit.click()
 	]);
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
-	await assertNoPhpFailure(page);
+	await assertNoPhpFailure(page, null, options);
 	return page.locator('body').innerText().catch(() => '');
 }
 
@@ -46,7 +46,7 @@ test.describe('Abhängige Formulare: Studiengang und Modul mit Select/URL/Edit +
 
 		const edit = page.locator(editSel).first();
 		await edit.locator('input[name="studienordnung"]').fill('keine-gueltige-url');
-		let invalidText = await submitBlock(page, editSel);
+		let invalidText = await submitBlock(page, editSel, { allowAlerts: true });
 		expect(invalidText, `Ungültige Studienordnung-URL wurde nicht gemeldet\n${await collectPageDiagnostics(page, 'Studiengang ungültige URL')}`).toMatch(/keine valide URL|ungültig/i);
 
 		await gotoAdminPage(page, 'studiengang.php');
