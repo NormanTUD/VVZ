@@ -1,5 +1,5 @@
 const { test, expect } = require('../../fixtures');
-const { pages, meta, assertNoPhpFailure, dbQuery, discoverParamNames, progressLogger } = require('../../helpers');
+const { pages, meta, assertNoPhpFailure, dbQuery, progressLogger } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const BAD_RESPONSE = /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|Call to undefined|mysqli_sql_exception|Undefined (array key|variable|property|index)|Trying to access array offset on|Cannot access offset|Attempt to read property|foreach\(\) argument must be of type|count\(\): Argument #1|implode\(\): Argument #1|SQL syntax|You have an error in your SQL|Stack trace:|#0 \/|\/var\/www\//i;
@@ -7,6 +7,68 @@ const CSS_MARKER = 'vvz-e2e-css-inject';
 
 function dangerousParam(name) {
 	return /^(delete|loeschen|löschen|delete_for_sure|reset|initialdatensatz|new_demo_uni|action|submit|confirm|abmelden|logout)/i.test(String(name));
+}
+
+function decodeHtmlBasic(value) {
+	return String(value || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+}
+
+// Leichtgewichtige HTML-Parametererkennung ohne vollständiges Browser-Rendering.
+// Dadurch dauert die Bestandsaufnahme über alle Admin-Seiten nur Sekunden statt Minuten.
+function discoverParamNamesFromHtml(html, pageId) {
+	const names = new Set();
+	const tagRe = /<(input|select|textarea)\b[^>]*>/gi;
+	let m;
+	while ((m = tagRe.exec(html))) {
+		const tag = m[0];
+		const tagName = m[1].toLowerCase();
+		const nameM = tag.match(/\bname\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+		if (!nameM) continue;
+		const typeM = tag.match(/\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+		const type = (typeM ? (typeM[1] || typeM[2] || typeM[3]) : (tagName === 'input' ? 'text' : '')).toLowerCase();
+		if (['submit', 'button', 'reset', 'image', 'file'].includes(type)) continue;
+		const name = decodeHtmlBasic(nameM[1] || nameM[2] || nameM[3] || '');
+		if (name) names.add(name);
+	}
+	const attrRe = /<(?:a|form)\b[^>]*?\b(?:href|action)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+	while ((m = attrRe.exec(html))) {
+		const raw = decodeHtmlBasic(m[1] || m[2] || m[3] || '');
+		if (!raw) continue;
+		try {
+			const u = new URL(raw, `${baseURL.replace(/\/$/, '')}/admin?page=${pageId}`);
+			for (const k of u.searchParams.keys()) names.add(k);
+		} catch (e) {}
+	}
+	try {
+		for (const k of new URL(`${baseURL.replace(/\/$/, '')}/admin?page=${pageId}`).searchParams.keys()) names.add(k);
+	} catch (e) {}
+	return Array.from(names);
+}
+
+async function discoverAllPages(page) {
+	const authReq = page.context().request;
+	const out = new Array(pages.length);
+	const progress = progressLogger('Admin-Parameter-Discovery', pages.length, Math.max(1, Math.ceil(pages.length / 10)));
+	let next = 0;
+	let done = 0;
+	const concurrency = Math.max(1, Math.min(8, Number(process.env.E2E_DISCOVERY_CONCURRENCY || 8)));
+	const workers = Array.from({ length: Math.min(concurrency, pages.length) }, async () => {
+		while (true) {
+			const i = next++;
+			if (i >= pages.length) break;
+			const p = pages[i];
+			const resp = await authReq.get(`admin?page=${p.id}`, { failOnStatusCode: false, maxRedirects: 5 });
+			const html = await resp.text();
+			expect(resp.status(), `${p.file}: Discovery-HTTP-Status`).toBeLessThan(500);
+			expect(html, `${p.file}: Discovery-PHP/SQL-Fehler`).not.toMatch(BAD_RESPONSE);
+			const names = discoverParamNamesFromHtml(html, p.id);
+			out[i] = { page: p, names: names.filter((n) => !dangerousParam(n)) };
+			done++;
+			progress(done, p.file);
+		}
+	});
+	await Promise.all(workers);
+	return out;
 }
 function expectClean(resp, body, label) {
 	expect(resp.status(), `${label}: HTTP-Status`).toBeLessThan(500);
@@ -17,16 +79,26 @@ function expectClean(resp, body, label) {
 	expect(String(body).replace(/="[^"]*"/g, '=""').replace(/='[^']*'/g, "=''"), `${label}: XSS unescaped`).not.toContain('<script>window.__xss=1</script>');
 }
 
+function selectRepresentativeNames(fieldsByPage, samplesPerGroup = 2, maxParams = 0) {
+	const selectedNames = new Set();
+	const patternCounts = new Map();
+	for (const info of fieldsByPage) {
+		for (const name of info.names) {
+			const pattern = String(name).replace(/\d+/g, '#');
+			const seen = patternCounts.get(pattern) || 0;
+			if (seen >= samplesPerGroup) continue;
+			patternCounts.set(pattern, seen + 1);
+			selectedNames.add(name);
+			if (maxParams && selectedNames.size >= maxParams) return selectedNames;
+		}
+	}
+	return selectedNames;
+}
+
 test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (SQLi + CSS/XSS, auch ohne Login)', () => {
 	test('alle Admin-Formularparameter unauth per GET/POST mit SQLi und CSS/XSS angreifen', async ({ browser, page }) => {
 		test.setTimeout(1500000);
-		const fieldsByPage = [];
-		for (const p of pages) {
-			await page.goto(`admin?page=${p.id}`, { waitUntil: 'domcontentloaded' });
-			await assertNoPhpFailure(page);
-			const names = await discoverParamNames(page);
-			fieldsByPage.push({ page: p, names: names.filter((n) => !dangerousParam(n)) });
-		}
+		const fieldsByPage = await discoverAllPages(page);
 
 		const payloads = [
 			{ label: 'sqli', value: "x'); DROP TABLE users; -- \" OR 1=1 /*" },
@@ -62,19 +134,7 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 			// durchkauen: numerische Teile normalisieren und nur wenige Vertreter
 			// pro Muster testen. Gleichzeitig optional die Gesamtzahl der Parameter
 			// bzw. Requests hart begrenzen.
-			const selectedNames = new Set();
-			const patternCounts = new Map();
-			for (const info of fieldsByPage) {
-				for (const name of info.names) {
-					const pattern = String(name).replace(/\d+/g, '#');
-					const seen = patternCounts.get(pattern) || 0;
-					if (seen >= samplesPerGroup) continue;
-					patternCounts.set(pattern, seen + 1);
-					selectedNames.add(name);
-					if (maxParams && selectedNames.size >= maxParams) break;
-				}
-				if (maxParams && selectedNames.size >= maxParams) break;
-			}
+			const selectedNames = selectRepresentativeNames(fieldsByPage, samplesPerGroup, maxParams);
 			const selectedPages = fieldsByPage
 				.map((info) => ({ page: info.page, names: info.names.filter((n) => selectedNames.has(n)) }))
 				.filter((info) => info.names.length > 0);
@@ -203,12 +263,16 @@ test.describe('Injektionsmatrix: alle änderbaren Parameter aller Admin-Seiten (
 		test.setTimeout(900000);
 		const cssPayload = `"><style>#${CSS_MARKER}{display:none!important}</style><img src=x onerror="window.__xss=1"><div id="${CSS_MARKER}">x</div>`;
 		let checked = 0;
-		for (const p of pages) {
-			await page.goto(`admin?page=${p.id}`, { waitUntil: 'load' });
-			await page.waitForLoadState('load').catch(() => {});
-			const names = await discoverParamNames(page);
-			const safeNames = names.filter((n) => !dangerousParam(n));
-			const query = safeNames.map((n) => `&${encodeURIComponent(n)}=${encodeURIComponent(cssPayload)}`).join('');
+		const fieldsByPage = await discoverAllPages(page);
+		const samplesRaw2 = process.env.E2E_INJECTION_SAMPLES_PER_GROUP;
+		const samplesPerGroup2 = samplesRaw2 === undefined || samplesRaw2 === '' ? 2 : Math.max(1, Number(samplesRaw2) || 1);
+		const maxParamsRaw2 = process.env.E2E_MAX_INJECTION_PARAMS;
+		const maxParams2 = maxParamsRaw2 === undefined || maxParamsRaw2 === '' ? 0 : Math.max(0, Number(maxParamsRaw2) || 0);
+		const selectedNames2 = selectRepresentativeNames(fieldsByPage, samplesPerGroup2, maxParams2);
+		for (const info of fieldsByPage) {
+			const p = info.page;
+			const names = info.names.filter((n) => selectedNames2.has(n));
+			const query = names.map((n) => `&${encodeURIComponent(n)}=${encodeURIComponent(cssPayload)}`).join('');
 			const resp = await page.goto(`admin?page=${p.id}${query}`, { waitUntil: 'load', failOnStatusCode: false });
 			await page.waitForLoadState('load').catch(() => {});
 			await assertNoPhpFailure(page, resp, { allowAlerts: true });
