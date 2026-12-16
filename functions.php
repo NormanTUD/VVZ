@@ -911,7 +911,7 @@ declare(ticks=1);
 				}
 			}
 
-			if(get_post('create_fach')) {
+			if(get_post('create_fach') || get_post('create_pruefungsnummer_fach')) {
 				create_fach(get_post('new_name'));
 			}
 
@@ -3521,6 +3521,7 @@ WHERE 1
 					array("table" => "language", "col" => "abkuerzung", "name" => "Abkürzung")
 				]
 			));
+			if($name === null || $abkuerzung === null) { return; }
 
 			$query = 'INSERT INTO `language` (`name`, `abkuerzung`) VALUES ('.esc($name).', '.esc($abkuerzung).')';
 			return simple_query_success_fail_message($query, 'Die Sprache wurde erfolgreich eingetragen.', 'Die Sprache konnte nicht eingetragen werden.');
@@ -3785,6 +3786,7 @@ WHERE 1
 					array("table" => "pruefungsnummer_fach", "col" => "name", "name" => "Name"),
 				]
 			));
+			if($name === null) { return; }
 			$query = 'INSERT INTO `pruefungsnummer_fach` (`name`) VALUES ('.esc($name).')';
 			return simple_query_success_fail_message($query, 'Das Fach wurde erfolgreich eingetragen.', 'Das Fach konnte nicht eingetragen werden.');
 		} else {
@@ -3807,6 +3809,7 @@ WHERE 1
 					array("table" => "titel", "col" => "abkuerzung", "name" => "Abkürzung"),
 				]
 			));
+			if($name === null || $abkuerzung === null) { return; }
 
 			$query = 'INSERT INTO `titel` (`name`, `abkuerzung`) VALUES ('.esc(array($name, $abkuerzung)).')';
 			return simple_query_success_fail_message($query, 'Der Titel wurde erfolgreich eingetragen.', 'Der Titel konnte nicht eingetragen werden.');
@@ -3823,6 +3826,7 @@ WHERE 1
 					array("table" => "pruefungsamt", "col" => "name", "name" => "Name"),
 				]
 			));
+			if($name === null) { return; }
 
 			$query = 'INSERT INTO `pruefungsamt` (`name`) VALUES ('.esc($name).')';
 			return simple_query_success_fail_message($query, 'Das Prüfungsamt wurde erfolgreich eingetragen.', 'Das Prüfungsamt konnte nicht eingetragen werden.');
@@ -3839,6 +3843,7 @@ WHERE 1
 					array("table" => "pruefung_zeitraum", "col" => "name", "name" => "Name"),
 				]
 			));
+			if($name === null) { return; }
 
 			$query = 'INSERT INTO `pruefung_zeitraum` (`name`) VALUES ('.esc($name).')';
 			return simple_query_success_fail_message($query, 'Der Zeitraum wurde erfolgreich eingetragen.', 'Der Zeitraum konnte nicht eingetragen werden.');
