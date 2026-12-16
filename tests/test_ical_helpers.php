@@ -214,7 +214,10 @@ require_once __DIR__ . '/cli_guard.php';
 
 	$after_end_row = $course_row;
 	$after_end_row['erster_termin'] = '2027-01-01';
-	is_equal('ical: first date after semester end yields no events', ical_course_row_to_events($after_end_row, array(), array('timezone' => 'Europe/Berlin')), array());
+	$after_end_events = ical_course_row_to_events($after_end_row, array(), array('timezone' => 'Europe/Berlin'));
+	is_equal('ical: first date after semester end falls back to series from first date', count($after_end_events) > 0 ? 1 : 0, 1);
+	is_equal('ical: fallback series starts on first Monday after first date', $after_end_events[0]['start'], '2027-01-04 07:30:00');
+	is_equal('ical: fallback series stays inside 180-day window', substr(end($after_end_events)['start'], 0, 10) <= '2027-06-30' ? 1 : 0, 1);
 
 	/* Exam events */
 

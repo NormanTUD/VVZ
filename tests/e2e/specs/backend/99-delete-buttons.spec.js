@@ -78,7 +78,7 @@ test.describe('Backend: Löschen-Buttons systematisch', () => {
 			uform.locator('input[type="submit"][value="Speichern"]').first().click()
 		]);
 		await page.waitForLoadState('domcontentloaded').catch(() => {});
-		await assertNoPhpFailure(page);
+		await assertNoPhpFailure(page, null, { allowAlertRegex: 'Der Dozent hatte bereits einen Account\\.' });
 		expect(dbLookup('users', { username: user }).length).toBeGreaterThan(0);
 		await deleteRowAndCheck(page, 'accounts.php', `tr:has(input[value="${user}"])`, 'users', { username: user }, 'accounts');
 

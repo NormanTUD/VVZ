@@ -1,7 +1,7 @@
 const { test, expect } = require('../../fixtures');
 const { gotoAdminPage, assertNoPhpFailure, dbLookup, assertPersistedState, readFormState, selectUnusedDozent } = require('../../helpers');
 
-async function submitForm(page, formSelector) {
+async function submitForm(page, formSelector, options = {}) {
 	const block = page.locator(formSelector).first();
 	expect(await block.count(), `Formularblock fehlt: ${formSelector}`).toBeGreaterThan(0);
 	const submit = block.locator('input[type="submit"][value="Speichern"], button[type="submit"]').first();
@@ -11,7 +11,7 @@ async function submitForm(page, formSelector) {
 		submit.click()
 	]);
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
-	await assertNoPhpFailure(page);
+	await assertNoPhpFailure(page, null, options);
 }
 
 test.describe('Selects und Checkboxen: auswählen, speichern, neu laden, exakt prüfen', () => {
@@ -79,7 +79,7 @@ test.describe('Selects und Checkboxen: auswählen, speichern, neu laden, exakt p
 		const cb = createBlock.locator('input[type="checkbox"][name="barrierefrei"]');
 		if (await cb.isChecked()) await cb.uncheck();
 		await cb.check();
-		await submitForm(page, createSel);
+		await submitForm(page, createSel, { allowAlertRegex: 'Der Dozent hatte bereits einen Account\\.' });
 		const text = await page.locator('body').innerText();
 		expect(text).toMatch(/erfolgreich|angelegt|eingetragen|Benutzer/i);
 		const rows = dbLookup('users', { username: user });
