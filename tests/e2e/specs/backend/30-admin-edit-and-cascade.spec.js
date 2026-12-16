@@ -77,8 +77,8 @@ test.describe('Admin-Änderungen: Propagierung auf alle Ansichten und Kaskaden-L
 			expect(await page.locator('body').innerText(), 'Stundenplan zeigt neuen Dozentennamen nicht').toContain(newLast);
 			const apiDetails = await publicReq.get(`api.php?auth_code=${encodeURIComponent(meta.fake.apiCode)}&veranstaltung_details=${Number(ev.id)}`);
 			expect(await apiDetails.text(), 'API-Details zeigen neuen Dozentennamen nicht').toContain(newLast);
-			const searchDoz = await publicReq.get(`search.php?term=${encodeURIComponent(newLast)}`);
-			expect(await searchDoz.text()).toContain(newLast);
+			const searchDoz = await page.context().request.get(`search.php?term=${encodeURIComponent(newLast)}`);
+			expect(await searchDoz.text(), 'Admin-Suche findet umbenannten Dozenten nicht').toContain(newLast);
 
 			// 3) Modul umbenennen
 			const newModName = `${modul.name} EDIT ${stamp}`;
@@ -124,7 +124,7 @@ test.describe('Admin-Änderungen: Propagierung auf alle Ansichten und Kaskaden-L
 			const modRows = await dbLookup('modul', { name: modName });
 			expect(modRows.length).toBe(1);
 			ids.modul = Number(modRows[0].id);
-			await dbQuery(`INSERT INTO modul_nach_semester (modul_id, semester) VALUES (${Number(ids.modul)}, 1)`).catch(() => {});
+			try { await dbQuery(`INSERT INTO modul_nach_semester (modul_id, semester) VALUES (${Number(ids.modul)}, 1)`); } catch (e) {}
 
 			await dbQuery(`INSERT INTO pruefungsnummer (pruefungsnummer, modul_id, pruefungstyp_id, bereich_id, pruefungsnummer_fach_id, modulbezeichnung, zeitraum_id) VALUES (${sqlStr(pnCode)}, ${Number(ids.modul)}, ${Number(pnTemplate.pruefungstyp_id)}, ${Number(pnTemplate.bereich_id)}, ${Number(pnTemplate.pruefungsnummer_fach_id)}, ${sqlStr(modName)}, ${Number(pnTemplate.zeitraum_id)})`);
 			const pnRows = await dbLookup('pruefungsnummer', { pruefungsnummer: pnCode });

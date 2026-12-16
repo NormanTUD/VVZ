@@ -21,9 +21,13 @@ test.describe('Auth-Lebenszyklus und Routing-Grenzfälle', () => {
 		let userId = null;
 		const cleanup = async () => {
 			if (userId) {
-				await dbQuery(`DELETE FROM session_ids WHERE user_id = ${Number(userId)}`).catch(() => {});
-				await dbQuery(`DELETE FROM role_to_user WHERE user_id = ${Number(userId)}`).catch(() => {});
-				await dbQuery(`DELETE FROM users WHERE id = ${Number(userId)}`).catch(() => {});
+				for (const sql of [
+					`DELETE FROM session_ids WHERE user_id = ${Number(userId)}`,
+					`DELETE FROM role_to_user WHERE user_id = ${Number(userId)}`,
+					`DELETE FROM users WHERE id = ${Number(userId)}`
+				]) {
+					try { await dbQuery(sql); } catch (e) {}
+				}
 			}
 		};
 		async function attemptLogin(ctx, password) {

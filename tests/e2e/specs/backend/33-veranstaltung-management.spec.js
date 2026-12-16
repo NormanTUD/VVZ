@@ -22,7 +22,8 @@ test.describe('Backend: Veranstaltungsverwaltung mit Prüfungsleistungen und Met
 		let eventId = null;
 		const cleanup = async () => {
 			if (!eventId) {
-				const rows = await dbQuery(`SELECT id FROM veranstaltung WHERE name = ${sqlStr(eventName)}`).catch(() => []);
+				let rows = [];
+				try { rows = await dbQuery(`SELECT id FROM veranstaltung WHERE name = ${sqlStr(eventName)}`); } catch (e) {}
 				if (rows.length) eventId = Number(rows[0].id);
 			}
 			if (eventId) {

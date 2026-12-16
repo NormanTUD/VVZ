@@ -248,7 +248,8 @@ test.describe('Backend: User-/Rollenmanagement, Rechte und Sicherheit', () => {
 		let userId = null;
 		let dozentId = null;
 		const cleanup = async () => {
-			const users = await dbQuery(`SELECT id FROM users WHERE username IN (${sqlStr(username)}, ${sqlStr(renamedUser)})`).catch(() => []);
+			let users = [];
+			try { users = await dbQuery(`SELECT id FROM users WHERE username IN (${sqlStr(username)}, ${sqlStr(renamedUser)})`); } catch (e) {}
 			for (const u of users) {
 				try { await dbQuery(`DELETE FROM session_ids WHERE user_id = ${Number(u.id)}`); } catch (e) {}
 				try { await dbQuery(`DELETE FROM role_to_user WHERE user_id = ${Number(u.id)}`); } catch (e) {}
