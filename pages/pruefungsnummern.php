@@ -8,7 +8,7 @@
 
 	if(check_page_rights(get_page_id_by_filename(basename(__FILE__)))) { // Wichtig, damit Niemand ohne Anmeldung etwas ändern kann
 		$institute = create_institute_array();
-		$chosen_institut = get_get('institut');
+		$chosen_institut = get_get_scalar('institut');
 		if(count($institute) == 0) {
 ?>
 			<h2 class="class_red">Keine Institute vorhanden. Bitten Sie den Administrator, Institute anzulegen.</h2>
@@ -30,7 +30,7 @@
 ?>
 			<form method="get">
 				Für welches Institut soll die Prüfungsnummernverwaltung angezeigt werden? 
-				<input type="hidden" name="page" value="<?php print htmlentities(get_get('page') ?? ""); ?>" />
+				<input type="hidden" name="page" value="<?php print htmlentities(get_get_scalar('page') ?? ""); ?>" />
 				<?php create_select($institute, $chosen_institut, 'institut'); ?>
 				<input type="submit" value="Anzeigen" />
 			</form>

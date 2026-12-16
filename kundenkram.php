@@ -86,6 +86,24 @@
 	}
 
 
+	function get_get_scalar ($name, $default = NULL) {
+		if(!array_key_exists($name, $_GET)) {
+			return $default;
+		}
+		$value = $_GET[$name];
+		return is_scalar($value) ? (string)$value : $default;
+	}
+
+
+	function get_post_scalar ($name, $default = NULL) {
+		if(!array_key_exists($name, $_POST)) {
+			return $default;
+		}
+		$value = $_POST[$name];
+		return is_scalar($value) ? (string)$value : $default;
+	}
+
+
 	function get_kunde_id_by_db_name ($dbn) {
 		$query = "select id from vvz_global.kundendaten where dbname = ".esc($dbn);
 		return get_single_row_from_query($query);
