@@ -4,7 +4,7 @@
 	header('Content-Type: application/json; charset=utf-8');
 
 	$data = array();
-	$term = isset($_GET["term"]) ? trim($_GET["term"]) : '';
+	$term = (isset($_GET["term"]) && is_string($_GET["term"])) ? trim($_GET["term"]) : '';
 
 	if(strlen($term) < 1) {
 		print json_encode(array("error" => "No term defined"));
