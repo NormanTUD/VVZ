@@ -280,7 +280,6 @@
 										print '&semester='.htmlentities(get_get('semester') ?? "");
 									?>">
 									<input type="hidden" value="<?php print $GLOBALS['this_page_number']; ?>" name="page" />
-									<input type="hidden" value="<?php print htmlentities(get_get('semester') ?? ""); ?>" name="semester" />
 									<input type="hidden" value="1" name="update_veranstaltung" />
 									<input type="hidden" value="<?php print $row[0]; ?>" name="id" />
 									<td><textarea class="veranstaltungen_textarea" name="name"><?php print htmlentities($row[2]); ?></textarea></td>
@@ -334,8 +333,7 @@
 									?>">
 									<input type="hidden" value="<?php print $GLOBALS['this_page_number']; ?>" name="page" />
 									<input type="hidden" value="" name="id" />
-									<input type="hidden" value="<?php print htmlentities(get_get('semester') ?? ""); ?>" name="semester" />
-									<input type="hidden" value="1" name="neue_veranstaltung" noautosubmit=1"  />
+									<input type="hidden" value="1" name="neue_veranstaltung" noautosubmit="1" />
 									<td><textarea noautosubmit=1 class="veranstaltungen_textarea" name="name"></textarea></td>
 									<td><?php create_select($semester, $chosen_semester, 'semester', 0, 1); ?></td>
 <?php
