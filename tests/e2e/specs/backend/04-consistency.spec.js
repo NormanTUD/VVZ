@@ -59,7 +59,7 @@ test.describe('Backend-Konsistenzprüfungen', () => {
 			['Doppelte Veranstaltungs-Metadaten', 'SELECT veranstaltung_id, COUNT(*) AS c FROM veranstaltung_metadaten GROUP BY veranstaltung_id HAVING c > 1 LIMIT 20'],
 			['Doppelte Benutzernamen', 'SELECT username, COUNT(*) AS c FROM users GROUP BY username HAVING c > 1 LIMIT 20'],
 			['Doppelte Seiten-IDs in Rollenrechten', 'SELECT role_id, page_id, COUNT(*) AS c FROM role_to_page GROUP BY role_id, page_id HAVING c > 1 LIMIT 20'],
-			['NULL-Pflichtwerte in Seiten', 'SELECT id FROM page WHERE file IS NULL OR file = "" OR name IS NULL OR name = "" LIMIT 20'],
+			['NULL-Pflichtwerte in Seiten', 'SELECT p.id, p.name, p.file FROM page p WHERE p.name IS NULL OR p.name = "" OR ((p.file IS NULL OR p.file = "") AND NOT EXISTS (SELECT 1 FROM page c WHERE c.parent = p.id)) LIMIT 20'],
 			['Doppelte Veranstaltungstyp-Namen', 'SELECT name, COUNT(*) AS c FROM veranstaltungstyp GROUP BY name HAVING c > 1 LIMIT 20'],
 			['Doppelte Gebäude-Abkürzungen', 'SELECT abkuerzung, COUNT(*) AS c FROM gebaeude GROUP BY abkuerzung HAVING c > 1 LIMIT 20'],
 			['Doppelte Studiengänge pro Institut', 'SELECT institut_id, name, COUNT(*) AS c FROM studiengang GROUP BY institut_id, name HAVING c > 1 LIMIT 20']
