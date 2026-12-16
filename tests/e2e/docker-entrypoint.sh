@@ -9,7 +9,7 @@ fi
 
 mariadbd --user=mysql --datadir=/var/lib/mysql --socket=/run/mysqld/mysqld.sock --bind-address=127.0.0.1 --port=3306 >/tmp/mariadb.log 2>&1 &
 for i in $(seq 1 60); do
-	if mysqladmin --socket=/run/mysqld/mysqld.sock -uroot ping >/dev/null 2>&1; then break; fi
+	if mariadb-admin --socket=/run/mysqld/mysqld.sock -uroot ping >/dev/null 2>&1; then break; fi
 	sleep 1
 done
 mariadb --socket=/run/mysqld/mysqld.sock -uroot <<'SQL' || true

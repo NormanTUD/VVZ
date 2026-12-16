@@ -1,10 +1,15 @@
-FROM php:8.3-apache
+FROM php:8.3-apache-bookworm
 
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl xvfb poppler-utils mariadb-server mariadb-client \
     nodejs npm libonig-dev build-essential autoconf pkg-config re2c \
+    libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+    libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \
+    libpango-1.0-0 libcairo2 libasound2 libgtk-3-0 libdbus-1-3 libexpat1 \
+    libx11-6 libx11-xcb1 libxcb1 libxcb-dri3-0 libxext6 libxi6 libxtst6 \
+    fonts-liberation xdg-utils \
     && rm -rf /var/lib/apt/lists/*
 
 RUN docker-php-ext-install mysqli mbstring bcmath pdo_mysql \
@@ -18,7 +23,7 @@ RUN a2enmod rewrite headers \
 COPY tests/e2e/package.json /var/www/html/tests/e2e/package.json
 WORKDIR /var/www/html
 RUN cd tests/e2e && npm install --no-audit --no-fund \
-    && npx playwright install --with-deps chromium
+    && npx playwright install chromium
 
 COPY . /var/www/html
 
