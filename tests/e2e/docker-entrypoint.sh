@@ -38,12 +38,18 @@ mysqli_query($dbh, "CREATE DATABASE IF NOT EXISTS startpage");
 XDEBUG_MODE=off php /var/www/html/tests/e2e/seed_fake_uni.php >/tmp/seed.log 2>&1 || { cat /tmp/seed.log; exit 1; }
 cat /tmp/seed.log
 if [ "${E2E_CONTINUE_FROM_FAILED:-0}" = "1" ] && [ -f /out/resume-db.sql ]; then
-	echo "[Resume] Stelle DB-Zustand aus vorherigem Lauf wieder her..."
+	echo "[Resume] Stelle DB-Zustand vom Teststart aus vorherigem Lauf wieder her..."
 	if MYSQL_PWD=rootpw mariadb --socket=/run/mysqld/mysqld.sock -uroot < /out/resume-db.sql; then
 		echo "[Resume] DB-Zustand wiederhergestellt."
 	else
 		echo "[Resume] WARNUNG: DB-Zustand konnte nicht wiederhergestellt werden; nutze frischen Seed."
 	fi
+fi
+DUMP_BIN_START="$(command -v mariadb-dump || command -v mysqldump || true)"
+if [ -n "$DUMP_BIN_START" ]; then
+	MYSQL_PWD=rootpw "$DUMP_BIN_START" --socket=/run/mysqld/mysqld.sock -uroot --databases vvz_global db_vvz_fakeuni startpage > /var/www/html/e2e-artifacts/resume-db.sql 2>/tmp/resume-start-dump.log || { echo "[Resume] WARNUNG: Start-DB-Snapshot fehlgeschlagen"; cat /tmp/resume-start-dump.log || true; }
+else
+	echo "[Resume] WARNUNG: mariadb-dump/mysqldump nicht verfügbar; kein Start-Snapshot."
 fi
 
 export VVZ_E2E_MODE=1
@@ -79,9 +85,12 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 		echo "WARN: noVNC Web-Root nicht gefunden"
 		VNC_WEB=/usr/share/novnc
 	fi
+	if [ -f /var/www/html/tests/e2e/vnc-control.html ]; then
+		cp /var/www/html/tests/e2e/vnc-control.html "$VNC_WEB/vvz-control.html"
+	fi
 	websockify --web "$VNC_WEB" 0.0.0.0:6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
 	WEBSOCKIFY_PID=$!
-	VNC_URL="http://127.0.0.1:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=true&resize=scale&path=websockify"
+	VNC_URL="http://127.0.0.1:${E2E_HOST_VNC_PORT:-6080}/vvz-control.html"
 	echo "Headed browser view: $VNC_URL (webroot $VNC_WEB)"
 	for i in $(seq 1 30); do
 		if curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1; then break; fi
@@ -168,13 +177,13 @@ if [ "$STATUS" -ne 0 ]; then
 		echo "--- VNC/TigerVNC logs ---"
 		tail -40 /tmp/tigervnc.log /tmp/websockify.log 2>/dev/null || true
 	fi
-	DUMP_BIN="$(command -v mariadb-dump || command -v mysqldump || true)"
-	if [ -n "$DUMP_BIN" ]; then
-		MYSQL_PWD=rootpw "$DUMP_BIN" --socket=/run/mysqld/mysqld.sock -uroot --databases vvz_global db_vvz_fakeuni startpage > /var/www/html/e2e-artifacts/resume-db.sql 2>/tmp/resume-db-dump.log || { echo "[Resume] WARNUNG: DB-Dump fehlgeschlagen"; cat /tmp/resume-db-dump.log || true; }
-	fi
 	if [ -d /out ]; then
 		mkdir -p /out
 		cp -r /var/www/html/e2e-artifacts/. /out/ 2>/dev/null || true
+	fi
+	if [ "${E2E_KEEP_OPEN:-0}" = "1" ]; then
+		echo "[KeepOpen] Container und VNC bleiben offen. Mit Ctrl+C beenden."
+		while true; do sleep 3600; done
 	fi
 	exit "$STATUS"
 fi
@@ -201,9 +210,13 @@ if [ -d /out ]; then
 fi
 
 if [ "${E2E_HEADED:-0}" = "1" ]; then
+	if [ "${E2E_KEEP_OPEN:-0}" = "1" ]; then
+		echo "[KeepOpen] Container und VNC bleiben offen. Mit Ctrl+C beenden."
+		while true; do sleep 3600; done
+	fi
 	HOLD="${E2E_HOLD_SECONDS:-30}"
 	if [ "$HOLD" != "0" ]; then
-		echo "Headed browser bleibt noch ${HOLD}s unter http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=true&resize=scale sichtbar..."
+		echo "Headed browser bleibt noch ${HOLD}s unter http://localhost:${E2E_HOST_VNC_PORT:-6080}/vvz-control.html sichtbar..."
 		sleep "$HOLD"
 	fi
 fi

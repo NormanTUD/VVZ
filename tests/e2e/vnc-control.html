@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VVZ E2E VNC</title>
+<style>
+	html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: system-ui, sans-serif; }
+	iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+	#vvz-vnc-guard { position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; background: rgba(10, 18, 30, .93); color: #fff; text-align: center; padding: 24px; box-sizing: border-box; }
+	#vvz-vnc-guard .box { max-width: 560px; background: #16243b; border: 1px solid #33527a; border-radius: 12px; padding: 28px 32px; box-shadow: 0 12px 50px rgba(0,0,0,.5); }
+	#vvz-vnc-guard h1 { margin: 0 0 12px; font-size: 22px; }
+	#vvz-vnc-guard p { margin: 0 0 20px; line-height: 1.5; color: #d5e2f3; }
+	#vvz-vnc-enable { font-size: 17px; padding: 12px 22px; border-radius: 8px; border: 1px solid #62b6ff; background: #1f6feb; color: #fff; cursor: pointer; }
+	#vvz-vnc-enable:hover { background: #2b7cf0; }
+	#vvz-vnc-note { margin-top: 14px; font-size: 12px; color: #9ab0cb; }
+</style>
+</head>
+<body>
+<iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
+<div id="vvz-vnc-guard" role="dialog" aria-modal="true" aria-labelledby="vvz-vnc-title">
+	<div class="box">
+		<h1 id="vvz-vnc-title">VNC-Steuerung ist standardmäßig gesperrt</h1>
+		<p>Klicks und Tastatureingaben werden erst an den Test-Browser übertragen, nachdem du die Steuerung ausdrücklich freigibst. Die VNC-Verbindung wird dabei nicht neu aufgebaut.</p>
+		<button id="vvz-vnc-enable" type="button">Steuerung jetzt aktivieren</button>
+		<div id="vvz-vnc-note">Du kannst diese Seite schließen oder neu laden, um die Steuerung wieder zu sperren.</div>
+	</div>
+</div>
+<script>
+(function () {
+	var btn = document.getElementById('vvz-vnc-enable');
+	var guard = document.getElementById('vvz-vnc-guard');
+	var frame = document.getElementById('vvz-vnc-frame');
+	btn.focus();
+	btn.addEventListener('click', function () {
+		guard.remove();
+		frame.removeAttribute('inert');
+		frame.setAttribute('tabindex', '0');
+		try { frame.focus(); } catch (e) {}
+	});
+})();
+</script>
+</body>
+</html>

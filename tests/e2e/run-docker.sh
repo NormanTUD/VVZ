@@ -7,6 +7,7 @@ HEADED=0
 SCOPE=all
 SEEN_SCOPE=""
 CONTINUE_FROM_FAILED=0
+KEEP_OPEN=0
 PLAY_ARGS=()
 BUILD_ARGS=()
 
@@ -17,6 +18,7 @@ for arg in "$@"; do
 		--frontend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "frontend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=frontend; SEEN_SCOPE=frontend ;;
 		--backend) [ -n "$SEEN_SCOPE" ] && [ "$SEEN_SCOPE" != "backend" ] && { echo "Bitte nur eines von --frontend/--backend angeben." >&2; exit 2; }; SCOPE=backend; SEEN_SCOPE=backend ;;
 		--continue_from_failed|--continue-from-failed) CONTINUE_FROM_FAILED=1 ;;
+		--keep-open) KEEP_OPEN=1 ;;
 		--no-cache) BUILD_ARGS+=("--no-cache") ;;
 		*) PLAY_ARGS+=("$arg") ;;
 	esac
@@ -28,8 +30,8 @@ if [ "$CONTINUE_FROM_FAILED" = "1" ]; then
 		cp "$OUT/failure-screenshots/last-failed-test.json" "$OUT/last-failed-test.json"
 	fi
 	if [ ! -f "$OUT/last-failed-test.json" ]; then
-		echo "FEHLER: --continue_from_failed benötigt $OUT/last-failed-test.json von einem vorherigen fehlgeschlagenen Lauf." >&2
-		exit 2
+		echo "WARNUNG: Keine last-failed-test.json gefunden; --continue_from_failed ignoriert, Testlauf startet von Anfang." >&2
+		CONTINUE_FROM_FAILED=0
 	fi
 fi
 if [ "${E2E_SKIP_BUILD:-0}" != "1" ]; then
@@ -39,6 +41,9 @@ fi
 RUN_ARGS=(--rm --init -v "$OUT:/out" -e "E2E_SCOPE=${SCOPE}")
 if [ "$CONTINUE_FROM_FAILED" = "1" ]; then
 	RUN_ARGS+=(-e E2E_CONTINUE_FROM_FAILED=1 -e E2E_RESUME_FILE=/out/last-failed-test.json)
+fi
+if [ "$KEEP_OPEN" = "1" ]; then
+	RUN_ARGS+=(-e E2E_KEEP_OPEN=1)
 fi
 if [ -t 0 ] && [ -t 1 ]; then
 	RUN_ARGS+=(-it)
