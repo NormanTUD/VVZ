@@ -371,6 +371,9 @@ if [ "$STATUS" -ne 0 ]; then
 		echo "  tests/e2e/run-docker.sh --headed --continue_from_failed   (oder --resume)"
 		echo "Fehlgeschlagener Test: ${FAILED_SPEC} › ${FAILED_TITLE}"
 	fi
+	if [ -f /var/www/html/e2e-artifacts/failure-logs/summary.log ]; then
+		echo "Fehlerlogs: /var/www/html/e2e-artifacts/failure-logs/summary.log"
+	fi
 	if [ "${E2E_KEEP_OPEN:-0}" = "1" ]; then
 		wait_for_finish_button
 	fi

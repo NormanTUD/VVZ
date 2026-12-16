@@ -65,6 +65,9 @@ class ProgressReporter {
 		this.resumeFile = process.env.E2E_RESUME_STATE_FILE || path.join(path.dirname(this.file), 'last-failed-test.json');
 		this.resumeFailureFile = path.join(path.dirname(this.file), 'failure-screenshots', 'last-failed-test.json');
 		this.timingsFile = process.env.E2E_TIMINGS_FILE || path.join(path.dirname(this.file), 'test-timings.jsonl');
+		this.failureLogDir = process.env.E2E_FAILURE_LOG_DIR || path.join(path.dirname(this.file), 'failure-logs');
+		this.failures = [];
+		this.firstFailure = null;
 		this.counts = { passed: 0, failed: 0, skipped: 0, timedOut: 0, interrupted: 0, other: 0 };
 		this.specStats = {};
 		this.recent = [];
@@ -187,9 +190,16 @@ class ProgressReporter {
 	onBegin(config, suite) {
 		this.tests = suite.allTests();
 		this.total = this.tests.length;
+		this.failures = [];
+		this.firstFailure = null;
 		try {
 			fs.mkdirSync(path.dirname(this.timingsFile), { recursive: true });
 			fs.writeFileSync(this.timingsFile, '');
+		} catch (e) {}
+		try {
+			fs.rmSync(this.failureLogDir, { recursive: true, force: true });
+			fs.mkdirSync(this.failureLogDir, { recursive: true });
+			this.writeFailureSummary();
 		} catch (e) {}
 		this.specStats = {};
 		for (const t of this.tests) {
@@ -224,6 +234,98 @@ class ProgressReporter {
 		this.startTick();
 	}
 
+	errorTextOf(result) {
+		const list = [];
+		if (result && Array.isArray(result.errors)) list.push(...result.errors);
+		else if (result && result.error) list.push(result.error);
+		return list.map((err) => {
+			if (!err) return '';
+			if (typeof err === 'string') return err;
+			return [err.message || err.value || '', err.stack || ''].filter(Boolean).join('\n');
+		}).filter(Boolean).join('\n---\n');
+	}
+
+	writeFailureSummary() {
+		const lines = [];
+		lines.push(`# Fehlgeschlagene Tests (${this.failures.length})`);
+		lines.push('');
+		if (!this.failures.length) {
+			lines.push('Keine fehlgeschlagenen Tests.');
+		}
+		this.failures.forEach((f, idx) => {
+			lines.push(`${idx + 1}. [${f.status}] ${f.specFile}:${f.line} — ${f.title}`);
+			lines.push(`   Dauer: ${(f.durationMs / 1000).toFixed(2)}s · Zeit: ${f.time}`);
+			lines.push(`   Log: ${f.logFile}`);
+			if (f.error) {
+				lines.push('   Fehler:');
+				for (const line of String(f.error).split(/\r?\n/).slice(0, 12)) lines.push(`     ${line}`);
+			}
+			lines.push('');
+		});
+		try {
+			fs.mkdirSync(this.failureLogDir, { recursive: true });
+			fs.writeFileSync(path.join(this.failureLogDir, 'summary.log'), lines.join('\n') + '\n');
+			fs.writeFileSync(path.join(this.failureLogDir, 'summary.json'), JSON.stringify({
+				generatedAt: new Date().toISOString(),
+				count: this.failures.length,
+				failures: this.failures
+			}, null, 2) + '\n');
+		} catch (e) {}
+	}
+
+	registerFailure(test, result, summary, status) {
+		const meta = this.testMeta(test);
+		const errorText = this.errorTextOf(result);
+		const index = this.failures.length + 1;
+		const safeSpec = String(meta.specFile || 'unknown').replace(/[^A-Za-z0-9_.-]+/g, '_').slice(0, 90);
+		const logName = `${String(index).padStart(3, '0')}-${safeSpec}-${meta.line || 0}.log`;
+		const logPath = path.join(this.failureLogDir, logName);
+		const entry = {
+			time: new Date().toISOString(),
+			status,
+			specFile: meta.specFile,
+			line: meta.line,
+			title: meta.title,
+			titlePath: meta.titlePath,
+			durationMs: summary.durationMs,
+			retry: summary.retry,
+			error: errorText,
+			logFile: path.relative(path.dirname(this.file), logPath).replace(/\\/g, '/')
+		};
+		const body = [
+			`Test: ${entry.title}`,
+			`Spec: ${entry.specFile}:${entry.line}`,
+			`Titelpfad: ${entry.titlePath.join(' › ')}`,
+			`Status: ${entry.status}`,
+			`Dauer: ${(entry.durationMs / 1000).toFixed(2)}s`,
+			`Zeit: ${entry.time}`,
+			'',
+			'Fehlerdetails:',
+			errorText || '(keine Fehlermeldung verfügbar)',
+			''
+		].join('\n');
+		try {
+			fs.mkdirSync(this.failureLogDir, { recursive: true });
+			fs.writeFileSync(logPath, body);
+		} catch (e) {}
+		this.failures.push(entry);
+		if (!this.firstFailure) {
+			this.firstFailure = {
+				time: entry.time,
+				scope: process.env.E2E_SCOPE || 'all',
+				specFile: meta.specFile,
+				title: meta.title,
+				titlePath: meta.titlePath,
+				line: meta.line,
+				url: '',
+				pageTitle: '',
+				status: 'failed'
+			};
+		}
+		this.writeFailureSummary();
+		console.log(`[failure-log] ${entry.logFile} — ${entry.specFile}:${entry.line} › ${entry.title}`);
+	}
+
 	onTestEnd(test, result) {
 		this.stopTick();
 		this.completed++;
@@ -235,6 +337,9 @@ class ProgressReporter {
 		else if (status === 'failed') this.counts.failed++;
 		else this.counts.other++;
 		const summary = this.summaryOf(test, result);
+		if (status !== 'passed' && status !== 'skipped') {
+			this.registerFailure(test, result, summary, status);
+		}
 		this.last = summary;
 		const file = summary.specFile;
 		if (file && this.specStats[file]) {
@@ -288,6 +393,16 @@ class ProgressReporter {
 		this.current = null;
 		this.currentStartedAt = null;
 		this.currentStartedMs = null;
+		if (this.firstFailure) {
+			for (const target of [this.resumeFile, this.resumeFailureFile]) {
+				try {
+					fs.mkdirSync(path.dirname(target), { recursive: true });
+					const tmp = target + '.tmp.' + process.pid;
+					fs.writeFileSync(tmp, JSON.stringify(this.firstFailure, null, 2));
+					fs.renameSync(tmp, target);
+				} catch (e) {}
+			}
+		}
 		this.write({ done: true, finishedAt: new Date().toISOString() });
 	}
 }

@@ -13,7 +13,7 @@ module.exports = defineConfig({
 	fullyParallel: false,
 	workers: 1,
 	retries: 0,
-	maxFailures: 1,
+	maxFailures: process.env.E2E_KEEP_GOING === '1' ? 0 : 1,
 	globalSetup: require.resolve('./global-setup.js'),
 	reporter: [
 		['list'],
