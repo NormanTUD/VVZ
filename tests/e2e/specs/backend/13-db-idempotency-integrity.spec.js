@@ -103,7 +103,7 @@ test.describe('DB-Integrität: Doppel-Submits, konkurrierende Requests, ungülti
 			{ create_gebaeude: '1', 'new_gebaeude_name[]': marker + ' ARR', 'new_abkuerzung[]': 'T1' },
 			{ create_gebaeude: '1', new_gebaeude_name: marker + ' ' + 'X'.repeat(20000), new_abkuerzung: 'L1' + stamp.slice(-5).toUpperCase() },
 			{ create_gebaeude: '1', new_gebaeude_name: marker + '\u0000\r\n\'\"<script>window.__xss=1</script>', new_abkuerzung: 'T2' },
-			{ create_gebaeude: '1', new_gebaeude_name: marker + ' EOF', new_abkuerzung: 'T3' },
+			{ create_gebaeude: '1', new_gebaeude_name: marker + ' LANG', new_abkuerzung: 'T3' + 'X'.repeat(30) },
 			{ create_gebaeude: ['1'], new_gebaeude_name: marker + ' CREATEFLAGARR', new_abkuerzung: ['T4'] }
 		];
 		try {

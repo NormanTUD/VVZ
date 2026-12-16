@@ -277,8 +277,22 @@ declare(ticks=1);
 
 	/* Parameter verarbeiten */
 
+	$GLOBALS['admin_action_denied'] = 0;
+	if($GLOBALS['logged_in']) {
+		$get_action_page = get_get_scalar('page');
+		$post_action_page = get_post_scalar('page');
+		if($get_action_page !== null && $get_action_page !== '' && $post_action_page !== null && $post_action_page !== '' && (string)$get_action_page !== (string)$post_action_page) {
+			$GLOBALS['admin_action_denied'] = 1;
+			right_issue('Die Seitenangabe der Anfrage ist inkonsistent.');
+		}
+		$requested_action_page = ($get_action_page !== null && $get_action_page !== '') ? $get_action_page : $post_action_page;
+		if(!$GLOBALS['admin_action_denied'] && $requested_action_page !== null && $requested_action_page !== '' && !check_page_rights($requested_action_page, 0)) {
+			$GLOBALS['admin_action_denied'] = 1;
+		}
+	}
+
 	#FUNCTION_CHECK
-	if($GLOBALS['logged_in']) { // Wichtig, damit Niemand ohne Anmeldung etwas ändern kann
+	if($GLOBALS['logged_in'] && !$GLOBALS['admin_action_denied']) { // Wichtig, damit Niemand ohne Anmeldung etwas ändern kann
 		# PARAMETERCHECK
 		// Falls eine ID gegeben ist, dann sind bereits Daten vorhanden, die editiert oder gelöscht werden sollen.
 		if(!is_null(get_post('id')) || !is_null(get_get('id'))) {
@@ -314,11 +328,11 @@ declare(ticks=1);
 				fill_deletion_global(array("studiengang_id", "module"), "modul");
 				fill_deletion_global(array("veranstaltungstyp_name", "veranstaltungstyp_abkuerzung"), "veranstaltungstyp");
 				fill_deletion_global(array("pruefungstyp_id", "veranstaltung_id", "pruefungsnummer"), "pruefung");
-				fill_deletion_global(array("neue_rolle", "page"), "role");
+				fill_deletion_global("neue_rolle", "role");
 				fill_deletion_global(array("faq_update", "id"), "faq");
 				fill_deletion_global(array("datum", "raum", "stunde", "pruefung", "update_nachpruefung"), "nachpruefung");
 				fill_deletion_global(array("update_pruefungsnummer", "pruefungstyp"), "pruefungsnummer");
-				fill_deletion_global(array("name", "id", "password", "role"), "users");
+				fill_deletion_global(array("name", "id", "role"), "users");
 				fill_deletion_global(array("update_bereich", "id"), "bereich");
 				fill_deletion_global(array("update_fach", "id"), "pruefungsnummer_fach");
 				fill_deletion_global(array("update_veranstaltungstyp", "id"), "veranstaltungstyp");
@@ -602,16 +616,29 @@ declare(ticks=1);
 					update_page_info(get_post('id'), get_post('info'));
 				}
 
-				if(get_post('neue_rolle') && get_post('page')) {
-					if(get_post('delete')) {
-						delete_role($this_id);
+				$role_action_id = get_post_scalar('id');
+				$role_new_name = get_post_scalar('neue_rolle');
+				if($role_new_name !== null && $role_new_name !== '' && $role_action_id !== null && $role_action_id !== '' && preg_match('/^\d+$/', $role_action_id)) {
+					$role_admin_id = get_role_id('Administrator');
+					$role_actor_is_admin = user_is_admin($GLOBALS['logged_in_user_id'] ?? null);
+					$role_actor_current_id = get_role_id_by_user($GLOBALS['logged_in_user_id'] ?? null);
+					if(!$role_actor_is_admin && ((string)$role_action_id === (string)$role_actor_current_id || ($role_admin_id && (string)$role_action_id === (string)$role_admin_id))) {
+						error('Sie dürfen diese Rolle nicht ändern oder löschen.');
+					} else if(get_post('delete')) {
+						delete_role($role_action_id);
 					} else {
-						update_role($this_id, get_post('neue_rolle'), get_post("beschreibung"));
-						$query = 'DELETE FROM `role_to_page` WHERE `role_id` = '.esc(get_role_id(get_post('neue_rolle')));
-						rquery($query);
-						foreach (get_post('page') as $key => $this_page_id) {
-							if(preg_match('/^\d+$/', $this_page_id)) {
-								assign_page_to_role(get_role_id(get_post('neue_rolle')), $this_page_id);
+						$role_updated = update_role($role_action_id, $role_new_name, get_post_scalar('beschreibung') ?? '');
+						if($role_updated) {
+							$query = 'DELETE FROM `role_to_page` WHERE `role_id` = '.esc($role_action_id);
+							rquery($query);
+							$role_pages = get_post('page');
+							if(!is_array($role_pages)) {
+								$role_pages = ($role_pages !== null && $role_pages !== '') ? array($role_pages) : array();
+							}
+							foreach ($role_pages as $this_page_id) {
+								if(is_scalar($this_page_id) && preg_match('/^\d+$/', (string)$this_page_id)) {
+									assign_page_to_role($role_action_id, $this_page_id);
+								}
 							}
 						}
 					}
@@ -627,7 +654,9 @@ declare(ticks=1);
 				}
 
 				if(get_post('name') && get_post('id') && get_post('role')) {
-					if(get_post('delete')) {
+					if(!check_page_rights(get_page_id_by_filename('accounts.php'), 0)) {
+						right_issue('Sie haben keine Berechtigung, Benutzer zu verwalten.');
+					} else if(get_post('delete')) {
 						delete_user($this_id);
 					} else {
 						$enabled = get_account_enabled_by_id($this_id);
@@ -714,6 +743,9 @@ declare(ticks=1);
 
 
 			if(get_post("customize_value") && get_post("value") && get_post("id")) {
+				if(!check_page_rights(get_page_id_by_filename('anpassen.php'), 0)) {
+					right_issue('Sie haben keine Berechtigung für diese Aktion.');
+				} else {
 				$val = get_post("value");
 
 				eval(check_values(
@@ -729,6 +761,7 @@ declare(ticks=1);
 					success("Einstellung wurde gespeichert");
 				} else {
 					warning("Einstellung konnte nicht gespeichert werden");
+				}
 				}
 			}
 		} else {
@@ -757,22 +790,26 @@ declare(ticks=1);
 			}
 
 			if(get_post("delete_semester_start_ids")) {
-				$semester_choser = "(select id from semester where `default` = '1')";
-
-				if(preg_match("/^\d+$/", get_post("semester_id"))) {
-					$semester_choser = "(" . get_post("semester_id") . ")";
-				}
-
-				$query = "delete from veranstaltung_nach_lv_nr where veranstaltung_id in (select id from veranstaltung where semester_id in $semester_choser)";
-				start_transaction();
-				$result = rquery($query);
-
-				if($result) {
-					success("Die Veranstaltungsnummern wurden für das ausgewählte Semester zurückgesetzt.");
-					commit();
+				if(!check_page_rights(get_page_id_by_filename('institute.php'), 0)) {
+					right_issue('Sie haben keine Berechtigung für diese Aktion.');
 				} else {
-					error("Die Veranstaltungsnummern konnten für das ausgewählte Semester NICHT zurückgesetzt werden. Die Aktion wird rückgängig gemacht.");
-					rollback();
+					$semester_choser = "(select id from semester where `default` = '1')";
+
+					if(preg_match("/^\d+$/", get_post("semester_id"))) {
+						$semester_choser = "(" . get_post("semester_id") . ")";
+					}
+
+					$query = "delete from veranstaltung_nach_lv_nr where veranstaltung_id in (select id from veranstaltung where semester_id in $semester_choser)";
+					start_transaction();
+					$result = rquery($query);
+
+					if($result) {
+						success("Die Veranstaltungsnummern wurden für das ausgewählte Semester zurückgesetzt.");
+						commit();
+					} else {
+						error("Die Veranstaltungsnummern konnten für das ausgewählte Semester NICHT zurückgesetzt werden. Die Aktion wird rückgängig gemacht.");
+						rollback();
+					}
 				}
 			}
 
@@ -937,8 +974,8 @@ declare(ticks=1);
 			}
 
 			if(get_post('change_own_data')) {
-				$new_password = get_post('password');
-				$new_password_repeat = get_post('password_repeat');
+				$new_password = get_post_scalar('password') ?? '';
+				$new_password_repeat = get_post_scalar('password_repeat') ?? '';
 				if($new_password && strlen($new_password) >= 5) {
 					if($new_password == $new_password_repeat) {
 						$barrierefrei = 0;
@@ -1004,14 +1041,22 @@ declare(ticks=1);
 				warning('Benutzer müssen einen Namen, ein Passwort und eine Rolle haben.');
 			}
 
-			if(get_post('neue_rolle') && get_post('page')) {
-				create_role(get_post('neue_rolle'), get_post("beschreibung"));
-				// Alle alten Rollendaten löschen
-				$query = 'DELETE FROM `role_to_page` WHERE `role_id` = '.esc(get_role_id(get_post('neue_rolle')));
-				rquery($query);
-				foreach (get_post('page') as $key => $this_page_id) {
-					if(preg_match('/^\d+$/', $this_page_id)) {
-						assign_page_to_role(get_role_id(get_post('neue_rolle')), $this_page_id);
+			$new_role_name = get_post_scalar('neue_rolle');
+			if($new_role_name !== null && $new_role_name !== '') {
+				$role_preexisting = (get_role_id($new_role_name) !== null);
+				create_role($new_role_name, get_post_scalar('beschreibung') ?? '');
+				$new_role_id = get_role_id($new_role_name);
+				if($new_role_id && !$role_preexisting) {
+					$query = 'DELETE FROM `role_to_page` WHERE `role_id` = '.esc($new_role_id);
+					rquery($query);
+					$role_pages = get_post('page');
+					if(!is_array($role_pages)) {
+						$role_pages = ($role_pages !== null && $role_pages !== '') ? array($role_pages) : array();
+					}
+					foreach ($role_pages as $this_page_id) {
+						if(is_scalar($this_page_id) && preg_match('/^\d+$/', (string)$this_page_id)) {
+							assign_page_to_role($new_role_id, $this_page_id);
+						}
 					}
 				}
 			}
@@ -1171,7 +1216,9 @@ declare(ticks=1);
 			}
 
 			if(get_post('update_setting')) {
-				if(get_post('reset_setting')) {
+				if(!check_page_rights(get_page_id_by_filename('settings.php'), 0)) {
+					right_issue('Sie haben keine Berechtigung für diese Aktion.');
+				} else if(get_post('reset_setting')) {
 					reset_setting(get_post('name'));
 				} else {
 					set_setting(get_post('name'), get_post('value'), get_post("description"));
@@ -2025,52 +2072,56 @@ declare(ticks=1);
 	}
 
 	function check_function_rights ($function, $log = 1) {
-		$role_id = $GLOBALS['user_role_id'];
+		$role_id = $GLOBALS['user_role_id'] ?? null;
 		return check_function_rights_role_id($function, $role_id, $log);
 	}
 
 	function check_function_rights_role_id ($function, $role_id, $log = 1) {
-		return 1;
-		$log = 0;
+		if(!is_scalar($function) || (string)$function === '') {
+			return 0;
+		}
 		if(!$role_id || is_null($role_id)) {
-			$role_id = $GLOBALS['user_role_id'];
+			$role_id = $GLOBALS['user_role_id'] ?? null;
+		}
+		if(!$role_id) {
+			return 0;
+		}
+		$role_name = get_role_name($role_id);
+		if($role_name === 'Administrator') {
+			return 1;
 		}
 
 		$return = 0;
 		if(isset($GLOBALS['logged_in_user_id'])) {
-			$query = 'select id from function_right fr join function_right_to_user_role frur on fr.id = frur.function_right_id where role_id = '.esc($role_id).' and function_name = '.esc($function);
-			$result = rquery($query);
-			
-			$rights_id = null;
-			while ($row = mysqli_fetch_row($result)) {
-				$rights_id = $row[0];
+			$query = 'SELECT 1 FROM `function_right` fr JOIN `function_right_to_user_role` frur ON fr.id = frur.function_right_id WHERE frur.role_id = '.esc($role_id).' AND fr.function_name = '.esc($function).' LIMIT 1';
+			if(get_single_row_from_query($query)) {
+				$return = 1;
 			}
 
-			if(!is_null($rights_id)) {
-				$return = 1;
-			} else {
-				$query = 'select 1 from function_right_to_user_role r join function_right fr on r.function_right_id = fr.id where r.role_id = '.esc($role_id).' and fr.function_name = '.esc($function);
-				$result = rquery($query);
-				$rights_id = null;
-				
-				while ($row = mysqli_fetch_row($result)) {
-					$rights_id = $row[0];
-					if(!is_null($rights_id)) {
-						$return = 1;
+			if(!$return) {
+				$mapped_pages = array();
+				$query = 'SELECT rp.page_id FROM `function_right_to_page` rp JOIN `function_right` fr ON rp.function_right_id = fr.id WHERE fr.function_name = '.esc($function);
+				$result = rquery($query, 0);
+				if($result) {
+					while($row = mysqli_fetch_row($result)) {
+						$mapped_pages[] = $row[0];
 					}
 				}
 
-				// Wenn der User die Seite aufrufen darf, dann darf er auch die Rechte der Funktionen nutzen
-				if(!$return) {
-					$query = 'select 1 from function_right_to_page rp join function_right fr on rp.function_right_id = fr.id where rp.page_id = '.esc(get_get_scalar('page')).' and fr.function_name = '.esc($function);
-					$result = rquery($query);
-					$rights_id = null;
-					
-					while ($row = mysqli_fetch_row($result)) {
-						$rights_id = $row[0];
-						if(!is_null($rights_id)) {
+				if(count($mapped_pages)) {
+					foreach($mapped_pages as $mapped_page_id) {
+						if(check_page_rights_role_id($mapped_page_id, $role_id, 0)) {
 							$return = 1;
+							break;
 						}
+					}
+				} else {
+					$requested_page = get_get_scalar('page');
+					if($requested_page === null || $requested_page === '') {
+						$requested_page = get_post_scalar('page');
+					}
+					if($requested_page !== null && $requested_page !== '' && check_page_rights_role_id($requested_page, $role_id, 0)) {
+						$return = 1;
 					}
 				}
 			}
@@ -2078,12 +2129,9 @@ declare(ticks=1);
 
 		if(!$return) {
 			right_issue("Die Funktion $function darf mit den aktuellen Rechten nicht ausgeführt werden.");
-		}
-
-		if($log) {
-			if(!$return) {
+			if($log && isset($GLOBALS['logged_in_user_id'])) {
 				$query = 'INSERT IGNORE INTO `right_issues` (`user_id`, `function`, `date`) VALUES ('.esc($GLOBALS['logged_in_user_id']).', '.esc($function).', now())';
-				rquery($query);
+				rquery($query, 0);
 				right_issue("Der Vorfall wird gespeichert und der Administrator informiert.");
 			}
 		}
@@ -3503,7 +3551,12 @@ WHERE 1
 
 	function create_role ($name, $beschreibung) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
-		if(!get_single_row_from_query("select count(*) from role where name = ".esc($name)." and beschreibung = ".esc($beschreibung))) {
+		if(!is_scalar($name) || trim((string)$name) === '') {
+			error('Der Rollenname darf nicht leer sein.');
+			return 0;
+		}
+		if(!is_scalar($beschreibung)) { $beschreibung = ''; }
+		if(!get_single_row_from_query("select count(*) from role where name = ".esc($name))) {
 			eval(check_values(
 				[
 					array("table" => "role", "col" => "name", "name" => "Name"),
@@ -3590,26 +3643,60 @@ WHERE 1
 
 	function create_user ($name, $password, $role, $dozent, $institut, $barrierefrei) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
-		$query = 'SELECT `id` FROM `users` WHERE `dozent_id` = '.esc($dozent);
-		$result = rquery($query);
-
-		if(mysqli_num_rows($result)) {
-			warning('Der Dozent hatte bereits einen Account. Der Account wird ohne konkrete Dozentenzuordnung trotzdem erstellt.');
+		if(!is_scalar($password)) { $password = ''; }
+		if(!is_scalar($barrierefrei)) { $barrierefrei = 0; }
+		if(!is_scalar($name) || trim((string)$name) === '') {
+			error('Der Benutzername darf nicht leer sein.');
+			return 0;
+		}
+		if(!is_scalar($role) || !preg_match('/^\d+$/', (string)$role) || !get_single_row_from_query('SELECT `id` FROM `role` WHERE `id` = '.esc($role))) {
+			error('Die ausgewählte Rolle existiert nicht.');
+			return 0;
+		}
+		$admin_role_id = get_role_id('Administrator');
+		if($admin_role_id && (string)$role === (string)$admin_role_id && !user_is_admin($GLOBALS['logged_in_user_id'] ?? null)) {
+			error('Nur Administratoren dürfen Benutzer mit der Administrator-Rolle anlegen.');
+			return 0;
+		}
+		if(get_single_row_from_query('SELECT COUNT(*) FROM `users` WHERE `username` = '.esc($name))) {
+			warning('Der Benutzername existiert bereits und wird nicht erneut angelegt.');
+			return 0;
+		}
+		if($dozent !== null && $dozent !== '' && (!is_scalar($dozent) || !preg_match('/^\d+$/', (string)$dozent) || !get_single_row_from_query('SELECT `id` FROM `dozent` WHERE `id` = '.esc($dozent)))) {
+			warning('Der ausgewählte Dozent existiert nicht. Der Account wird ohne Dozentenzuordnung angelegt.');
 			$dozent = null;
+		}
+		if($institut !== null && $institut !== '' && (!is_scalar($institut) || !preg_match('/^\d+$/', (string)$institut) || !get_single_row_from_query('SELECT `id` FROM `institut` WHERE `id` = '.esc($institut)))) {
+			error('Das ausgewählte Institut existiert nicht.');
+			return 0;
+		}
+		if($dozent !== null && $dozent !== '') {
+			$query = 'SELECT `id` FROM `users` WHERE `dozent_id` = '.esc($dozent);
+			$result = rquery($query);
+
+			if(mysqli_num_rows($result)) {
+				warning('Der Dozent hatte bereits einen Account. Der Account wird ohne konkrete Dozentenzuordnung trotzdem erstellt.');
+				$dozent = null;
+			}
 		}
 
 		$salt = generate_random_string(100);
-		$query = 'INSERT IGNORE INTO `users` (`username`, `password_sha256`, `dozent_id`, `institut_id`, `salt`, `barrierefrei`) VALUES ('.esc($name).', '.esc(hash('sha256', $password.$salt)).', '.esc($dozent).', '.esc($institut).', '.esc($salt).', '.esc($barrierefrei).')';
-		$result = rquery($query);
+		$query = 'INSERT INTO `users` (`username`, `password_sha256`, `dozent_id`, `institut_id`, `salt`, `barrierefrei`) VALUES ('.esc($name).', '.esc(hash('sha256', $password.$salt)).', '.esc($dozent).', '.esc($institut).', '.esc($salt).', '.esc($barrierefrei).')';
+		$result = rquery($query, 0);
 		if($result) {
 			$id = get_user_id($name);
-			$query = 'INSERT IGNORE INTO `role_to_user` (`role_id`, `user_id`) VALUES ('.esc($role).', '.esc($id).')';
-			$result = rquery($query);
+			if(!$id) {
+				error('Der User konnte nicht eingetragen werden.');
+				return 0;
+			}
+			$query = 'INSERT INTO `role_to_user` (`role_id`, `user_id`) VALUES ('.esc($role).', '.esc($id).')';
+			$result = rquery($query, 0);
 
 			if($result) {
 				success('Der User wurde mit seiner Rolle erfolgreich eingetragen.');
 				return 1;
 			} else {
+				rquery('DELETE FROM `users` WHERE `id` = '.esc($id), 0);
 				error('Der User konnte eingefügt, aber nicht seiner Rolle zugeordnet werden.');
 				return 0;
 			}
@@ -3621,21 +3708,41 @@ WHERE 1
 
 	function create_faq ($frage, $antwort, $wie_oft_gestellt) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
+		if(!is_scalar($frage) || !is_scalar($antwort)) {
+			warning('Frage und Antwort müssen Textwerte sein.');
+			return 0;
+		}
 
-		if(!preg_match("/^\d+$/", $wie_oft_gestellt)) {
+		if(!is_scalar($wie_oft_gestellt) || !preg_match("/^\d+$/", (string)$wie_oft_gestellt)) {
 			$wie_oft_gestellt = 0;
 		}
 
-		eval(check_values(
-			[
-				array("table" => "faq", "col" => "frage", "name" => "Frage"),
-				array("table" => "faq", "col" => "antwort", "name" => "Antwort"),
-				array("table" => "faq", "col" => "wie_oft_gestellt", "name" => "Wie oft gestellt"),
-			]
-		));
+		$lock_key = 'vvz_faq_' . substr(sha1($frage."\0".$antwort), 0, 40);
+		$lock_acquired = get_single_row_from_query('SELECT GET_LOCK('.esc($lock_key).', 10)');
+		if(!$lock_acquired) {
+			warning('Der FAQ-Eintrag konnte nicht gesperrt werden. Bitte erneut versuchen.');
+			return 0;
+		}
 
-		$query = 'INSERT INTO `faq` (`frage`, `antwort`, `wie_oft_gestellt`) VALUES ('.esc($frage).', '.esc($antwort).', '.esc($wie_oft_gestellt).')';
-		return simple_query_success_fail_message($query, 'Der FAQ-Eintrag wurde erfolgreich eingefügt.', 'Der FAQ-Eintrag konnte nicht eingefügt werden.');
+		try {
+			eval(check_values(
+				[
+					array("table" => "faq", "col" => "frage", "name" => "Frage"),
+					array("table" => "faq", "col" => "antwort", "name" => "Antwort"),
+					array("table" => "faq", "col" => "wie_oft_gestellt", "name" => "Wie oft gestellt"),
+				]
+			));
+
+			if(get_single_row_from_query('SELECT COUNT(*) FROM `faq` WHERE `frage` = '.esc($frage).' AND `antwort` = '.esc($antwort))) {
+				warning('Der FAQ-Eintrag existierte bereits und wird nicht erneut angelegt.');
+				return 0;
+			}
+
+			$query = 'INSERT INTO `faq` (`frage`, `antwort`, `wie_oft_gestellt`) VALUES ('.esc($frage).', '.esc($antwort).', '.esc($wie_oft_gestellt).')';
+			return simple_query_success_fail_message($query, 'Der FAQ-Eintrag wurde erfolgreich eingefügt.', 'Der FAQ-Eintrag konnte nicht eingefügt werden.');
+		} finally {
+			rquery('SELECT RELEASE_LOCK('.esc($lock_key).')', 0);
+		}
 	}
 
 	function create_veranstaltung($name, $dozent, $veranstaltungstyp, $institut, $semester, $language, $related_veranstaltung, $praesenztyp) {
@@ -3710,8 +3817,28 @@ WHERE 1
 
 	function create_gebaeude ($name, $abkuerzung) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
-		if($abkuerzung && $name) {
-			if(!get_single_row_from_query("select count(*) from gebaeude where name = ".esc($name)." and abkuerzung = ".esc($abkuerzung))) {
+		if(!is_scalar($name) || !is_scalar($abkuerzung) || trim((string)$name) === '' || trim((string)$abkuerzung) === '') {
+			warning('Für Gebäude muss sowohl ein Name als auch eine Abkürzung eingetragen werden.');
+			return 0;
+		}
+		if(preg_match('/[\x00-\x1F\x7F]/', (string)$name) || preg_match('/[\x00-\x1F\x7F]/', (string)$abkuerzung)) {
+			warning('Name und Abkürzung dürfen keine Steuerzeichen enthalten.');
+			return 0;
+		}
+		$name_len = function_exists('mb_strlen') ? mb_strlen((string)$name, 'UTF-8') : strlen((string)$name);
+		$abk_len = function_exists('mb_strlen') ? mb_strlen((string)$abkuerzung, 'UTF-8') : strlen((string)$abkuerzung);
+		if($name_len > 100 || $abk_len > 10) {
+			warning('Der Gebäudename darf höchstens 100 und die Abkürzung höchstens 10 Zeichen lang sein.');
+			return 0;
+		}
+		$lock_key = 'vvz_gebaeude_' . substr(sha1($name."\0".$abkuerzung), 0, 40);
+		$lock_acquired = get_single_row_from_query('SELECT GET_LOCK('.esc($lock_key).', 10)');
+		if(!$lock_acquired) {
+			warning('Das Gebäude konnte nicht gesperrt werden. Bitte erneut versuchen.');
+			return 0;
+		}
+		try {
+			if(!get_single_row_from_query("select count(*) from gebaeude where name = ".esc($name)." or abkuerzung = ".esc($abkuerzung))) {
 				eval(check_values(
 					[
 						array("table" => "gebaeude", "col" => "name", "name" => "Name"),
@@ -3723,9 +3850,10 @@ WHERE 1
 				return simple_query_success_fail_message($query, 'Das Gebäude wurde erfolgreich eingetragen.', 'Das Gebäude konnte nicht eingetragen werden.');
 			} else {
 				warning("Das Gebäude ".htmlentities($name ?? "")." existierte bereits und wird nicht neu angelegt");
+				return 0;
 			}
-		} else {
-			warning("Für Gebäude muss sowohl ein Name als auch eine Abkürzung eingetragen werden.");
+		} finally {
+			rquery('SELECT RELEASE_LOCK('.esc($lock_key).')', 0);
 		}
 	}
 
@@ -3954,6 +4082,10 @@ WHERE 1
 
 	function delete_role ($id) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
+		if(!is_scalar($id) || !preg_match('/^\d+$/', (string)$id) || !get_single_row_from_query('SELECT `id` FROM `role` WHERE `id` = '.esc($id))) {
+			error('Die Rolle existiert nicht.');
+			return 0;
+		}
 		$query = 'DELETE FROM `role` WHERE `id` = '.esc($id);
 		return simple_query_success_fail_message($query, 'Die Rolle wurde erfolgreich gelöscht.', 'Die Rolle konnte nicht gelöscht werden.');
 	}
@@ -4034,6 +4166,19 @@ WHERE 1
 
 	function delete_user ($id) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
+		if(!is_scalar($id) || !preg_match('/^\d+$/', (string)$id) || !get_single_row_from_query('SELECT `id` FROM `users` WHERE `id` = '.esc($id))) {
+			error('Der Benutzer existiert nicht.');
+			return 0;
+		}
+		if((string)$id === (string)($GLOBALS['logged_in_user_id'] ?? '')) {
+			error('Sie dürfen Ihren eigenen Account nicht löschen.');
+			return 0;
+		}
+		$admin_role_id = get_role_id('Administrator');
+		if($admin_role_id && (string)get_role_id_by_user($id) === (string)$admin_role_id && !user_is_admin($GLOBALS['logged_in_user_id'] ?? null)) {
+			error('Nur Administratoren dürfen Administrator-Konten löschen.');
+			return 0;
+		}
 		$query = 'DELETE FROM `users` WHERE `id` = '.esc($id);
 		return simple_query_success_fail_message($query, 'Der Benutzer wurde erfolgreich gelöscht.', 'Der Benutzer konnte nicht gelöscht werden.');
 	}
@@ -4183,6 +4328,10 @@ WHERE 1
 
 	function update_own_data ($password) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
+		if(!is_scalar($password)) {
+			error('Das Passwort muss ein Textwert sein.');
+			return 0;
+		}
 		$salt = get_and_create_salt($GLOBALS['logged_in_user_id']);
 		$query = 'UPDATE `users` SET `password_sha256` = '.esc(hash('sha256', $password.$salt)).' WHERE `id` = '.esc($GLOBALS['logged_in_user_id']);
 		return simple_query_success_fail_message($query, 'Ihr Passwort wurde erfolgreich geändert.', null, 'Die Benutzerdaten konnten nicht geändert werden oder es waren keine Änderungen notwendig.');
@@ -4190,6 +4339,58 @@ WHERE 1
 
 	function update_user ($username, $id, $password, $role, $dozent_id, $institut_id, $enable, $barrierefrei, $accepted_public_data) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
+		if(!is_scalar($password)) { $password = ''; }
+		if(!is_scalar($enable)) { $enable = 0; }
+		if(!is_scalar($barrierefrei)) { $barrierefrei = 0; }
+		if(!is_scalar($accepted_public_data)) { $accepted_public_data = 0; }
+		if(!is_scalar($id) || !preg_match('/^\d+$/', (string)$id) || !get_single_row_from_query('SELECT `id` FROM `users` WHERE `id` = '.esc($id))) {
+			error('Der Benutzer existiert nicht.');
+			return;
+		}
+		if(!is_scalar($username) || trim((string)$username) === '') {
+			error('Der Benutzername darf nicht leer sein.');
+			return;
+		}
+		if(get_single_row_from_query('SELECT COUNT(*) FROM `users` WHERE `username` = '.esc($username).' AND `id` <> '.esc($id))) {
+			warning('Der Benutzername ist bereits an einen anderen Benutzer vergeben.');
+			return;
+		}
+		if(!is_scalar($role) || !preg_match('/^\d+$/', (string)$role) || !get_single_row_from_query('SELECT `id` FROM `role` WHERE `id` = '.esc($role))) {
+			error('Die ausgewählte Rolle existiert nicht.');
+			return;
+		}
+		$admin_role_id = get_role_id('Administrator');
+		$actor_is_admin = user_is_admin($GLOBALS['logged_in_user_id'] ?? null);
+		$target_role_id = get_role_id_by_user($id);
+		$current_enabled = get_account_enabled_by_id($id);
+		if(!$actor_is_admin && $admin_role_id && (string)$target_role_id === (string)$admin_role_id) {
+			error('Nur Administratoren dürfen Administrator-Konten bearbeiten.');
+			return;
+		}
+		if(!$actor_is_admin && $admin_role_id && (string)$role === (string)$admin_role_id) {
+			error('Nur Administratoren dürfen die Administrator-Rolle zuweisen.');
+			return;
+		}
+		if((string)$id === (string)($GLOBALS['logged_in_user_id'] ?? '') && (string)$role !== (string)$target_role_id) {
+			error('Sie dürfen Ihre eigene Rolle nicht ändern.');
+			return;
+		}
+		if((string)$id === (string)($GLOBALS['logged_in_user_id'] ?? '') && (string)$enable !== (string)$current_enabled) {
+			error('Sie dürfen Ihren eigenen Account nicht deaktivieren.');
+			return;
+		}
+		if($dozent_id !== null && $dozent_id !== '' && (!is_scalar($dozent_id) || !preg_match('/^\d+$/', (string)$dozent_id) || !get_single_row_from_query('SELECT `id` FROM `dozent` WHERE `id` = '.esc($dozent_id)))) {
+			warning('Der ausgewählte Dozent existiert nicht. Die Dozentenzuordnung wird entfernt.');
+			$dozent_id = null;
+		}
+		if($dozent_id !== null && $dozent_id !== '' && get_single_row_from_query('SELECT COUNT(*) FROM `users` WHERE `dozent_id` = '.esc($dozent_id).' AND `id` <> '.esc($id))) {
+			warning('Der ausgewählte Dozent ist bereits einem anderen Benutzer zugeordnet. Die Dozentenzuordnung wird entfernt.');
+			$dozent_id = null;
+		}
+		if($institut_id !== null && $institut_id !== '' && (!is_scalar($institut_id) || !preg_match('/^\d+$/', (string)$institut_id) || !get_single_row_from_query('SELECT `id` FROM `institut` WHERE `id` = '.esc($institut_id)))) {
+			error('Das ausgewählte Institut existiert nicht.');
+			return;
+		}
 		$salt = get_and_create_salt($id);
 		$enabled = 1;
 		if(!$enable) {
@@ -4226,14 +4427,14 @@ WHERE 1
 			));
 			$query = 'UPDATE `users` SET `username` = '.esc($username).', `dozent_id` = '.esc($dozent_id).', `institut_id` = '.esc($institut_id).', `enabled` = '.esc($enabled).', `barrierefrei` = '.esc($barrierefrei).', `accepted_public_data` = '.esc($accepted_public_data).' WHERE `id` = '.esc($id);
 		}
-		$result = rquery($query);
+		$result = rquery($query, 0);
 		if($result) {
 			$query = 'INSERT INTO `role_to_user` (`role_id`, `user_id`) VALUES ('.esc($role).', '.esc($id).') ON DUPLICATE KEY UPDATE `role_id` = '.esc($role);
-			$result = rquery($query);
+			$result = rquery($query, 0);
 			if($result) {
 				success('Die Benutzerdaten und Rollenzuordnungen wurden erfolgreich geändert.');
 			} else {
-				success('Die Benutzerdaten wurden erfolgreich geändert, aber die Rollenänderung hat nicht geklappt.');
+				error('Die Benutzerdaten wurden erfolgreich geändert, aber die Rollenänderung hat nicht geklappt.');
 			}
 		} else {
 			message('Die Benutzerdaten konnten nicht geändert werden oder es waren keine Änderungen notwendig.');
@@ -5353,6 +5554,18 @@ INSERT INTO
 
 	function update_role ($id, $name, $beschreibung) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
+		if(!is_scalar($id) || !preg_match('/^\d+$/', (string)$id) || !get_single_row_from_query('SELECT `id` FROM `role` WHERE `id` = '.esc($id))) {
+			error('Die Rolle existiert nicht.');
+			return 0;
+		}
+		if(!is_scalar($name) || trim((string)$name) === '') {
+			error('Der Rollenname darf nicht leer sein.');
+			return 0;
+		}
+		if(get_single_row_from_query('SELECT COUNT(*) FROM `role` WHERE `name` = '.esc($name).' AND `id` <> '.esc($id))) {
+			warning('Die Rolle existiert bereits und wird nicht geändert.');
+			return 0;
+		}
 
 		eval(check_values(
 			[
@@ -5746,7 +5959,12 @@ INSERT INTO
 				return 0;
 			}
 		} catch (\Throwable $e) {
-			warning($e);
+			if(is_null($fail) && !is_null($message)) {
+				warning($message);
+			} else {
+				warning($fail ?? 'Die Änderung konnte nicht gespeichert werden.');
+			}
+			return null;
 		}
 	}
 
