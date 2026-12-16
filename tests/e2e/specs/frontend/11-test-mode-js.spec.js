@@ -3,6 +3,8 @@ const { meta, assertNoPhpFailure } = require('../../helpers');
 const FILTER_START = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}`;
 
 test.describe('Test-Modus JS', () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+
 	test('VVZ_E2E API suchen, finden, klicken, füllen und Overlay anzeigen', async ({ page }) => {
 		const resp = await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);

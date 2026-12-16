@@ -89,6 +89,24 @@
 		});
 		return best;
 	}
+
+	function availableControls(limit) {
+		var out = [];
+		var nodes = document.querySelectorAll('input,select,textarea,button,a');
+		for (var i = 0; i < nodes.length && out.length < (limit || 12); i++) {
+			var el = nodes[i];
+			if (!isVisible(el)) continue;
+			var tag = el.tagName.toLowerCase();
+			var name = el.getAttribute('name');
+			var id = el.id;
+			if (!name && !id && tag !== 'button' && tag !== 'a') continue;
+			out.push(tag + (id ? '#' + id : '') + (name ? '[name="' + name + '"]' : ''));
+		}
+		return out.join(', ') || '(keine sichtbaren Felder)';
+	}
+	function notFoundError(method, target) {
+		return new Error('VVZ_E2E.' + method + ': not found: ' + (target && target.tagName ? describe(target) : target) + ' | URL: ' + location.href + ' | Titel: ' + document.title + ' | sichtbare Felder: ' + availableControls(15));
+	}
 	var api = {
 		version: '1.0',
 		actions: state.actions,
@@ -98,7 +116,7 @@
 		isVisible: isVisible,
 		click: function (target) {
 			var el = find.call(api, target);
-			if (!el) throw new Error('VVZ_E2E.click: not found: ' + target);
+			if (!el) throw notFoundError('click', target);
 			overlay(el, 'click');
 			logAction('click', el);
 			el.focus && el.focus();
@@ -107,7 +125,7 @@
 		},
 		clickAt: function (target) {
 			var el = find.call(api, target);
-			if (!el) throw new Error('VVZ_E2E.clickAt: not found: ' + target);
+			if (!el) throw notFoundError('clickAt', target);
 			var r = el.getBoundingClientRect();
 			overlay(el, 'clickAt');
 			logAction('clickAt', el);
@@ -117,7 +135,7 @@
 		},
 		fill: function (target, value) {
 			var el = find.call(api, target);
-			if (!el) throw new Error('VVZ_E2E.fill: not found: ' + target);
+			if (!el) throw notFoundError('fill', target);
 			overlay(el, 'fill');
 			el.focus && el.focus();
 			if (el.tagName === 'SELECT') {
@@ -132,7 +150,7 @@
 		},
 		select: function (target, value) {
 			var el = find.call(api, target);
-			if (!el) throw new Error('VVZ_E2E.select: not found: ' + target);
+			if (!el) throw notFoundError('select', target);
 			overlay(el, 'select');
 			el.focus && el.focus();
 			if (value !== undefined && value !== null) {
@@ -147,7 +165,7 @@
 		},
 		check: function (target, checked) {
 			var el = find.call(api, target);
-			if (!el) throw new Error('VVZ_E2E.check: not found: ' + target);
+			if (!el) throw notFoundError('check', target);
 			overlay(el, 'check');
 			el.focus && el.focus();
 			if (!!el.checked !== !!checked) el.click();
@@ -156,7 +174,7 @@
 		},
 		search: function (text) {
 			var input = document.querySelector('#filter_vltitel, input[name="vltitel"], input[type="search"], input[name="term"]');
-			if (!input) throw new Error('VVZ_E2E.search: no search input found');
+			if (!input) throw notFoundError('search', '#filter_vltitel/input[name=vltitel]/input[type=search]/input[name=term]');
 			return api.fill(input, text);
 		},
 		exerciseControls: async function (options) {

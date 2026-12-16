@@ -6,6 +6,7 @@ const { execFileSync } = require('child_process');
 function attachConsole(page, testInfo) {
 	const label = testInfo ? testInfo.title : 'setup';
 	if (!page.__vvzE2EErrors) page.__vvzE2EErrors = [];
+	if (!page.__vvzE2ERequestFailures) page.__vvzE2ERequestFailures = [];
 	const fail = (kind, text) => {
 		const msg = `[browser ${kind}][${label}] ${text}`;
 		console.log(msg);
@@ -25,7 +26,10 @@ function attachConsole(page, testInfo) {
 		}
 	});
 	page.on('pageerror', (err) => fail('ERROR', err && err.stack ? err.stack : String(err)));
-	page.on('requestfailed', (req) => fail('REQUESTFAILED', `${req.method()} ${req.url()} ${req.failure() ? req.failure().errorText : ''}`));
+	page.on('requestfailed', (req) => {
+		page.__vvzE2ERequestFailures.push(`${req.method()} ${req.url()} ${req.failure() ? req.failure().errorText : ''}`);
+		fail('REQUESTFAILED', `${req.method()} ${req.url()} ${req.failure() ? req.failure().errorText : ''}`);
+	});
 }
 
 function assertNoUnexpectedErrors(page) {
@@ -88,14 +92,30 @@ async function annotateFailureScreenshot(page, testInfo) {
 			};
 			const candidates = Array.from(document.querySelectorAll('.square, .toast-error, .toast-warning, .password_change_warning, .error_text, .warning_text, .error, .warning, pre, [class*="error"], [class*="warning"]')).filter(meaningful);
 			target = candidates.find((el) => errRx.test((el.innerText || el.textContent || '').trim()));
-			if (!target && candidates.length) target = candidates[0];
 			if (!target && errorText) {
-				const nodes = Array.from(document.querySelectorAll('h1,h2,h3,p,pre,li,td,div')).filter(meaningful);
-				target = nodes.find((el) => errRx.test((el.innerText || '').trim()) && el.getBoundingClientRect().height < window.innerHeight * 0.8);
+				const selectorPatterns = [
+					/not found:\s*([^\s|]+)/i,
+					/locator\(["'`]([^"'`]+)["'`]\)/i,
+					/waiting for selector\s+["'`]([^"'`]+)["'`]/i,
+					/querySelector(?:All)?\(["'`]([^"'`]+)["'`]\)/i
+				];
+				for (const rx of selectorPatterns) {
+					const m = String(errorText).match(rx);
+					if (!m) continue;
+					try {
+						const el = document.querySelector(m[1]);
+						if (el && meaningful(el)) { target = el; break; }
+					} catch (e) {}
+				}
+				if (!target) {
+					const nodes = Array.from(document.querySelectorAll('h1,h2,h3,p,pre,li,td,div')).filter(meaningful);
+					target = nodes.find((el) => errRx.test((el.innerText || '').trim()) && el.getBoundingClientRect().height < window.innerHeight * 0.8);
+				}
 			}
 			if (!target) {
 				const active = document.activeElement;
-				if (active && active !== document.body && active !== document.documentElement && visible(active)) target = active;
+				const activeTag = active && active.tagName ? active.tagName.toLowerCase() : '';
+				if (active && ['input', 'select', 'textarea', 'button', 'a'].includes(activeTag) && visible(active)) target = active;
 			}
 			if (!target) return;
 			const rect = target.getBoundingClientRect();
@@ -182,6 +202,99 @@ async function saveFailureArtifacts(page, testInfo, label) {
 			syntheticErrorPage = true;
 		} catch (e) {}
 	}
+	const errorText = testInfo && Array.isArray(testInfo.errors) ? testInfo.errors.map((e) => e && (e.message || String(e))).join('\n') : '';
+	const firstErrorLine = errorText.split('\n').map((l) => l.trim()).filter(Boolean)[0] || '';
+	const phpErrors = body.split(/\r?\n/).map((l) => l.trim()).filter((l) => /Fatal error|Parse error|Warning:|Notice:|Deprecated:|Uncaught (TypeError|Error)|mysqli_sql_exception|Undefined (array key|variable|property|index)|SQL syntax|Stack trace:/i.test(l)).slice(0, 10);
+	const consoleErrors = Array.isArray(page.__vvzE2EErrors) ? page.__vvzE2EErrors.slice(-20) : [];
+	const requestFailures = Array.isArray(page.__vvzE2ERequestFailures) ? page.__vvzE2ERequestFailures.slice(-20) : [];
+	let selectorInfo = null;
+	const selMatch = errorText.match(/not found:\s*([^\s|]+)/i) || errorText.match(/locator\(["'`]([^"'`]+)["'`]\)/i) || errorText.match(/waiting for selector\s+["'`]([^"'`]+)["'`]/i);
+	if (selMatch) {
+		try {
+			selectorInfo = await page.evaluate((selector) => {
+				const visible = (el) => {
+					if (!el || !el.getBoundingClientRect) return false;
+					const r = el.getBoundingClientRect();
+					const cs = getComputedStyle(el);
+					return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0;
+				};
+				let all = [];
+				let qerr = '';
+				try { all = Array.from(document.querySelectorAll(selector)); } catch (e) { qerr = String(e && e.message ? e.message : e); }
+				const similar = [];
+				const tokens = selector.replace(/^[#.]/, '').replace(/\[.*$/, '').split(/[^A-Za-z0-9_]+/).filter((x) => x.length > 2);
+				for (const el of document.querySelectorAll('input,select,textarea,button,a')) {
+					if (!visible(el)) continue;
+					const id = el.id || '';
+					const name = el.getAttribute('name') || '';
+					const text = (el.innerText || el.value || '').trim().slice(0, 40);
+					const hay = (id + ' ' + name + ' ' + text).toLowerCase();
+					if (!tokens.length || tokens.some((t) => hay.includes(t.toLowerCase()))) {
+						similar.push((el.tagName || '').toLowerCase() + (id ? '#' + id : '') + (name ? '[name="' + name + '"]' : '') + (text ? ' "' + text + '"' : ''));
+					}
+					if (similar.length >= 12) break;
+				}
+				return {
+					selector,
+					queryError: qerr,
+					count: all.length,
+					visibleCount: all.filter(visible).length,
+					exists: all.length > 0,
+					visible: all.some(visible),
+					similar
+				};
+			}, selMatch[1]);
+		} catch (e) {}
+	}
+	let visibleControls = [];
+	try {
+		visibleControls = await page.evaluate(() => {
+			const out = [];
+			for (const el of document.querySelectorAll('input,select,textarea,button,a')) {
+				const r = el.getBoundingClientRect();
+				const cs = getComputedStyle(el);
+				if (r.width <= 0 || r.height <= 0 || cs.display === 'none' || cs.visibility === 'hidden') continue;
+				const tag = (el.tagName || '').toLowerCase();
+				const id = el.id ? '#' + el.id : '';
+				const name = el.getAttribute('name') ? '[name="' + el.getAttribute('name') + '"]' : '';
+				const text = (el.innerText || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 50);
+				if (!id && !name && tag !== 'button' && tag !== 'a') continue;
+				out.push(tag + id + name + (text ? ' "' + text + '"' : ''));
+				if (out.length >= 30) break;
+			}
+			return out;
+		});
+	} catch (e) {}
+	const hints = [];
+	if (selectorInfo) {
+		if (!selectorInfo.exists) {
+			hints.push(`Element ${selectorInfo.selector} existiert auf dieser Seite nicht. Vermutlich falsche URL/Ansicht oder fehlender Parameter (z. B. Filteransicht statt Studiengangsübersicht).`);
+		} else if (!selectorInfo.visible) {
+			hints.push(`Element ${selectorInfo.selector} existiert (${selectorInfo.count}x), ist aber unsichtbar/ausgeblendet (z. B. Filter muss über #filter_toggle geöffnet werden).`);
+		} else {
+			hints.push(`Element ${selectorInfo.selector} ist sichtbar, aber die Aktion/Assertion ist fehlgeschlagen; siehe Fehler oben und DOM-Zustand.`);
+		}
+		if (selectorInfo.similar && selectorInfo.similar.length) hints.push('Ähnliche sichtbare Felder: ' + selectorInfo.similar.join(', '));
+	}
+	if (/Execution context was destroyed/i.test(errorText)) {
+		hints.push('Während page.evaluate wurde navigiert (z. B. Auto-Submit/onchange). Navigation abwarten oder Control überspringen.');
+	}
+	if (/Deprecated:|Warning:|Notice:|Fatal error/i.test(errorText)) {
+		hints.push('PHP-Meldung in der Seite: genannte Datei/Zeile in phpErrors prüfen; Eingabetyp (z. B. null/array) absichern.');
+	}
+	if (alerts && alerts.length) hints.push('GUI-Alerts vorhanden: ' + alerts.map((a) => `[${a.kind}] ${a.text}`).join(' | '));
+	if (consoleErrors.length) hints.push('Browser-Fehler: ' + consoleErrors.slice(-5).join(' || '));
+	if (requestFailures.length) hints.push('Fehlgeschlagene Requests: ' + requestFailures.slice(-5).join(' || '));
+	if (actions && actions.length) hints.push('Letzte E2E-Aktionen: ' + actions.slice(-5).map((a) => `${a.type}:${a.target}${a.detail ? '=' + a.detail : ''}`).join(' | '));
+	const contextLines = [];
+	contextLines.push(`Fehler: ${firstErrorLine || (label || 'unbekannter Fehler')}`);
+	contextLines.push(`Seite: ${url || '(keine URL)'} — ${title || '(kein Titel)'}`);
+	if (selectorInfo) contextLines.push(`Gesuchtes Element: ${selectorInfo.selector} (count=${selectorInfo.count}, visible=${selectorInfo.visibleCount})`);
+	if (phpErrors.length) contextLines.push(`PHP-Meldungen: ${phpErrors.slice(0, 3).join(' | ')}`);
+	for (const h of hints) contextLines.push(`Hinweis: ${h}`);
+	contextLines.push(`Details: ${metaPath} (diagnosis + bodyText + HTML-Snapshot)`);
+	console.log('[failure-context]\n' + contextLines.join('\n'));
+
 	await annotateFailureScreenshot(page, testInfo);
 	try {
 		await page.screenshot({ path: pngPath, fullPage: true, timeout: 15000, animations: 'disabled' });
@@ -214,6 +327,15 @@ async function saveFailureArtifacts(page, testInfo, label) {
 		errors: testInfo && Array.isArray(testInfo.errors) ? testInfo.errors.map((e) => e && (e.message || String(e))) : [],
 		alerts,
 		actions,
+		diagnosis: {
+			firstErrorLine,
+			phpErrors,
+			consoleErrors,
+			requestFailures,
+			selectorInfo,
+			visibleControls,
+			hints
+		},
 		bodyText: body.slice(0, 8000),
 		screenshot: pngPath,
 		syntheticErrorPage,
