@@ -6381,7 +6381,7 @@ INSERT INTO
 
 		$got_veranstaltungen = array();
 
-		if(preg_match('/^\d+$/',$semester)) {
+		if($semester !== null && preg_match('/^\d+$/', (string)$semester)) {
 			$query .= ' AND `semester_id` = '.esc($semester);
 		}
 
