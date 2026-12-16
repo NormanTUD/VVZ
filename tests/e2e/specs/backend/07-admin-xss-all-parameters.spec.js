@@ -98,8 +98,12 @@ test.describe('Sicherheit: XSS/SQLi über Admin-Parameter und gespeicherte Inhal
 			expect(resp.status()).toBeLessThan(500);
 			const body = await resp.text();
 			expect(body).not.toMatch(/Fatal error|Warning:|Undefined array|mysqli_sql_exception/i);
-			expect(body).not.toContain('<script>window.__xss');
-			expect(body).not.toContain('<img src=x');
+			let parsed;
+			try { parsed = JSON.parse(body); } catch (e) { throw new Error(`search.php liefert kein gültiges JSON für ${payload}: ${body.slice(0, 400)}`); }
+			expect(Array.isArray(parsed)).toBe(true);
+			for (const item of parsed) {
+				expect(String(item.label || ''), 'Search-Label enthält unescaped HTML').not.toMatch(/<script|onerror=|onload=|srcdoc=/i);
+			}
 			for (const path of [`startseite?search=${encodeURIComponent(payload)}`, `startseite?vltitel=${encodeURIComponent(payload)}`]) {
 				const r = await page.goto(path, { waitUntil: 'domcontentloaded' });
 				await assertNoPhpFailure(page, r);
