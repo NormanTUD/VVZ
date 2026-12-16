@@ -12,11 +12,16 @@ function attachConsole(page, testInfo) {
 		page.__vvzE2EErrors.push(msg);
 	};
 	page.on('console', (msg) => {
+		const type = msg.type();
 		const loc = msg.location ? ` @ ${msg.location().url || ''}:${msg.location().lineNumber || 0}` : '';
-		const line = `[browser][${label}][${msg.type()}] ${msg.text()}${loc}`;
-		console.log(line);
-		if (msg.type() === 'warning' || msg.type() === 'error') {
-			fail(msg.type().toUpperCase(), `${msg.text()}${loc}`);
+		const line = `[browser][${label}][${type}] ${msg.text()}${loc}`;
+		const isProblem = type === 'warning' || type === 'error';
+		const verboseRequested = process.env.E2E_VERBOSE_CONSOLE === '1';
+		// Browser info/verbose/log messages are only printed on explicit request;
+		// warnings/errors are always shown and handled as test failures.
+		if (isProblem || verboseRequested) console.log(line);
+		if (isProblem) {
+			fail(type.toUpperCase(), `${msg.text()}${loc}`);
 		}
 	});
 	page.on('pageerror', (err) => fail('ERROR', err && err.stack ? err.stack : String(err)));

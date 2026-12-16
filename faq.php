@@ -35,7 +35,7 @@
 		foreach ($faq as $row) {
 ?>
 			<h3 name="frage_<?php print $counter; ?>"><?php print htmlentities($row[0]); ?></h3>
-			<p><?php print $row[1]; ?> </p>
+			<p><?php print nl2br(htmlentities((string)($row[1] ?? ''), ENT_QUOTES, 'UTF-8')); ?> </p>
 <?php
 			$counter++;
 		}
