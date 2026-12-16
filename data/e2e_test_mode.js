@@ -30,6 +30,7 @@
 		ensureStyle();
 		var entry = { type: type, target: describe(target), detail: detail || '', path: location.pathname + location.search, time: Date.now() };
 		state.actions.push(entry);
+		try { console.info('[VVZ_E2E] ' + type + ': ' + entry.target + (detail ? ' => ' + detail : '')); } catch (e) {}
 		var log = document.getElementById('vvz-e2e-activity');
 		if (log) {
 			var line = document.createElement('div');

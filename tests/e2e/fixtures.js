@@ -2,7 +2,20 @@ const base = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 
+function attachConsole(page, testInfo) {
+	page.on('console', (msg) => {
+		const loc = msg.location ? ` @ ${msg.location().url || ''}:${msg.location().lineNumber || 0}` : '';
+		console.log(`[browser console][${testInfo ? testInfo.title : 'setup'}][${msg.type()}] ${msg.text()}${loc}`);
+	});
+	page.on('pageerror', (err) => console.log(`[browser pageerror][${testInfo ? testInfo.title : 'setup'}] ${err && err.stack ? err.stack : err}`));
+	page.on('requestfailed', (req) => console.log(`[browser requestfailed][${testInfo ? testInfo.title : 'setup'}] ${req.url()} ${req.failure() ? req.failure().errorText : ''}`));
+}
+
 const test = base.test.extend({
+	_browserConsole: [async ({ page }, use, testInfo) => {
+		attachConsole(page, testInfo);
+		await use();
+	}, { auto: true }],
 	_jsCoverage: [async ({ page }, use, testInfo) => {
 		const enabled = process.env.E2E_JS_COVERAGE !== '0';
 		if (enabled) {
@@ -27,4 +40,4 @@ const test = base.test.extend({
 	}, { auto: true }]
 });
 
-module.exports = { test, expect: base.expect };
+module.exports = { test, expect: base.expect, attachConsole };

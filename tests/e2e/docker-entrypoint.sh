@@ -1,6 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 
+cleanup() {
+	trap - INT TERM
+	echo "E2E abgebrochen, beende Container-Prozesse..."
+	kill 0 2>/dev/null || true
+	exit 130
+}
+trap cleanup INT TERM
+
 mkdir -p /run/mysqld /var/www/html/e2e-artifacts/php-coverage /var/www/html/e2e-artifacts/js-coverage
 chown -R mysql:mysql /run/mysqld /var/lib/mysql
 if [ ! -d /var/lib/mysql/mysql ]; then
@@ -44,15 +52,45 @@ chmod -R a+rwX /var/www/html/e2e-artifacts /var/www/html/tests/e2e/generated
 if [ "${E2E_HEADED:-0}" = "1" ]; then
 	export DISPLAY=:99
 	Xvfb :99 -screen 0 1600x1100x24 -ac >/tmp/xvfb.log 2>&1 &
-	sleep 1
-	x11vnc -display :99 -forever -shared -nopw -listen 127.0.0.1 -rfbport 5900 >/tmp/x11vnc.log 2>&1 &
-	websockify --web /usr/share/novnc 0.0.0.0:6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
-	echo "Headed browser view: http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=1&resize=scale"
-	for i in $(seq 1 20); do
-		if curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1; then break; fi
-		sleep 0.5
+	XVFB_PID=$!
+	for i in $(seq 1 30); do
+		if [ -S /tmp/.X11-unix/X99 ]; then break; fi
+		sleep 0.2
 	done
-	sleep 2
+	sleep 0.5
+	DISPLAY=:99 openbox >/tmp/openbox.log 2>&1 &
+	x11vnc -display :99 -forever -shared -nopw -listen 127.0.0.1 -rfbport 5900 >/tmp/x11vnc.log 2>&1 &
+	X11VNC_PID=$!
+	VNC_WEB=""
+	for cand in /usr/share/novnc /usr/share/novnc-pve /usr/share/javascript/novnc; do
+		if [ -f "$cand/vnc.html" ]; then VNC_WEB="$cand"; break; fi
+	done
+	if [ -z "$VNC_WEB" ]; then
+		VNC_WEB="$(find /usr/share -maxdepth 4 -type f -name vnc.html 2>/dev/null | head -1 | xargs -r dirname)"
+	fi
+	if [ -z "$VNC_WEB" ]; then
+		echo "WARN: noVNC Web-Root nicht gefunden"
+		VNC_WEB=/usr/share/novnc
+	fi
+	websockify --web "$VNC_WEB" 0.0.0.0:6080 127.0.0.1:5900 >/tmp/websockify.log 2>&1 &
+	WEBSOCKIFY_PID=$!
+	VNC_URL="http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=true&resize=scale"
+	echo "Headed browser view: $VNC_URL (webroot $VNC_WEB)"
+	for i in $(seq 1 30); do
+		if curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1; then break; fi
+		sleep 0.3
+	done
+	for i in $(seq 1 30); do
+		if (exec 3<>/dev/tcp/127.0.0.1/5900) 2>/dev/null; then exec 3>&- 3<&-; break; fi
+		sleep 0.3
+	done
+	if ! curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1; then
+		echo "WARN: noVNC antwortet nicht"; tail -20 /tmp/websockify.log /tmp/x11vnc.log /tmp/xvfb.log 2>/dev/null || true
+	fi
+	kill -0 "$XVFB_PID" 2>/dev/null || { echo "WARN: Xvfb beendet"; tail -20 /tmp/xvfb.log 2>/dev/null || true; }
+	kill -0 "$X11VNC_PID" 2>/dev/null || { echo "WARN: x11vnc beendet"; tail -20 /tmp/x11vnc.log 2>/dev/null || true; }
+	kill -0 "$WEBSOCKIFY_PID" 2>/dev/null || { echo "WARN: websockify beendet"; tail -20 /tmp/websockify.log 2>/dev/null || true; }
+	sleep 1
 fi
 
 apache2-foreground >/tmp/apache.log 2>&1 &
@@ -97,7 +135,7 @@ fi
 if [ "${E2E_HEADED:-0}" = "1" ]; then
 	HOLD="${E2E_HOLD_SECONDS:-30}"
 	if [ "$HOLD" != "0" ]; then
-		echo "Headed browser bleibt noch ${HOLD}s unter http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=1&resize=scale sichtbar..."
+		echo "Headed browser bleibt noch ${HOLD}s unter http://localhost:${E2E_HOST_VNC_PORT:-6080}/vnc.html?autoconnect=true&resize=scale sichtbar..."
 		sleep "$HOLD"
 	fi
 fi

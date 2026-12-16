@@ -2,14 +2,16 @@ const { chromium } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 const { meta, login } = require('./helpers');
+const { attachConsole } = require('./fixtures');
 
 module.exports = async function globalSetup() {
 	const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/';
 	const headed = process.env.E2E_HEADED === '1';
-	const slowMo = Number(process.env.E2E_SLOW_MO || (headed ? 250 : 0));
-	const browser = await chromium.launch({ headless: !headed, slowMo });
+	const slowMo = Number(process.env.E2E_SLOW_MO || (headed ? 300 : 0));
+	const browser = await chromium.launch({ headless: !headed, slowMo, args: headed ? ['--window-position=0,0', '--window-size=1440,1000', '--start-maximized', '--ozone-platform=x11', '--disable-gpu'] : [] });
 	const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 1000 } });
 	const page = await context.newPage();
+	attachConsole(page, null);
 	await login(page);
 	const loggedIn = await page.locator('a[href="logout.php"]').count();
 	if (!loggedIn) {

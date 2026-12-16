@@ -21,7 +21,10 @@ if [ "${E2E_SKIP_BUILD:-0}" != "1" ]; then
 	docker build "${BUILD_ARGS[@]}" -t vvz-e2e -f "$ROOT/tests/e2e/Dockerfile" "$ROOT"
 fi
 
-RUN_ARGS=(--rm -v "$OUT:/out")
+RUN_ARGS=(--rm --init -v "$OUT:/out")
+if [ -t 0 ] && [ -t 1 ]; then
+	RUN_ARGS+=(-it)
+fi
 if [ "$HEADED" = "1" ]; then
 	VNC_PORT="${E2E_VNC_PORT:-6080}"
 	RUN_ARGS+=(-e E2E_HEADED=1 -e "E2E_HOST_VNC_PORT=${VNC_PORT}" -e "E2E_HOLD_SECONDS=${E2E_HOLD_SECONDS:-30}" -p "${VNC_PORT}:6080")
