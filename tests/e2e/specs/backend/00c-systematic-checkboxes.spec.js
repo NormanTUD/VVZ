@@ -91,7 +91,7 @@ test.describe('Checkboxen systematisch: markieren/unmarkieren, speichern, neu la
 					const diag = await collectPageDiagnostics(page, `Checkbox-Reload-Prüfung ${entry.file} Formular ${f.idx}`);
 					throw new Error(`Checkbox-Zustand nach Speichern+Reload falsch auf ${entry.file} (Formular ${f.idx})\nErwartet: ${JSON.stringify(expected)}\nTatsächlich: ${JSON.stringify(actualMap)}\nAbweichungen: ${JSON.stringify(wrong, null, 2)}\nFormularzustand: ${JSON.stringify(after, null, 2)}\n${diag}`);
 				}
-				console.log(`[checkbox][${entry.file}] ${plans.map((p) => p.key.split('\u0000').slice(0, 2).join('/') + '=' + (p.checked ? 'an' : 'aus')).join(', ')} -> gespeichert + Reload exakt OK`);
+				if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[checkbox][${entry.file}] ${plans.map((p) => p.key.split('\u0000').slice(0, 2).join('/') + '=' + (p.checked ? 'an' : 'aus')).join(', ')} -> gespeichert + Reload exakt OK`);
 			}
 		});
 	}

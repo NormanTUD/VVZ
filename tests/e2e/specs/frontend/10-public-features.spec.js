@@ -1,5 +1,6 @@
 const { test, expect } = require('../../fixtures');
 const { meta, assertNoPhpFailure, handlePrivacy, login } = require('../../helpers');
+const FILTER_START = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}`;
 
 test.describe('Öffentlich ohne Login', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
@@ -32,7 +33,7 @@ test.describe('Öffentlich ohne Login', () => {
 
 	test('Startseite: Suche, Filter und Teilen/QR', async ({ page, context }) => {
 		await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
-		const resp = await page.goto('startseite', { waitUntil: 'domcontentloaded' });
+		const resp = await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		const search = page.locator('#filter_vltitel');
 		await expect(search).toBeVisible();

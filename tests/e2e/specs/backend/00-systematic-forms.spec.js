@@ -138,7 +138,7 @@ for (const [cfgIndex, cfg] of configs.entries()) {
 			const missingText = await submitCreate(page, form, oneMissing, { allowAlerts: true });
 			expect(missingText, `SQL-Fehler bei leerem Feld ${cfg.file}.${f.name}`).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL|Duplicate entry/i);
 			if (!/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht|keine ganze Zahl|ungültig|ungueltig|nicht erlaubt/i.test(missingText)) {
-				console.log(`[systematic][${cfg.file}] ${f.name}: leeres Feld wird ohne Meldung ignoriert (kein Datenbank-/PHP-Fehler)`);
+				if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[systematic][${cfg.file}] ${f.name}: leeres Feld wird ohne Meldung ignoriert (kein Datenbank-/PHP-Fehler)`);
 			}
 			await dbQuery('SHOW TABLES LIKE "users"');
 
@@ -150,7 +150,7 @@ for (const [cfgIndex, cfg] of configs.entries()) {
 			const usersTables = await dbQuery('SHOW TABLES LIKE "users"');
 			expect(usersTables.length).toBeGreaterThan(0);
 			expect(injectText, `SQLi-Prüfung ohne erwartete Reaktion: ${cfg.file} Feld ${f.name} Wert ${JSON.stringify(inject[f.name])}\n${await collectPageDiagnostics(page, 'sqli ' + cfg.file + ' ' + f.name)}`).toMatch(/erfolgreich|existierte|muss|darf nicht|konnte nicht|Fehler|warning|error|nicht|keine ganze Zahl|ungültig|ungueltig|nicht erlaubt/i);
-			console.log(`[systematic][${cfg.file}] ${f.name} (${f.tag}/${f.type}) leer+SQLi getestet`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[systematic][${cfg.file}] ${f.name} (${f.tag}/${f.type}) leer+SQLi getestet`);
 		}
 
 		await gotoAdminPage(page, cfg.file);

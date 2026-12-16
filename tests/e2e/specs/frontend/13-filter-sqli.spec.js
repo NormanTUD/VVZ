@@ -28,7 +28,7 @@ test.describe('Öffentliche Filter: SQLi-Varianten, XSS, kaputte Werte', () => {
 			const base = SQLI_PAYLOADS[i % SQLI_PAYLOADS.length].value;
 			const payload = `${base} <script>window.__xss=1</script>`;
 			await checkFilter(page, key, payload, `${key} (${SQLI_PAYLOADS[i % SQLI_PAYLOADS.length].name})`);
-			console.log(`[filter-sqli] ${key} mit ${SQLI_PAYLOADS[i % SQLI_PAYLOADS.length].name} sicher verarbeitet`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[filter-sqli] ${key} mit ${SQLI_PAYLOADS[i % SQLI_PAYLOADS.length].name} sicher verarbeitet`);
 		}
 	});
 
@@ -37,7 +37,7 @@ test.describe('Öffentliche Filter: SQLi-Varianten, XSS, kaputte Werte', () => {
 		for (const key of ['vltitel', 'studiengang']) {
 			for (const p of SQLI_PAYLOADS) {
 				await checkFilter(page, key, p.value, `${key} (${p.name})`);
-				console.log(`[filter-sqli] ${key} mit ${p.name} sicher verarbeitet`);
+				if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[filter-sqli] ${key} mit ${p.name} sicher verarbeitet`);
 			}
 		}
 	});

@@ -39,7 +39,7 @@ test.describe('Random-Bits-Fuzzing: Formulare und APIs', () => {
 		test.setTimeout(240000);
 		const name = randBytes(30);
 		const abk = randBytes(4);
-		console.log(`[random-bits][gebaeude] name_len=${name.buf.length} name_hex=${name.hex} name_b64=${name.base64} abk_hex=${abk.hex}`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[random-bits][gebaeude] name_len=${name.buf.length} name_hex=${name.hex} name_b64=${name.base64} abk_hex=${abk.hex}`);
 		await submitCreate(page, 'gebaeude.php', 'create_gebaeude', {
 			new_gebaeude_name: name.str,
 			new_abkuerzung: abk.str
@@ -49,7 +49,7 @@ test.describe('Random-Bits-Fuzzing: Formulare und APIs', () => {
 
 		const frage = randBytes(20);
 		const antwort = randBytes(80);
-		console.log(`[random-bits][faq] frage_hex=${frage.hex} antwort_hex=${antwort.hex} antwort_sha256=${crypto.createHash('sha256').update(antwort.buf).digest('hex')}`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[random-bits][faq] frage_hex=${frage.hex} antwort_hex=${antwort.hex} antwort_sha256=${crypto.createHash('sha256').update(antwort.buf).digest('hex')}`);
 		await submitCreate(page, 'faq.php', 'create_faq', {
 			frage: frage.str,
 			antwort: antwort.str,
@@ -61,7 +61,7 @@ test.describe('Random-Bits-Fuzzing: Formulare und APIs', () => {
 		const ansprech = randBytes(24);
 		const grund = randBytes(45);
 		const email = `rb-${crypto.randomBytes(10).toString('hex')}@example.org`;
-		console.log(`[random-bits][admin-api] ansprech_hex=${ansprech.hex} grund_hex=${grund.hex} email=${email}`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[random-bits][admin-api] ansprech_hex=${ansprech.hex} grund_hex=${grund.hex} email=${email}`);
 		await submitCreate(page, 'api.php', 'api_new', {
 			ansprechpartner: ansprech.str,
 			email,
@@ -75,7 +75,7 @@ test.describe('Random-Bits-Fuzzing: Formulare und APIs', () => {
 		for (let i = 0; i < 5; i++) {
 			const r = randBytes(32 + i * 17);
 			const url = `search.php?term=${encodeURIComponent(r.str)}`;
-			console.log(`[random-bits][search] i=${i} len=${r.buf.length} hex=${r.hex}`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[random-bits][search] i=${i} len=${r.buf.length} hex=${r.hex}`);
 			const resp = await request.get(url);
 			expect(resp.status(), `search.php Status bei Random-Bits ${i}`).toBeLessThan(500);
 			const body = await resp.text();
@@ -96,7 +96,7 @@ test.describe('Random-Bits-Fuzzing: Formulare und APIs', () => {
 			const key = randBytes(8);
 			const value = randBytes(24);
 			const url = `api.php?auth_code=${encodeURIComponent(r.str)}&${encodeURIComponent(key.str)}=${encodeURIComponent(value.str)}`;
-			console.log(`[random-bits][api-invalid] i=${i} auth_hex=${r.hex} key_hex=${key.hex} val_hex=${value.hex}`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[random-bits][api-invalid] i=${i} auth_hex=${r.hex} key_hex=${key.hex} val_hex=${value.hex}`);
 			const resp = await request.get(url);
 			expect(resp.status(), `api.php Status bei Random-Bits ${i}`).toBeLessThan(500);
 			const body = await resp.text();
@@ -106,7 +106,7 @@ test.describe('Random-Bits-Fuzzing: Formulare und APIs', () => {
 		const validAuth = meta.fake.apiCode;
 		const term = randBytes(28);
 		const resp2 = await request.get(`api.php?auth_code=${encodeURIComponent(validAuth)}&such_veranstaltung=${encodeURIComponent(term.str)}&limit=50`);
-		console.log(`[random-bits][api-valid] such_veranstaltung_hex=${term.hex}`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[random-bits][api-valid] such_veranstaltung_hex=${term.hex}`);
 		expect(resp2.status()).toBeLessThan(500);
 		const body2 = await resp2.text();
 		expect(body2).not.toMatch(/Fatal error|Warning:|Notice:|mysqli_sql_exception|Stack trace/i);
@@ -123,7 +123,7 @@ test.describe('Random-Bits-Fuzzing: Formulare und APIs', () => {
 			expect(text).not.toMatch(/Fatal error|Warning:|Notice:|mysqli_sql_exception|Stack trace/i);
 		}
 		const raw = crypto.randomBytes(512);
-		console.log(`[random-bits][submit-raw] len=${raw.length} hex=${raw.toString('hex')} sha256=${crypto.createHash('sha256').update(raw).digest('hex')}`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[random-bits][submit-raw] len=${raw.length} hex=${raw.toString('hex')} sha256=${crypto.createHash('sha256').update(raw).digest('hex')}`);
 		const resp = await request.post('submit.php', { data: raw, headers: { 'content-type': 'application/octet-stream' } });
 		expect(resp.status(), 'submit.php darf bei rohen Random-Bits keinen Server-500 liefern').toBeLessThan(500);
 		const body = await resp.text();

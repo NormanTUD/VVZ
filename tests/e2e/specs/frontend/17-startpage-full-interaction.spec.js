@@ -1,24 +1,25 @@
 const { test, expect } = require('../../fixtures');
 const { meta, assertNoPhpFailure } = require('../../helpers');
+const FILTER_START = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}`;
 
 test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
 	test('alle Filterfelder befüllen, Selects durchprobieren, Checkbox + Filtern klicken', async ({ page }) => {
 		test.setTimeout(300000);
-		await page.goto('startseite', { waitUntil: 'domcontentloaded' });
+		await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page);
 
 		const selectIds = ['filter_veranstaltungstyp', 'filter_pruefungstyp', 'filter_wochentag', 'filter_stunde', 'filter_dozent', 'filter_gebaeude'];
 		for (const id of selectIds) {
-			await page.goto('startseite', { waitUntil: 'domcontentloaded' });
+			await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 			const sel = page.locator(`#${id}`);
 			if (!(await sel.count())) continue;
 			const opts = (await sel.locator('option').evaluateAll((os) => os.map((o) => o.value).filter((v) => v !== ''))).slice();
 			if (!opts.length) continue;
 			const picks = [...new Set([opts[0], opts[Math.floor(opts.length / 2)], opts[opts.length - 1]])];
 			for (const val of picks) {
-				await page.goto('startseite', { waitUntil: 'domcontentloaded' });
+				await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 				await page.locator(`#${id}`).selectOption(String(val));
 				const submit = page.locator('#filter input[type="submit"][value="Filtern"]').first();
 				await Promise.all([
@@ -29,10 +30,10 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 				await assertNoPhpFailure(page);
 				expect(await page.locator(`#${id}`).count()).toBeGreaterThan(0);
 			}
-			console.log(`[startseite][filter] ${id}: ${picks.join(', ')} geklickt + geladen`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[startseite][filter] ${id}: ${picks.join(', ')} geklickt + geladen`);
 		}
 
-		await page.goto('startseite', { waitUntil: 'domcontentloaded' });
+		await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 		await page.locator('#filter_vltitel').fill(meta.fake.veranstaltungName);
 		const opal = page.locator('#filter_opal');
 		if (await opal.count()) {
@@ -56,7 +57,7 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 
 	test('alle sichtbaren Links/Buttons auf Startseite und Veranstaltungsdetail anklicken', async ({ page }) => {
 		test.setTimeout(300000);
-		await page.goto('startseite', { waitUntil: 'domcontentloaded' });
+		await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page);
 		const links = await page.evaluate(() => {
 			const base = location.origin;
@@ -75,7 +76,7 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 			return out.slice(0, 80);
 		});
 		for (const href of links) {
-			await page.goto('startseite', { waitUntil: 'domcontentloaded' });
+			await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 			const nav = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
 			await page.evaluate((h) => {
 				const a = Array.from(document.querySelectorAll('a[href]')).find((el) => el.offsetParent && el.getAttribute('href') === h);
@@ -85,7 +86,7 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 			await page.waitForLoadState('domcontentloaded').catch(() => {});
 			await assertNoPhpFailure(page);
 		}
-		console.log(`[startseite][links] ${links.length} interne Links angeklickt`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[startseite][links] ${links.length} interne Links angeklickt`);
 
 		await page.goto(`startseite?veranstaltung=${meta.fake.veranstaltungId}`, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page);
@@ -101,6 +102,6 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 			await page.waitForLoadState('domcontentloaded').catch(() => {});
 			await assertNoPhpFailure(page);
 		}
-		console.log(`[startseite][buttons] ${buttons} Buttons auf Detailseite geklickt`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[startseite][buttons] ${buttons} Buttons auf Detailseite geklickt`);
 	});
 });

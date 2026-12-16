@@ -26,7 +26,7 @@ test.describe('Backend-Konsistenzprüfungen', () => {
 			assertEmpty(rows, label, sql);
 			checked++;
 		}
-		console.log(`[consistency] ${checked} Referenzprüfungen Veranstaltungen OK`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[consistency] ${checked} Referenzprüfungen Veranstaltungen OK`);
 	});
 
 	test('Referenzielle Integrität: Kategorien, Module, Rechte und Seiten', async () => {
@@ -51,7 +51,7 @@ test.describe('Backend-Konsistenzprüfungen', () => {
 			assertEmpty(rows, label, sql);
 			checked++;
 		}
-		console.log(`[consistency] ${checked} Referenzprüfungen Kategorien/Rechte/Seiten OK`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[consistency] ${checked} Referenzprüfungen Kategorien/Rechte/Seiten OK`);
 	});
 
 	test('Eindeutigkeit und Dubletten in zentralen Tabellen', async () => {
@@ -70,7 +70,7 @@ test.describe('Backend-Konsistenzprüfungen', () => {
 			assertEmpty(rows, label, sql);
 			checked++;
 		}
-		console.log(`[consistency] ${checked} Eindeutigkeitsprüfungen OK`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[consistency] ${checked} Eindeutigkeitsprüfungen OK`);
 	});
 
 	test('Admin-Seiten: DB-Einträge und Dateien sind konsistent', async () => {
@@ -91,13 +91,13 @@ test.describe('Backend-Konsistenzprüfungen', () => {
 			expect(candidates.some((f) => fs.existsSync(f)), `DB-Seite ${row.file} (ID ${row.id}) verweist auf fehlende Datei (geprüft: ${candidates.join(', ')})`).toBe(true);
 		}
 		expect(dbPages.length).toBeGreaterThanOrEqual(pages.length);
-		console.log(`[consistency] ${pages.length} Admin-Seiten DB<->Datei konsistent`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[consistency] ${pages.length} Admin-Seiten DB<->Datei konsistent`);
 	});
 
 	test('Reale Veranstaltung bleibt nach Edit konsistent mit Metadaten', async () => {
 		const rows = dbLookup('veranstaltung', { name: 'E2E Real Veranstaltung Frontend EDIT' });
 		if (!rows.length) {
-			console.log('[consistency] reale Test-Veranstaltung noch nicht vorhanden (übersprungen)');
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log('[consistency] reale Test-Veranstaltung noch nicht vorhanden (übersprungen)');
 			return;
 		}
 		const event = rows[0];
@@ -108,6 +108,6 @@ test.describe('Backend-Konsistenzprüfungen', () => {
 		expect(String(event.semester_id)).not.toBe('');
 		const old = await dbLookup('veranstaltung', { name: 'E2E Real Veranstaltung Frontend' });
 		expect(old.length, 'Alter Veranstaltungsname existiert nach Edit noch').toBe(0);
-		console.log('[consistency] reale Veranstaltung + Metadaten nach Edit konsistent');
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log('[consistency] reale Veranstaltung + Metadaten nach Edit konsistent');
 	});
 });

@@ -168,6 +168,7 @@ async function collectPageDiagnostics(page, context = '') {
 }
 
 async function logPageReaction(page, context) {
+	if (process.env.E2E_VERBOSE_LOGS !== '1') return;
 	try {
 		const diag = await collectPageDiagnostics(page, context);
 		const msgs = diag.split('\n').filter((l) => /Sichtbare Meldungen|^  -|Verdächtige Zeilen/.test(l));

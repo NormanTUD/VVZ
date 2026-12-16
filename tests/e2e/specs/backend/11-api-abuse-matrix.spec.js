@@ -62,7 +62,7 @@ test.describe('API-Angriffsmatrix: Typen, Arrays, Grenzwerte, Auth und Methoden'
 			expectApiClean(resp, body, url);
 			expect(body, `${url}: XSS unescaped`).not.toContain('<script>window.__xss=1</script>');
 		}
-		console.log(`[attack-api] ${payloads.length} Query-Angriffe geprüft`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[attack-api] ${payloads.length} Query-Angriffe geprüft`);
 	});
 
 	test('API-Auth-Code: fehlend, leer, falsch, SQLi/XSS/Arrays leaken keine Daten', async ({ request }) => {

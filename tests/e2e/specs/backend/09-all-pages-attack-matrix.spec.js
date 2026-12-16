@@ -51,7 +51,7 @@ test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierf
 				count++;
 			}
 		}
-		console.log(`[attack-admin] ${pages.length} Admin-Seiten x ${variants.length} Query-Angriffe = ${count}`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[attack-admin] ${pages.length} Admin-Seiten x ${variants.length} Query-Angriffe = ${count}`);
 	});
 
 	test('Admin-Routing: ungültige IDs, Array-Parameter, Duplikate, Nullbytes und Pfade', async ({ browser }) => {
@@ -129,7 +129,7 @@ test.describe('Angriffsmatrix: jede Admin-Unterseite gegen typische Programmierf
 			}
 			const after = await counts();
 			expect(after, 'Unauth-Methoden/Header haben Daten verändert').toEqual(before);
-			console.log(`[attack-admin] ${pages.length} Seiten x ${methods.length} Methoden = ${count}, DB unverändert`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[attack-admin] ${pages.length} Seiten x ${methods.length} Methoden = ${count}, DB unverändert`);
 		} finally {
 			await ctx.close();
 		}

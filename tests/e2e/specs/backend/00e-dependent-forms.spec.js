@@ -60,7 +60,7 @@ test.describe('Abhängige Formulare: Studiengang und Modul mit Select/URL/Edit +
 		await assertPersistedState(page, editSel, { studiengang: newName, studienordnung: `https://example.org/e2e/${stamp}-edit` }, 'Studiengang Reload nach Edit', {
 			table: 'studiengang', where: { id }, expected: { name: newName, studienordnung: `https://example.org/e2e/${stamp}-edit` }
 		});
-		console.log(`[dependent][studiengang] Anlegen/URL-Fehler/Edit + Reload + DB OK (${newName})`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[dependent][studiengang] Anlegen/URL-Fehler/Edit + Reload + DB OK (${newName})`);
 	});
 
 	test('Modul anlegen, Selects nutzen, editieren + Reload/DB', async ({ page }) => {
@@ -100,6 +100,6 @@ test.describe('Abhängige Formulare: Studiengang und Modul mit Select/URL/Edit +
 		await assertPersistedState(page, editSel, { studiengang_id: stg, module: newName, beschreibung: newDesc }, 'Modul Reload nach Edit', {
 			table: 'modul', where: { id }, expected: { name: newName, beschreibung: newDesc }
 		});
-		console.log(`[dependent][modul] Anlegen/Select/Edit + Reload + DB OK (${newName})`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[dependent][modul] Anlegen/Select/Edit + Reload + DB OK (${newName})`);
 	});
 });

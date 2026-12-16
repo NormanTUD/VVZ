@@ -43,7 +43,7 @@ test.describe('Selects und Checkboxen: auswählen, speichern, neu laden, exakt p
 			await assertPersistedState(page, selector, { value: String(nextVal) }, `Settings geändert: ${setting.name}`, {
 				table: 'config', where: { name: setting.name }, expected: { setting: String(nextVal) }
 			});
-			console.log(`[select][settings] ${setting.name}: ${oldVal} -> ${nextVal} gespeichert + Reload + DB OK`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[select][settings] ${setting.name}: ${oldVal} -> ${nextVal} gespeichert + Reload + DB OK`);
 
 			await page.locator(selector).first().locator('select[name="value"]').selectOption(String(oldVal));
 			await submitForm(page, selector);
@@ -92,7 +92,7 @@ test.describe('Selects und Checkboxen: auswählen, speichern, neu laden, exakt p
 		await assertPersistedState(page, editSel, expectedCreate, `Accounts neu angelegt + Reload: ${user}`, {
 			table: 'view_user_to_role', where: { username: user }, expected: { role_id: pickedRole, barrierefrei: '1', ...(pickedInst ? { institut_id: pickedInst } : {}) }
 		});
-		console.log(`[select/checkbox][accounts] Anlegen: Rolle=${pickedRole}, Institut=${pickedInst || 'hidden'}, barrierefrei=markiert -> DB/Reload OK`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[select/checkbox][accounts] Anlegen: Rolle=${pickedRole}, Institut=${pickedInst || 'hidden'}, barrierefrei=markiert -> DB/Reload OK`);
 
 		const editBlock = page.locator(editSel).first();
 		await editBlock.locator('select[name="role"]').selectOption(roleOpts[0].value);
@@ -112,6 +112,6 @@ test.describe('Selects und Checkboxen: auswählen, speichern, neu laden, exakt p
 		await assertPersistedState(page, editSel, expectedEdit, `Accounts bearbeitet + Reload: ${user}`, {
 			table: 'view_user_to_role', where: { username: user }, expected: { role_id: nextRole, barrierefrei: '0', ...(nextInst ? { institut_id: nextInst } : {}) }
 		});
-		console.log(`[select/checkbox][accounts] Bearbeiten: Rolle=${nextRole}, Institut=${nextInst || 'hidden'}, barrierefrei=unmarkiert -> DB/Reload OK`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[select/checkbox][accounts] Bearbeiten: Rolle=${nextRole}, Institut=${nextInst || 'hidden'}, barrierefrei=unmarkiert -> DB/Reload OK`);
 	});
 });

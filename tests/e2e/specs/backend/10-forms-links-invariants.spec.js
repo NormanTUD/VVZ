@@ -109,7 +109,7 @@ test.describe('HTML-/Form-Invarianten, Linkprüfung und gespeicherte XSS-Angriff
 			if (/\/var\/www\/|Stack trace:/i.test(body)) failures.push(`${from} -> ${url}: Pfad-/Stack-Leak`);
 		}
 		expect(failures, `Probleme bei Admin-Links/Assets:\n${failures.slice(0, 60).join('\n')}`).toEqual([]);
-		console.log(`[admin-links] ${urls.size} interne Links/Assets von ${pages.length} Seiten geprüft (${checked})`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[admin-links] ${urls.size} interne Links/Assets von ${pages.length} Seiten geprüft (${checked})`);
 	});
 
 	test('gespeichertes XSS in FAQ, Gebäude und Rolle bleibt in Admin und Öffentlichkeit harmlos', async ({ page }) => {

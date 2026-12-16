@@ -68,7 +68,7 @@ test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Li
 				count++;
 			}
 		}
-		console.log(`[attack-public] ${routes.length} Routen x ${queries.length} Query-Angriffe = ${count}`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[attack-public] ${routes.length} Routen x ${queries.length} Query-Angriffe = ${count}`);
 	});
 
 	test('alle öffentlichen Seiten: falsche HTTP-Methoden mit Chaotic-Headern ändern keine DB-Daten', async ({ browser }) => {
@@ -184,7 +184,7 @@ test.describe('Öffentliche Angriffsmatrix: alle Seiten, Parameter, Methoden, Li
 				if (/\/var\/www\/|Stack trace:/i.test(body)) issues.push(`${from} -> ${url}: Pfad-/Stack-Leak`);
 			}
 			expect(issues, `Probleme bei öffentlichen Seiten/Links/Formularen:\n${issues.slice(0, 80).join('\n')}`).toEqual([]);
-			console.log(`[public-links] ${urls.size} interne Links/Assets von ${htmlRoutes.length} Seiten geprüft`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[public-links] ${urls.size} interne Links/Assets von ${htmlRoutes.length} Seiten geprüft`);
 		} finally {
 			await ctx.close();
 		}

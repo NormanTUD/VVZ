@@ -51,7 +51,7 @@ test.describe('Backend: Grenzwerte, Bit-Chaos und falsche Datentypen', () => {
 		await submitGebaeude(page, 'X', uniqueAbk('O'), { allowAlerts: true });
 		const rows = dbLookup('gebaeude', { abkuerzung: abk });
 		if (rows.length) expect(String(rows[0].name).trim().length).toBeGreaterThanOrEqual(0);
-		console.log('[edge] Leerzeichen/Ein-Zeichen-Werte ohne Crash verarbeitet');
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log('[edge] Leerzeichen/Ein-Zeichen-Werte ohne Crash verarbeitet');
 	});
 
 	test('chaotische Zeichen, Quotes, Backslash, HTML, Steuer-/Unicode-Zeichen', async ({ page }) => {
@@ -67,7 +67,7 @@ test.describe('Backend: Grenzwerte, Bit-Chaos und falsche Datentypen', () => {
 			const name = `E2E Chaos ${i} ${payloads[i]}`;
 			await submitGebaeude(page, name, uniqueAbk('C'));
 		}
-		console.log('[edge] chaotische Unicode-/Steuer-/Quote-Strings ohne Crash verarbeitet');
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log('[edge] chaotische Unicode-/Steuer-/Quote-Strings ohne Crash verarbeitet');
 	});
 
 	test('deterministische Zufalls-Bit-/Byte-Strings', async ({ page }) => {
@@ -87,7 +87,7 @@ test.describe('Backend: Grenzwerte, Bit-Chaos und falsche Datentypen', () => {
 			const name = `E2E Bits ${i} ` + bytesToString(30);
 			await submitGebaeude(page, name, uniqueAbk('R'));
 		}
-		console.log('[edge] 3 deterministische Zufalls-Byte-Strings ohne Crash verarbeitet');
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log('[edge] 3 deterministische Zufalls-Byte-Strings ohne Crash verarbeitet');
 	});
 
 	test('sehr langer Text in FAQ-Frage/Antwort und ungültiger Zahl-Text', async ({ page }) => {

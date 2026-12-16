@@ -45,14 +45,14 @@ test.describe('SQL-Injection-Varianten mit einfachen/doppelten Anführungszeiche
 			const p = uiPayloads[i];
 			const name = `E2E SQLi ${stamp} UI${i} ${p.value}`;
 			await submitGebaeudeUi(page, name, nextAbk('S', i));
-			console.log(`[sqli][gebaeude-ui] ${p.name} sicher verarbeitet`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[sqli][gebaeude-ui] ${p.name} sicher verarbeitet`);
 		}
 		// Alle übrigen Payloads zügig per echtem POST an denselben Handler.
 		for (let i = uiPayloads.length; i < SQLI_PAYLOADS.length; i++) {
 			const p = SQLI_PAYLOADS[i];
 			const name = `E2E SQLi ${stamp} R${i} ${p.value}`;
 			await submitGebaeudeRequest(page, name, nextAbk('R', i));
-			console.log(`[sqli][gebaeude-request] ${p.name} sicher verarbeitet`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[sqli][gebaeude-request] ${p.name} sicher verarbeitet`);
 		}
 	});
 
@@ -71,7 +71,7 @@ test.describe('SQL-Injection-Varianten mit einfachen/doppelten Anführungszeiche
 			const name = `E2E SQLi Abk ${stamp} ${i} ${v.name}`;
 			if (i < 2) await submitGebaeudeUi(page, name, v.value);
 			else await submitGebaeudeRequest(page, name, v.value);
-			console.log(`[sqli][gebaeude-abk] ${v.name} sicher verarbeitet`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[sqli][gebaeude-abk] ${v.name} sicher verarbeitet`);
 		}
 	});
 

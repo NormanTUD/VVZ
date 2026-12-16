@@ -118,7 +118,7 @@ test.describe('CSV-Importe und große Textareas: Fehlerdaten, Injection, XSS, Gr
 				const restored = dbLookup(cfg.table, { page_id: id });
 				if (oldRows.length) expect(String(restored[0][cfg.col])).toBe(original);
 			}
-			console.log(`[large-textarea][${cfg.table}] Eingabe ${huge.length} Zeichen, gespeichert ${stored.length} Zeichen (max ${cfg.max}), Reload + DB + Restore OK`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[large-textarea][${cfg.table}] Eingabe ${huge.length} Zeichen, gespeichert ${stored.length} Zeichen (max ${cfg.max}), Reload + DB + Restore OK`);
 		}
 	});
 });

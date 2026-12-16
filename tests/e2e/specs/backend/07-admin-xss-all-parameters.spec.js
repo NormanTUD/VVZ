@@ -40,7 +40,7 @@ test.describe('Sicherheit: XSS/SQLi über Admin-Parameter und gespeicherte Inhal
 			expect(text).not.toMatch(/SQL syntax|mysqli_sql_exception|You have an error in your SQL|Fatal error|Warning:|Undefined array key|Undefined variable/i);
 			expect((await dbQuery('SHOW TABLES LIKE "users"')).length).toBeGreaterThan(0);
 		}
-		console.log(`[security][admin-xss] ${pages.length} Admin-Seiten mit ${XSS_PAYLOADS.length} rotierenden XSS/SQLi-Parametern getestet`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[security][admin-xss] ${pages.length} Admin-Seiten mit ${XSS_PAYLOADS.length} rotierenden XSS/SQLi-Parametern getestet`);
 	});
 
 	test('gespeichertes XSS in FAQ: Admin- und öffentliche Ansicht escapen, kein Script, Cleanup', async ({ page }) => {

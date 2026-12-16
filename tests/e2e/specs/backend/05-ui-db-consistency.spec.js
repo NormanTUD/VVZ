@@ -26,7 +26,7 @@ test.describe('Backend: GUI zeigt exakt dieselben Daten wie die DB', () => {
 				if (!(await hasControlValue(page, String(row.v)))) missing.push(String(row.v));
 			}
 			expect(missing, `${c.file}: DB-Werte nicht in GUI-Feldern: ${JSON.stringify(missing)}`).toEqual([]);
-			console.log(`[ui-db][${c.file}] ${rows.length} DB-Werte in GUI gefunden`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[ui-db][${c.file}] ${rows.length} DB-Werte in GUI gefunden`);
 		}
 	});
 
@@ -68,7 +68,7 @@ test.describe('Backend: GUI zeigt exakt dieselben Daten wie die DB', () => {
 		const api = await dbQuery('SELECT email FROM api_auth_codes ORDER BY id LIMIT 5');
 		await gotoAdminPage(page, 'api.php');
 		for (const a of api) expect(await hasControlValue(page, String(a.email)), 'API-E-Mail fehlt in GUI').toBe(true);
-		console.log(`[ui-db] Settings=${settingsChecked}, Benutzer=${users.length}, FAQ=${faq.length}, API=${api.length} konsistent`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[ui-db] Settings=${settingsChecked}, Benutzer=${users.length}, FAQ=${faq.length}, API=${api.length} konsistent`);
 	});
 
 	test('Admin-Filter/GET-Parameter laden korrekt und ohne Fehler', async ({ page }) => {
@@ -101,7 +101,7 @@ test.describe('Backend: GUI zeigt exakt dieselben Daten wie die DB', () => {
 			if (file === 'veranstaltung.php') {
 				expect(text).toContain(meta.fake.veranstaltungName);
 			}
-			console.log(`[ui-db][param] ${file}?${query} OK`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[ui-db][param] ${file}?${query} OK`);
 		}
 	});
 });

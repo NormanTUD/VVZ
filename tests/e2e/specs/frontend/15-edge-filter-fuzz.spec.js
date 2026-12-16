@@ -16,7 +16,7 @@ test.describe('Frontend: Grenzwerte und Chaos in Query-Parametern', () => {
 			return { s, hex: buf.toString('hex'), len: buf.length };
 		};
 		const rb = randomStr(80);
-		console.log(`[random-bits][frontend] len=${rb.len} hex=${rb.hex}`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[random-bits][frontend] len=${rb.len} hex=${rb.hex}`);
 		const payloads = [
 			'A'.repeat(2000),
 			'',
@@ -38,6 +38,6 @@ test.describe('Frontend: Grenzwerte und Chaos in Query-Parametern', () => {
 				expect(text).not.toMatch(/SQL syntax|mysqli_sql_exception|Fatal error|Warning:/i);
 			}
 		}
-		console.log('[edge-frontend] Grenzwert-/Chaos-Payloads in 5 Query-Parametern ohne Crash verarbeitet');
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log('[edge-frontend] Grenzwert-/Chaos-Payloads in 5 Query-Parametern ohne Crash verarbeitet');
 	});
 });

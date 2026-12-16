@@ -48,7 +48,7 @@ test.describe('Backend: Löschen-Buttons systematisch', () => {
 			expect(rows.length, `${c.file}: neuer Datensatz nicht in DB`).toBeGreaterThan(0);
 			await deleteRowAndCheck(page, c.file, `tr:has(input[value="${c.marker}"])`, c.table, { [c.col]: c.marker }, c.file);
 			expect(await hasControlValue(page, c.marker), `${c.file}: gelöschter Wert noch im Formular`).toBe(false);
-			console.log(`[delete][${c.file}] angelegt + gelöscht + DB/Reload OK`);
+			if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[delete][${c.file}] angelegt + gelöscht + DB/Reload OK`);
 		}
 	});
 

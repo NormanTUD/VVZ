@@ -28,7 +28,7 @@ test.describe('Backend-API: alle öffentlichen Endpunkte + DB-Abgleich', () => {
 			try { parsed = JSON.parse(body); } catch (e) { throw new Error(`${endpoint} liefert kein gültiges JSON: ${body.slice(0, 500)}`); }
 			expect(parsed, `${endpoint} JSON darf nicht null sein`).not.toBeNull();
 		}
-		console.log(`[api] ${endpoints.length} Listen-Endpunkte OK`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[api] ${endpoints.length} Listen-Endpunkte OK`);
 	});
 
 	test('Such-/Detail-Endpunkte und DB-Abgleich der Gebäude-/Institut-Listen', async ({ request }) => {
@@ -65,6 +65,6 @@ test.describe('Backend-API: alle öffentlichen Endpunkte + DB-Abgleich', () => {
 		for (const i of dbInst) {
 			expect(instStrings, `Institut ${i.name} fehlt in API-Antwort`).toContain(String(i.name));
 		}
-		console.log(`[api] Such-/Detailendpunkte + ${dbBuildings.length} Gebäude / ${dbInst.length} Institute DB<->API konsistent`);
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log(`[api] Such-/Detailendpunkte + ${dbBuildings.length} Gebäude / ${dbInst.length} Institute DB<->API konsistent`);
 	});
 });

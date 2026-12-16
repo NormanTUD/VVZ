@@ -24,6 +24,6 @@ test.describe('Backend: Startdaten vollständig (keine fehlenden Stammdaten-Meld
 			expect(Number(c[key]), `Basisdaten fehlen: ${key} = ${c[key]}`).toBeGreaterThan(0);
 		}
 		await assertNoPhpFailure(page);
-		console.log('[seed-ready] Alle Basisdaten vorhanden:', JSON.stringify(c));
+		if (process.env.E2E_VERBOSE_LOGS === '1') console.log('[seed-ready] Alle Basisdaten vorhanden:', JSON.stringify(c));
 	});
 });
