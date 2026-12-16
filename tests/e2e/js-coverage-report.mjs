@@ -10,19 +10,51 @@ const summaryFile = args.summary || path.join(path.dirname(dir), 'js-coverage-su
 const jsonFile = args.json || path.join(path.dirname(dir), 'js-coverage.json');
 
 const files = new Map();
-function addRanges(list, ranges) {
-	for (const r of ranges || []) {
-		if (!(Number(r.count) > 0)) continue;
-		const start = Number(r.startOffset ?? r.start ?? 0);
-		const end = Number(r.endOffset ?? r.end ?? 0);
-		list.push({ start, end });
+function collectRanges(fns, out) {
+	for (const fn of fns || []) {
+		for (const r of fn.ranges || []) out.push(r);
+		if (fn.children && fn.children.length) collectRanges(fn.children, out);
 	}
 }
-function collectFunctions(fns, out) {
-	for (const fn of fns || []) {
-		addRanges(out, fn.ranges || []);
-		if (fn.children && fn.children.length) collectFunctions(fn.children, out);
+// V8 ranges are nested: the innermost active range determines whether a byte
+// was executed. A flat union of positive ranges would wrongly count uncovered
+// holes inside executed functions as covered.
+function coveredRanges(entry) {
+	const len = String(entry.source || '').length;
+	const ranges = [];
+	collectRanges(entry.functions, ranges);
+	const points = new Map();
+	for (const r of ranges) {
+		const st = Math.max(0, Math.min(len, Number(r.startOffset ?? r.start ?? 0)));
+		const en = Math.max(0, Math.min(len, Number(r.endOffset ?? r.end ?? 0)));
+		if (en <= st) continue;
+		const range = { start: st, end: en, count: Number(r.count) || 0 };
+		if (!points.has(st)) points.set(st, { add: [], remove: [] });
+		if (!points.has(en)) points.set(en, { add: [], remove: [] });
+		points.get(st).add.push(range);
+		points.get(en).remove.push(range);
 	}
+	const xs = [...points.keys()].sort((a, b) => a - b);
+	const active = new Set();
+	const covered = [];
+	for (let i = 0; i < xs.length; i++) {
+		const x = xs[i];
+		const ev = points.get(x);
+		for (const r of ev.remove) active.delete(r);
+		for (const r of ev.add) active.add(r);
+		if (i === xs.length - 1) break;
+		const nx = xs[i + 1];
+		if (nx <= x || !active.size) continue;
+		let best = null;
+		for (const r of active) {
+			if (!best || (r.end - r.start) < (best.end - best.start)) best = r;
+		}
+		if (best && best.count > 0) {
+			if (covered.length && covered[covered.length - 1][1] >= x) covered[covered.length - 1][1] = nx;
+			else covered.push([x, nx]);
+		}
+	}
+	return covered;
 }
 if (fs.existsSync(dir)) {
 	for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
@@ -39,7 +71,7 @@ if (fs.existsSync(dir)) {
 			if (!files.has(p)) files.set(p, { source: entry.source || '', ranges: [] });
 			const rec = files.get(p);
 			if (!rec.source && entry.source) rec.source = entry.source;
-			collectFunctions(entry.functions, rec.ranges);
+			for (const [start, end] of coveredRanges(entry)) rec.ranges.push({ start, end });
 		}
 	}
 }
