@@ -6381,6 +6381,7 @@ INSERT INTO
 		}
 
 		$got_veranstaltungen = array();
+		$unscheduled_events = array();
 
 		if($semester !== null && preg_match('/^\d+$/', (string)$semester)) {
 			$query .= ' AND `semester_id` = '.esc($semester);
@@ -6454,15 +6455,23 @@ INSERT INTO
 					$collisions_reported = 1;
 				}
 
+				$placed = false;
 				if($wochentag !== null && $wochentag !== '' && array_key_exists($wochentag, $stundenplan)) {
 					if(preg_match('/^(\d+)-(\d+)$/', $stunde ?? "", $founds)) {
 						foreach (range($founds[1], $founds[2]) as $this_hour) {
 							$stundenplan[$wochentag][$this_hour] = $eintrag;
 						}
+						$placed = true;
 					} else if($stunde !== null && $stunde !== '') {
 						$stundenplan[$wochentag][$stunde] = $eintrag;
+						$placed = true;
 					}
-					$veranstaltungen_liste[$wochentag][$stunde] = array($name, $row[6] ?? '');
+					if($placed) {
+						$veranstaltungen_liste[$wochentag][$stunde] = array($name, $row[6] ?? '');
+					}
+				}
+				if(!$placed) {
+					$unscheduled_events[] = $eintrag;
 				}
 			}
 
@@ -6533,6 +6542,14 @@ INSERT INTO
 			$str .= "<tbody>\n";
 			$str .= '<input type="hidden" value="'.htmlentities(get_get('studiengang') ?? "").'" name="studiengang">';
 			$str .= "</table><input id='submit_button_aenderungen' class='display_none' type='submit' value='&Auml;nderungen speichern'></form>\n";
+
+			if(count($unscheduled_events)) {
+				$str .= "<h2>Veranstaltungen ohne Termin</h2>\n<ul class='unscheduled_events'>\n";
+				foreach($unscheduled_events as $unscheduled_event) {
+					$str .= "<li>".$unscheduled_event."</li>\n";
+				}
+				$str .= "</ul>\n";
+			}
 
 			$datum = date("d.m.Y");
 			$uhrzeit = date("H:i");
