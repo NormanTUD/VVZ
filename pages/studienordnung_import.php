@@ -1098,12 +1098,12 @@
 							row.dataset.modulIdx = idx;
 							row.innerHTML =
 								'<label class="soi-check"><input type="checkbox" class="soi-mod-include" ' + (m.modulnummer ? 'checked' : '') + ' /></label>' +
-								'<input type="text" class="soi-mod-nr" value="' + escapeHtml(m.modulnummer) + '" placeholder="Modulnr." />' +
+								'<input type="text" class="soi-mod-nr" value="' + escapeHtml(m.modulnummer) + '" placeholder="Modulnummer" />' +
 								'<input type="text" class="soi-mod-name" value="' + escapeHtml(m.name) + '" placeholder="Name" />' +
-								'<input type="text" class="soi-mod-lp" value="' + (m.lp !== null && m.lp !== undefined ? m.lp : '') + '" placeholder="LP" />' +
+								'<input type="text" class="soi-mod-lp" value="' + (m.lp !== null && m.lp !== undefined ? m.lp : '') + '" placeholder="Leistungspunkte (LP)" />' +
 								'<input type="text" class="soi-mod-sws" value="' + (m.sws_total !== null && m.sws_total !== undefined ? m.sws_total : '') + '" placeholder="SWS" />' +
 								'<input type="text" class="soi-mod-dauer" value="' + (m.dauer_semester !== null && m.dauer_semester !== undefined ? m.dauer_semester : '') + '" placeholder="Dauer" />' +
-								'<input type="text" class="soi-mod-pn" value="' + escapeHtml((m.pruefungstypen || []).join(', ')) + '" placeholder="Prüfungstypen (Komma-separiert)" />' +
+								'<input type="text" class="soi-mod-pn" value="' + escapeHtml((m.pruefungstypen || []).join(', ')) + '" placeholder="Prüfungstypen (kommagetrennt)" />' +
 								'<a href="#" class="soi-mod-page-link" data-page="' + (SOI.pageMap && SOI.pageMap[m.modulnummer] ? SOI.pageMap[m.modulnummer] : '') + '">Seite</a>';
 							container.appendChild(row);
 						});

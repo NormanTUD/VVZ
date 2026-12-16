@@ -5874,7 +5874,7 @@ INSERT INTO
 <?php
 								} else if($columnnames[$i - 1] == "erste_veranstaltung_default") {
 ?>
-									<td><input <?php print $noautosubmit; ?> type="text" placeholder="erster_termin" name="erster_termin" class="datepicker" value="<?php print ($htmlentities ? htmlentities($row[$i] ?? "") : $row[$i]); ?>" /></td>
+									<td><input <?php print $noautosubmit; ?> type="text" placeholder="<?php print htmlentities(get_field_placeholder_label('erster_termin')); ?>" name="erster_termin" class="datepicker" value="<?php print ($htmlentities ? htmlentities($row[$i] ?? "") : $row[$i]); ?>" /></td>
 <?php
 								} else if($columnnames[$i - 1] == "typ" && $table == 'semester') {
 									//<td><?php create_select(create_semester_type_array(), $row[$i], 'typ'); ? ></td>
@@ -5888,7 +5888,7 @@ INSERT INTO
 <?php
 								} else {
 ?>
-									<td><input <?php print $noautosubmit; ?> class="width500px" type="<?php print $c == 'password' ? 'password' : 'text'; ?>" name="<?php print $c; ?>" placeholder="<?php print $c; ?>" value="<?php print $c == 'password' ? '' : ($htmlentities ? htmlentities($row[$i] ?? "") : $row[$i]); ?>" /></td>
+									<td><input <?php print $noautosubmit; ?> class="width500px" type="<?php print $c == 'password' ? 'password' : 'text'; ?>" name="<?php print $c; ?>" placeholder="<?php print htmlentities(get_field_placeholder_label($c)); ?>" value="<?php print $c == 'password' ? '' : ($htmlentities ? htmlentities($row[$i] ?? "") : $row[$i]); ?>" /></td>
 <?php
 								}
 							}
@@ -5934,7 +5934,7 @@ INSERT INTO
 						} else {
 							if($i != 0) {
 	?>
-								<td><input type="<?php print $c == 'password' ? 'password' : 'text'; ?>" name="new_<?php print $c; ?>" placeholder="<?php print $c; ?>" /></td>
+								<td><input type="<?php print $c == 'password' ? 'password' : 'text'; ?>" name="new_<?php print $c; ?>" placeholder="<?php print htmlentities(get_field_placeholder_label($c)); ?>" /></td>
 	<?php
 							}
 						}
@@ -5950,6 +5950,70 @@ INSERT INTO
 ?>
 		</table>
 <?php
+	}
+
+	function get_field_placeholder_label ($name) {
+		$key = strtolower(trim((string) $name));
+		$key = preg_replace('/^new_/', '', $key);
+		$map = array(
+			'name' => 'Name',
+			'first_name' => 'Vorname',
+			'last_name' => 'Nachname',
+			'faculty_name' => 'Name des Instituts',
+			'dozent_first_name' => 'Vorname des Dozenten',
+			'dozent_last_name' => 'Nachname des Dozenten',
+			'abkuerzung' => 'Abkürzung',
+			'titel_abkuerzung' => 'Abkürzung des Titels',
+			'veranstaltungstyp_name' => 'Name des Veranstaltungstyps',
+			'veranstaltungstyp_abkuerzung' => 'Abkürzung des Veranstaltungstyps',
+			'pruefungstyp_name' => 'Name des Prüfungstyps',
+			'gebaeude_name' => 'Name des Gebäudes',
+			'pruefungsamt_name' => 'Name des Prüfungsamts',
+			'start_nr' => 'Startnummer',
+			'email' => 'E-Mail-Adresse',
+			'password' => 'Passwort',
+			'passwort' => 'Passwort',
+			'username' => 'Benutzername',
+			'dozent' => 'Dozent',
+			'institut' => 'Institut',
+			'institut_id' => 'Institut',
+			'studiengang' => 'Studiengang',
+			'studiengang_id' => 'Studiengang',
+			'modul' => 'Modul',
+			'modul_id' => 'Modul',
+			'module' => 'Modul',
+			'bereich' => 'Bereich',
+			'pruefungstyp' => 'Prüfungstyp',
+			'pruefungstyp_id' => 'Prüfungstyp',
+			'zeitraum' => 'Prüfungszeitraum',
+			'semester' => 'Semester',
+			'raumnummer' => 'Raumnummer',
+			'raum' => 'Raumnummer',
+			'meldungsdatum' => 'Meldedatum',
+			'raummeldung' => 'Meldedatum',
+			'erster_termin' => 'Erster Termin',
+			'anzahl_hoerer' => 'Anzahl Hörer',
+			'abgabe_pruefungsleistungen' => 'Abgabe Prüfungsleistung',
+			'grund' => 'Grund',
+			'ansprechpartner' => 'Ansprechpartner',
+			'titel' => 'Titel',
+			'datei' => 'Dateiname',
+			'funktion_name' => 'Name der Funktion',
+			'pruefungsnummer' => 'Prüfungsnummer',
+			'modulbezeichnung' => 'Modulbezeichnung',
+			'beschreibung' => 'Beschreibung',
+			'hinweis' => 'Hinweis',
+			'wunsch' => 'Wunsch',
+			'videolink' => 'Videokonferenz-Link (URL)',
+			'order_key' => 'Sortierschlüssel',
+			'studienordnung' => 'Link zur Studienordnung',
+		);
+		if(isset($map[$key])) return $map[$key];
+		$label = ucwords(str_replace('_', ' ', $key));
+		$label = preg_replace('/\bId\b/', 'ID', $label);
+		$label = preg_replace('/\bNr\b/', 'Nr.', $label);
+		$label = preg_replace('/\bUrl\b/', 'URL', $label);
+		return $label !== '' ? $label : 'Eingabe';
 	}
 
 	function create_select ($data, $chosen, $name, $allow_empty = 0, $noautosubmit = 0, $aria_labelledby = null, $submit_on_change = 0, $class = "") {
@@ -6081,7 +6145,7 @@ INSERT INTO
 					<td>
 <?php create_select($data, NULL, $select_name); ?>
 					</td>
-					<td><input type="text" placeholder="<?php print $dataname; ?>" name="new_<?php print $dataname; ?>" /></td>
+					<td><input type="text" placeholder="<?php print htmlentities(get_field_placeholder_label($dataname)); ?>" name="new_<?php print $dataname; ?>" /></td>
 <?php
 					if(in_array('studienordnung', $columnnames)) {
 ?>
@@ -8577,13 +8641,13 @@ SE 1/2 oder BZW
 
 								if(array_key_exists($j, $colnames) && $colnames[$j] == "raummeldung") {
 									if($user_can_edit == 1) {
-										print "<td><input placeholder='raummeldung' class='datepicker' type='text' value='".htmlentities($this_cell ?? "")."' name='meldungsdatum' /></td>";
+										print "<td><input placeholder='Meldedatum' class='datepicker' type='text' value='".htmlentities($this_cell ?? "")."' name='meldungsdatum' /></td>";
 									} else {
 										print "<td>".htmle($this_cell)."</td>\n"."<td>&mdash;</td>\n";
 									}
 								} else if(array_key_exists($j, $colnames) && $colnames[$j] == "bestaetigter_raum") { // Bestätigter Raum
 									if($user_can_edit == 1) {
-										print "<td><input type='text' placeholder='raum' name='raum' value='".(isset($this_cell) ? htmlentities($raum_name[$this_cell]) : '')."' /></td>\n";
+										print "<td><input type='text' placeholder='Raumnummer' name='raum' value='".(isset($this_cell) ? htmlentities($raum_name[$this_cell]) : '')."' /></td>\n";
 									} else {
 										print "<td>".(isset($this_cell) ? htmlentities($raum_name[$this_cell]) : '')."</td>\n";
 									}

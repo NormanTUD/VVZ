@@ -193,7 +193,7 @@ JOIN
 							}
 ?>
 							<td><input type="text" name="modulbezeichnung" class="width_auto" noautosubmit="1" value="" /></td>
-							<td><input type="text" name="pruefungsnummer" class="width_auto" noautosubmit="1" placeholder="pruefungsnummer" /></td>
+							<td><input type="text" name="pruefungsnummer" class="width_auto" noautosubmit="1" placeholder="Prüfungsnummer" /></td>
 <?php
 							if(count($zeitraum)) {
 ?>

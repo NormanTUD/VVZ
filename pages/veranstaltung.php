@@ -208,11 +208,11 @@
 							<td><?php print create_select(create_wochentag_array(), $this_data['wochentag'], 'tag'); ?></td>
 							<td><?php print create_select($stunden, $this_data['stunde'], 'stunde'); ?></td>
 							<td><?php print create_select(create_wann_array(), $this_data['woche'], 'woche'); ?></td>
-							<td><input type="text" placeholder="erster_termin" name="erster_termin" class="datepicker" value="<?php print htmlentities($this_data['erster_termin']); ?>" /></td>
-							<td><input type="text" placeholder="anzahl_hoerer" name="anzahl_hoerer" value="<?php print htmlentities($this_data['anzahl_hoerer']); ?>" /></td>
+							<td><input type="text" placeholder="Erster Termin" name="erster_termin" class="datepicker" value="<?php print htmlentities($this_data['erster_termin']); ?>" /></td>
+							<td><input type="text" placeholder="Anzahl Hörer" name="anzahl_hoerer" value="<?php print htmlentities($this_data['anzahl_hoerer']); ?>" /></td>
 
 							<td><input type="text" name="opal_link" value="<?php print htmlentities($this_data['opal_link']); ?>" /></td>
-							<td><input type="text" placeholder="abgabe_pruefungsleistungen" name="abgabe_pruefungsleistungen" class="datepicker" value="<?php print htmlentities($this_data['abgabe_pruefungsleistungen']); ?>" /></td>
+							<td><input type="text" placeholder="Abgabe Prüfungsleistung" name="abgabe_pruefungsleistungen" class="datepicker" value="<?php print htmlentities($this_data['abgabe_pruefungsleistungen']); ?>" /></td>
 							<td><?php print create_select($gebaeude, $this_data['gebaeudewunsch'], 'gebaeudewunsch', 1); ?></td>
 							<td><input type="text" value="<?php print get_raum_name_by_id($this_data['raumwunsch']); ?>" name="raumwunsch" />
 							<!--<td><input type="checkbox" value="1" name="master_niveau" <?php print $this_data['master_niveau'] ? 'checked="checked"' : ''; ?>/></td>-->
@@ -234,7 +234,7 @@
 							<th>Hinweise für Studenten</th>
 						</tr>
 						<tr>
-							<td><textarea name="videolink" class="veranstaltung_textarea" placeholder="https://example.org/videokonferenzlink"><?php print htmlentities($this_data['videolink']); ?></textarea></td>
+							<td><textarea name="videolink" class="veranstaltung_textarea" placeholder="Videokonferenz-Link (https://…)"><?php print htmlentities($this_data['videolink']); ?></textarea></td>
 							<td><textarea name="wunsch" class="veranstaltung_textarea" placeholder="Diese Hinweise werden für den Raumplaner angezeigt"><?php print htmlentities($this_data['wunsch']); ?></textarea></td>
 							<td><textarea name="hinweis" class="veranstaltung_textarea" placeholder="Diese Hinweise werden auf der Startseite angezeigt"><?php print htmlentities($this_data['hinweis']); ?></textarea></td>
 						</tr>

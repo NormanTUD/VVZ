@@ -36,6 +36,8 @@ test.describe('Admin: alle Unterseiten', () => {
 			});
 			expect(stats.loaded, 'E2E test-mode JS must be loaded').toBe(true);
 			expect(stats.clicked).toBe(stats.fields);
+			const badPlaceholders = await page.locator('input[placeholder], textarea[placeholder]').evaluateAll((els) => els.map((e) => e.getAttribute('placeholder') || '').filter((p) => p && (/_/.test(p) || (/^[a-zäöüß]/.test(p) && !/^(https?:\/\/|z\.B\.|…)/.test(p)))));
+			expect(badPlaceholders, `Schlechte Platzhalter auf ${entry.file}: ${JSON.stringify(badPlaceholders)}`).toEqual([]);
 			await assertNoPhpFailure(page);
 			if (stats.fields > 0) {
 				const actions = await page.evaluate(() => window.__VVZ_E2E_ACTIONS.length);

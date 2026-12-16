@@ -154,7 +154,7 @@
 						<td>Ort:</td><td><input type="text" name="ort" placeholder="Ort" value="<?php print htmlentities(get_current_value("ort") ?? ""); ?>" /></td>
 					</tr>
 					<tr>
-						<td>Email:</td><td><input type="text" name="email" placeholder="Email" value="<?php print htmlentities(get_current_value("email") ?? ""); ?>" /><?php
+						<td>Email:</td><td><input type="text" name="email" placeholder="E-Mail" value="<?php print htmlentities(get_current_value("email") ?? ""); ?>" /><?php
 							if($email_error) {
 								print "<br><span class='red_text'>$email_error.</span>";
 							}
@@ -170,7 +170,7 @@
 					<tr>
 						<td>
 							<input id="username" type="hidden" autocomplete="username" value="Admin" />
-							Persönliches Administratorpasswort (mindestens 8 Zeichen):</td><td><input type="password" id="password" name="password" placeholder="" value="<?php print htmlentities(get_post("password") ?? ""); ?>" /><?php
+							Persönliches Administratorpasswort (mindestens 8 Zeichen):</td><td><input type="password" id="password" name="password" placeholder="Mindestens 8 Zeichen" value="<?php print htmlentities(get_post("password") ?? ""); ?>" /><?php
 								if($password_error) {
 										print "<br><span class='red_text'>$password_error.</span>";
 									}
