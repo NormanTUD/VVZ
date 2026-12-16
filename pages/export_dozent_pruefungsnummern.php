@@ -39,7 +39,9 @@
 ?>
 			<form method="get">
 				<input type="hidden" name="page" value="<?php print $GLOBALS['this_page_number']; ?>" />
-				<input type="hidden" name="studiengang" value="<?php print htmlentities(get_get_scalar('studiengang') ?? ""); ?>" />
+				<?php if(count($studiengaenge) <= 1) { ?>
+					<input type="hidden" name="studiengang" value="<?php print htmlentities(get_get_scalar('studiengang') ?? ""); ?>" />
+				<?php } ?>
 				Semester: <?php create_select($semester, $chosen_semester, 'semester'); ?><br>
 				<?php if(count($institute) > 1) { print "Institut: "; create_select($institute, $chosen_institut, 'institut'); print "<br />"; } ?>
 				<?php if(count($dozenten) > 1) { print "Dozent:"; create_select($dozenten, $chosen_dozent, 'dozent', 1); print "</br>"; } ?>
