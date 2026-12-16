@@ -73,7 +73,7 @@ Wichtige Umgebungsvariablen:
   E2E_DEBUG_LOGS=1              Apache-/VNC-Logs bei Fehlern ausgeben
   E2E_VERBOSE_LOGS=1            Ausführlichere Testdiagnosen
   E2E_VERBOSE_CONSOLE=1         Zusätzliche Browser-Konsolenlogs
-  E2E_NO_SOUND=1                Kein Fehler-Sound bei fehlgeschlagenem Lauf
+  E2E_NO_SOUND=1                Kein Sound bei Erfolg/Fehlschlag
   E2E_SKIP_TLS_EXTERNAL=1       Externen TLS-Check überspringen
   E2E_TLS_HOST / E2E_TLS_PORT / E2E_TLS_TIMEOUT / E2E_TLS_REQUIRED
                                 Parameter für den TLS-Audit-Test
