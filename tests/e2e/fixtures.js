@@ -83,6 +83,18 @@ async function saveFailureArtifacts(page, testInfo, label) {
 		actions = await page.evaluate(() => (window.__VVZ_E2E_ACTIONS || []).slice(-30));
 	} catch (e) {}
 	try { body = await page.locator('body').innerText(); } catch (e) {}
+	let syntheticErrorPage = false;
+	if ((!url || url === 'about:blank' || !body.trim())) {
+		try {
+			const errs = testInfo && Array.isArray(testInfo.errors) ? testInfo.errors.map((e) => e && (e.message || String(e))).join('\n\n') : '';
+			const safe = String(errs || 'Kein sichtbarer Seiteninhalt (API-/Request-Test oder Fehler vor der Navigation).').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+			await page.setContent('<!doctype html><html><head><meta charset="utf-8"><title>E2E-Fehler</title><style>body{font-family:system-ui,sans-serif;margin:24px;background:#fff;color:#111}pre{white-space:pre-wrap;background:#f6f8fa;border:1px solid #d0d7de;border-radius:8px;padding:16px}</style></head><body><h1>E2E-Test fehlgeschlagen</h1><p>Die fehlgeschlagene Aktion hatte keine sichtbare HTML-Seite. Fehlerdetails:</p><pre>' + safe + '</pre></body></html>');
+			url = page.url();
+			title = await page.title();
+			body = await page.locator('body').innerText();
+			syntheticErrorPage = true;
+		} catch (e) {}
+	}
 	try {
 		await page.screenshot({ path: pngPath, fullPage: true, timeout: 15000, animations: 'disabled' });
 		fs.copyFileSync(pngPath, latestPng);
@@ -116,6 +128,7 @@ async function saveFailureArtifacts(page, testInfo, label) {
 		actions,
 		bodyText: body.slice(0, 8000),
 		screenshot: pngPath,
+		syntheticErrorPage,
 		html: fs.existsSync(htmlPath) ? htmlPath : ''
 	};
 	fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
@@ -229,7 +242,7 @@ const test = base.test.extend({
 		const headed = process.env.E2E_HEADED === '1';
 		const delay = Number(process.env.E2E_STEP_DELAY || (headed ? 180 : 0));
 		const allowAutosubmit = process.env.E2E_ALLOW_AUTOSUBMIT === '1';
-		await page.addInitScript(({ d, allow }) => { window.__VVZ_E2E_STEP_DELAY = d; window.__VVZ_E2E_SUPPRESS_AUTOSUBMIT = !allow; }, { d: delay, allow: allowAutosubmit });
+		await page.addInitScript(({ d, allow, headed }) => { window.__VVZ_E2E_STEP_DELAY = d; window.__VVZ_E2E_SUPPRESS_AUTOSUBMIT = !allow; window.__VVZ_E2E_HEADED = headed; }, { d: delay, allow: allowAutosubmit, headed });
 		try {
 			await page.bringToFront();
 			await page.evaluate(() => { try { window.focus(); } catch (e) {} });
