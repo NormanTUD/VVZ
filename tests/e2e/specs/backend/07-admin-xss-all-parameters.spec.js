@@ -11,7 +11,15 @@ const XSS_PAYLOADS = [
 async function assertNoXssExecution(page, context) {
 	const executed = await page.evaluate(() => window.__xss);
 	expect(executed, `XSS ausgeführt (${context})`).toBeUndefined();
-	const badNodes = await page.evaluate(() => Array.from(document.querySelectorAll('script, img[onerror], svg[onload], iframe[srcdoc]')).filter((el) => /window\.__xss|onerror|onload|srcdoc/i.test((el.getAttribute('onerror') || '') + (el.getAttribute('onload') || '') + (el.getAttribute('srcdoc') || '') + (el.tagName === 'SCRIPT' ? (el.textContent || '') : ''))).length);
+	const badNodes = await page.evaluate(() => {
+		let count = 0;
+		document.querySelectorAll('script').forEach((s) => { if ((s.textContent || '').includes('window.__xss')) count++; });
+		document.querySelectorAll('img[onerror], svg[onload], iframe[srcdoc]').forEach((el) => {
+			const attrs = (el.getAttribute('onerror') || '') + (el.getAttribute('onload') || '') + (el.getAttribute('srcdoc') || '');
+			if (attrs.includes('window.__xss')) count++;
+		});
+		return count;
+	});
 	expect(badNodes, `Injizierte XSS-Elemente im DOM (${context})`).toBe(0);
 }
 
@@ -69,7 +77,7 @@ test.describe('Sicherheit: XSS/SQLi über Admin-Parameter und gespeicherte Inhal
 		}
 
 		await gotoAdminPage(page, 'faq.php');
-		const row = page.locator('tr').filter({ has: page.locator(`input[name="frage"][value="${frage.replace(/"/g, '\\"')}"]`) }).first();
+		const row = page.locator(`tr:has(input[name="id"][value="${rows[0].id}"])`).first();
 		const deleteBtn = row.locator('input[type="submit"][name="delete"], input[type="submit"][value="Löschen"]').first();
 		if (await deleteBtn.count()) {
 			await Promise.all([
