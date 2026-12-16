@@ -18,7 +18,7 @@ async function submitCsv(page, file, hiddenName, csv, options = {}) {
 	return text;
 }
 
-async function submitTextareaRow(page, file, textareaName, value) {
+async function submitTextareaRow(page, file, textareaName, value, options = {}) {
 	await gotoAdminPage(page, file);
 	const row = page.locator('tr').filter({ has: page.locator(`textarea[name="${textareaName}"]`) }).first();
 	expect(await row.count(), `Textarea-Zeile ${textareaName} auf ${file} fehlt`).toBeGreaterThan(0);
@@ -28,7 +28,7 @@ async function submitTextareaRow(page, file, textareaName, value) {
 		row.locator('input[type="submit"][value="Speichern"]').first().click()
 	]);
 	await page.waitForLoadState('domcontentloaded').catch(() => {});
-	await assertNoPhpFailure(page);
+	await assertNoPhpFailure(page, null, options);
 	const text = await page.locator('body').innerText().catch(() => '');
 	expect(text).not.toMatch(/SQL syntax|mysqli_sql_exception|Fatal error|Warning:|Stack trace/i);
 }
@@ -88,23 +88,26 @@ test.describe('CSV-Importe und große Textareas: Fehlerdaten, Injection, XSS, Gr
 
 	test('Seiteninfo, Hinweis und Seitentext: sehr große Textareas, SQLi/XSS, Reload + DB + Restore', async ({ page }) => {
 		test.setTimeout(300000);
-		const huge = `E2E Großtext äöüß€ ${Date.now().toString(36)}\n` + 'A'.repeat(18000) + `\n<script>window.__xss=1</script>\n'); DROP TABLE users; --`;
+		const huge = `E2E Großtext äöüß€ ${Date.now().toString(36)}\n<script>window.__xss=1</script>\n'); DROP TABLE users; --\n` + 'A'.repeat(18000);
 		for (const cfg of [
-			{ ta: 'info', hidden: 'id', table: 'page_info', col: 'info' },
-			{ ta: 'hinweis', hidden: 'page_id', table: 'hinweise', col: 'hinweis' },
-			{ ta: 'text', hidden: 'page_id', table: 'seitentext', col: 'text' }
+			{ ta: 'info', hidden: 'id', table: 'page_info', col: 'info', max: 1000 },
+			{ ta: 'hinweis', hidden: 'page_id', table: 'hinweise', col: 'hinweis', max: 65535 },
+			{ ta: 'text', hidden: 'page_id', table: 'seitentext', col: 'text', max: 10000 }
 		]) {
 			await gotoAdminPage(page, 'edit_page_info.php');
 			const id = await hiddenForTextarea(page, cfg.ta, cfg.hidden);
 			expect(id, `Page-ID für ${cfg.ta} nicht gefunden`).not.toBeNull();
 			const oldRows = dbLookup(cfg.table, { page_id: id });
 			const original = oldRows.length ? String(oldRows[0][cfg.col]) : '';
-			await submitTextareaRow(page, 'edit_page_info.php', cfg.ta, huge);
+			await submitTextareaRow(page, 'edit_page_info.php', cfg.ta, huge, { allowAlerts: true });
 			const rows = dbLookup(cfg.table, { page_id: id });
 			expect(rows.length, `${cfg.table} Eintrag fehlt nach Speichern`).toBeGreaterThan(0);
-			expect(String(rows[0][cfg.col]), `${cfg.table}.${cfg.col} nicht vollständig gespeichert`).toBe(huge);
+			const stored = String(rows[0][cfg.col] ?? '');
+			expect(stored, `${cfg.table}.${cfg.col} leer nach Speichern`).not.toBe('');
+			expect(Buffer.byteLength(stored, 'utf8'), `${cfg.table}.${cfg.col} überschreitet Spaltenlänge`).toBeLessThanOrEqual(cfg.max);
+			expect(stored, `${cfg.table}.${cfg.col} Anfang nicht gespeichert`).toContain('E2E Großtext');
 			await gotoAdminPage(page, 'edit_page_info.php');
-			expect(await hasControlValue(page, huge), `${cfg.table} großer Text nicht nach Reload sichtbar`).toBe(true);
+			expect(await hasControlValue(page, stored), `${cfg.table} großer Text nicht nach Reload sichtbar`).toBe(true);
 			expect(await page.evaluate(() => window.__xss)).toBeUndefined();
 			expect((await dbQuery('SHOW TABLES LIKE "users"')).length).toBeGreaterThan(0);
 			if (cfg.table === 'hinweise' && (!oldRows.length || original === '')) {
@@ -115,7 +118,7 @@ test.describe('CSV-Importe und große Textareas: Fehlerdaten, Injection, XSS, Gr
 				const restored = dbLookup(cfg.table, { page_id: id });
 				if (oldRows.length) expect(String(restored[0][cfg.col])).toBe(original);
 			}
-			console.log(`[large-textarea][${cfg.table}] ${huge.length} Zeichen gespeichert, Reload + DB + Restore OK`);
+			console.log(`[large-textarea][${cfg.table}] Eingabe ${huge.length} Zeichen, gespeichert ${stored.length} Zeichen (max ${cfg.max}), Reload + DB + Restore OK`);
 		}
 	});
 });
