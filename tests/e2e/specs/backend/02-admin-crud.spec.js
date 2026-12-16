@@ -119,7 +119,7 @@ test.describe('Admin: falsche und richtige Eingaben', () => {
 		await gotoAdminPage(page, 'faq.php');
 		const createForm = 'tr:has(input[name="create_faq"])';
 		await fillAndSubmit(page, createForm, { frage: '', antwort: '', wie_oft_gestellt: 'abc' }, 'Speichern', { allowAlerts: true });
-		expect(await bodyText(page)).toMatch(/darf nicht leer sein|konnte nicht|erfolgreich/i);
+		expect(await bodyText(page)).toMatch(/dürfen nicht leer sein|darf nicht leer sein|konnte nicht|erfolgreich/i);
 		await gotoAdminPage(page, 'faq.php');
 		await fillAndSubmit(page, createForm, { frage: `E2E Frage ${stamp}`, antwort: `E2E Antwort ${stamp}`, wie_oft_gestellt: '3' });
 		const text = await bodyText(page);
