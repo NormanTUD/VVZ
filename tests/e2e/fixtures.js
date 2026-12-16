@@ -80,11 +80,17 @@ async function annotateFailureScreenshot(page, testInfo) {
 			};
 			const errRx = /fatal error|warning:|notice:|deprecated:|exception|mysqli_sql|undefined array|undefined variable|undefined index|darf nicht|konnte nicht|existierte bereits|fehler|error/i;
 			let target = null;
-			const candidates = Array.from(document.querySelectorAll('.square, .toast-error, .toast-warning, .password_change_warning, .error_text, .warning_text, .error, .warning, pre, [class*="error"], [class*="warning"]')).filter(visible);
+			const meaningful = (el) => {
+				if (!visible(el)) return false;
+				if (el.closest('.warning_studienordnung_div')) return false;
+				if (/Trotz aller Sorgfaltsmaßnahmen/i.test(el.innerText || el.textContent || '')) return false;
+				return true;
+			};
+			const candidates = Array.from(document.querySelectorAll('.square, .toast-error, .toast-warning, .password_change_warning, .error_text, .warning_text, .error, .warning, pre, [class*="error"], [class*="warning"]')).filter(meaningful);
 			target = candidates.find((el) => errRx.test((el.innerText || el.textContent || '').trim()));
 			if (!target && candidates.length) target = candidates[0];
 			if (!target && errorText) {
-				const nodes = Array.from(document.querySelectorAll('h1,h2,h3,p,pre,li,td,div')).filter(visible);
+				const nodes = Array.from(document.querySelectorAll('h1,h2,h3,p,pre,li,td,div')).filter(meaningful);
 				target = nodes.find((el) => errRx.test((el.innerText || '').trim()) && el.getBoundingClientRect().height < window.innerHeight * 0.8);
 			}
 			if (!target) {

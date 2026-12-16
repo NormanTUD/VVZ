@@ -2,8 +2,17 @@ const { test, expect } = require('../../fixtures');
 const { meta, assertNoPhpFailure, dbLookup, dbQuery, hasControlValue } = require('../../helpers');
 const FILTER_START = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}`;
 
+async function openFilter(page) {
+	const input = page.locator('#filter_vltitel');
+	if (await input.isVisible().catch(() => false)) return;
+	const toggle = page.locator('#filter_toggle');
+	if (await toggle.count()) await toggle.click().catch(() => {});
+	await input.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+}
+
 async function submitFilter(page, values) {
 	await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
+	await openFilter(page);
 	for (const [name, value] of Object.entries(values)) {
 		const loc = page.locator(`#filter [name="${name}"]`).first();
 		if (!(await loc.count())) continue;
@@ -37,6 +46,7 @@ test.describe('Startseite: ausführlicher Abschluss-Test (öffentlich)', () => {
 	test('Grundstruktur, DB-Inhalte, Filteroptionen und kombinierte Filter', async ({ page }) => {
 		test.setTimeout(300000);
 		const resp = await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
+	await openFilter(page);
 		await assertNoPhpFailure(page, resp);
 		const text = await page.locator('body').innerText();
 		expect(text.length).toBeGreaterThan(100);

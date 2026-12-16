@@ -36,6 +36,9 @@ test.describe('Öffentlich ohne Login', () => {
 		const resp = await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page, resp);
 		const search = page.locator('#filter_vltitel');
+		if (!(await search.isVisible().catch(() => false))) {
+			await page.locator('#filter_toggle').click();
+		}
 		await expect(search).toBeVisible();
 		await page.evaluate((term) => window.VVZ_E2E.search(term), meta.fake.veranstaltungName);
 		expect(await search.inputValue()).toBe(meta.fake.veranstaltungName);

@@ -127,6 +127,8 @@ async function collectPageDiagnostics(page, context = '') {
 			const seen = new Set();
 			for (const n of nodes) {
 				if (!n || !n.innerText) continue;
+				if (n.closest && n.closest('.warning_studienordnung_div')) continue;
+				if (/Trotz aller Sorgfaltsmaßnahmen/i.test(n.innerText)) continue;
 				const t = n.innerText.trim().replace(/\s+/g, ' ').slice(0, 500);
 				if (!t || seen.has(t)) continue;
 				seen.add(t);

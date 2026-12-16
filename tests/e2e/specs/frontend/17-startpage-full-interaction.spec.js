@@ -2,17 +2,27 @@ const { test, expect } = require('../../fixtures');
 const { meta, assertNoPhpFailure } = require('../../helpers');
 const FILTER_START = `startseite?studiengang=${encodeURIComponent(meta.fake.studiengangId)}&semester=${encodeURIComponent(meta.fake.semesterId)}&institut=${encodeURIComponent(meta.fake.instituteId)}`;
 
+async function openFilter(page) {
+	const input = page.locator('#filter_vltitel');
+	if (await input.isVisible().catch(() => false)) return;
+	const toggle = page.locator('#filter_toggle');
+	if (await toggle.count()) await toggle.click().catch(() => {});
+	await input.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+}
+
 test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
 	test('alle Filterfelder befüllen, Selects durchprobieren, Checkbox + Filtern klicken', async ({ page }) => {
 		test.setTimeout(300000);
 		await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
+		await openFilter(page);
 		await assertNoPhpFailure(page);
 
 		const selectIds = ['filter_veranstaltungstyp', 'filter_pruefungstyp', 'filter_wochentag', 'filter_stunde', 'filter_dozent', 'filter_gebaeude'];
 		for (const id of selectIds) {
 			await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
+		await openFilter(page);
 			const sel = page.locator(`#${id}`);
 			if (!(await sel.count())) continue;
 			const opts = (await sel.locator('option').evaluateAll((os) => os.map((o) => o.value).filter((v) => v !== ''))).slice();
@@ -20,6 +30,7 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 			const picks = [...new Set([opts[0], opts[Math.floor(opts.length / 2)], opts[opts.length - 1]])];
 			for (const val of picks) {
 				await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
+		await openFilter(page);
 				await page.locator(`#${id}`).selectOption(String(val));
 				const submit = page.locator('#filter input[type="submit"][value="Filtern"]').first();
 				await Promise.all([
@@ -34,6 +45,7 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 		}
 
 		await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
+		await openFilter(page);
 		await page.locator('#filter_vltitel').fill(meta.fake.veranstaltungName);
 		const opal = page.locator('#filter_opal');
 		if (await opal.count()) {
@@ -58,6 +70,7 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 	test('alle sichtbaren Links/Buttons auf Startseite und Veranstaltungsdetail anklicken', async ({ page }) => {
 		test.setTimeout(300000);
 		await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
+		await openFilter(page);
 		await assertNoPhpFailure(page);
 		const links = await page.evaluate(() => {
 			const base = location.origin;
@@ -77,6 +90,7 @@ test.describe('Startseite: intensive Interaktion (öffentlich)', () => {
 		});
 		for (const href of links) {
 			await page.goto(FILTER_START, { waitUntil: 'domcontentloaded' });
+		await openFilter(page);
 			const nav = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
 			await page.evaluate((h) => {
 				const a = Array.from(document.querySelectorAll('a[href]')).find((el) => el.offsetParent && el.getAttribute('href') === h);
