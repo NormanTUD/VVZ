@@ -25,13 +25,14 @@
 	}
 	setcookie($GLOBALS["cookie_hash"].'_session_id', '', $cookie_options);
 	
-	$protocol = stripos($_SERVER['SERVER_PROTOCOL'],'https') === true ? 'https://' : 'http://';
-	
-	$header = $_SERVER['HTTP_HOST'].'/'.dirname($_SERVER['REQUEST_URI']).'/startseite';
-	$header = preg_replace('/\/{2,}/', '/', $header);
-	$header = "Location: $protocol".$header;
-
-	header($header);
+	$request_path = str_replace(array("\r", "\n"), '', $_SERVER['REQUEST_URI'] ?? '/');
+	$dir = str_replace('\\', '/', dirname($request_path));
+	$dir = rtrim($dir, '/');
+	if($dir === '.' || $dir === '/') {
+		$dir = '';
+	}
+	$dir = preg_replace('/\/{2,}/', '/', $dir);
+	header("Location: ".$dir.'/startseite');
 
 	print "Sie werden auf die Startseite umgeleitet...";
 ?>
