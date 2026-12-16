@@ -259,7 +259,7 @@ test.describe('Stundenplanersteller: alle Modi, Überlappungen, Kohärenz und Co
 		expect(await cbAfter.isChecked(), 'Gespeicherte Auswahl ist nach Reload nicht vorausgewählt').toBe(true);
 
 		// Kaputte/andersartige Cookies dürfen keine Warnings/Fatals erzeugen.
-		for (const bad of ['abc', '1,,2,', 'a:1:{i:0;s:1:"x";}', '123456789012345678901234567890']) {
+		for (const bad of ['abc', '1%2C%2C2%2C', 'a%3A1%3A%7Bi%3A0%3Bs%3A1%3A%22x%22%3B%7D', '123456789012345678901234567890']) {
 			await context.clearCookies();
 			await context.addCookies([{ name: 'additiver_stundenplan', value: bad, url: baseURL }]);
 			resp = await page.goto(`startseite?veranstaltung=${Number(event.id)}&generate_cookie_stundenplan=1`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
