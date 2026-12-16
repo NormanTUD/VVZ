@@ -17,11 +17,16 @@
 		$institute = create_institute_array();
 		$dozenten = create_dozenten_array();
 		$semester = create_semester_array_short();
+		$scalar_get = function ($key) {
+			$value = get_get($key);
+			return is_scalar($value) ? (string)$value : null;
+		};
 
 		$chosen_institut = null;
 
 		try {
-			$chosen_institut = (get_get('institut') ? get_get('institut') : $institute[key($institute)][0]);
+			$chosen_inst_raw = $scalar_get('institut');
+			$chosen_institut = ($chosen_inst_raw !== null && $chosen_inst_raw !== '') ? $chosen_inst_raw : $institute[key($institute)][0];
 		} catch (\Throwable $e) {
 			// Wenn kein Institut definiert
 		}
@@ -31,15 +36,15 @@
 		} else {
 			$studiengaenge = create_studiengang_array_by_institut_id($chosen_institut);
 
-			$chosen_semester = (get_get('semester') ? get_get('semester') : get_this_semester()[0]);
-			$chosen_dozent = (get_get('dozent') ? get_get('dozent') : null);
-			$chosen_studiengang = (get_get('studiengang') ? get_get('studiengang') : null);
-			$chosen_pruefungsamt = (get_get('pruefungsamt') ? get_get('pruefungsamt') : null);
-			$studiengang_group_by = (get_get('studiengang_group_by') ? get_get("studiengang_group_by") : null);
+			$chosen_semester = ($scalar_get('semester') !== null && $scalar_get('semester') !== '') ? $scalar_get('semester') : (get_this_semester()[0] ?? null);
+			$chosen_dozent = $scalar_get('dozent');
+			$chosen_studiengang = $scalar_get('studiengang');
+			$chosen_pruefungsamt = $scalar_get('pruefungsamt');
+			$studiengang_group_by = $scalar_get('studiengang_group_by');
 ?>
 			<form method="get">
 				<input type="hidden" name="page" value="<?php print $GLOBALS['this_page_number']; ?>" />
-				<input type="hidden" name="studiengang" value="<?php print htmlentities(get_get('studiengang') ?? ""); ?>" />
+				<input type="hidden" name="studiengang" value="<?php print htmlentities($scalar_get('studiengang') ?? ""); ?>" />
 				Semester: <?php create_select($semester, $chosen_semester, 'semester'); ?><br>
 				<?php if(count($institute) > 1) { print "Institut: "; create_select($institute, $chosen_institut, 'institut'); print "<br />"; } ?>
 				<?php if(count($dozenten) > 1) { print "Dozent:"; create_select($dozenten, $chosen_dozent, 'dozent', 1); print "</br>"; } ?>
