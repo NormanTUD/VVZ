@@ -8664,7 +8664,7 @@ SE 1/2 oder BZW
 				foreach ($reihen as $this_reihe) {
 					if(is_array($this_reihe)) {
 ?>
-						<form method="post" enctype="multipart/form-data" action="admin?page=<?php print $GLOBALS['this_page_number']; ?>&institut=<?php print htmlentities(get_get('institut') ?? ""); ?>&semester=<?php print htmlentities($semester ?? ""); ?>">
+						<form method="post" enctype="multipart/form-data" action="admin?page=<?php print $GLOBALS['this_page_number']; ?>&institut=<?php print htmlentities(get_get_scalar('institut') ?? ""); ?>&semester=<?php print htmlentities(is_scalar($semester) ? (string)$semester : ""); ?>">
 						<tr>
 <?php
 							$j = 0;
