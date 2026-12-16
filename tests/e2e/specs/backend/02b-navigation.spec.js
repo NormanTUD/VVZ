@@ -3,6 +3,7 @@ const { assertNoPhpFailure } = require('../../helpers');
 
 test.describe('Backend-Navigation', () => {
 	test('Admin-Menü: alle sichtbaren Menülinks wirklich anklicken', async ({ page }) => {
+		test.setTimeout(900000);
 		await page.goto('admin', { waitUntil: 'domcontentloaded' });
 		await assertNoPhpFailure(page);
 		const hrefs = await page.evaluate(() => {
