@@ -1807,12 +1807,12 @@ declare(ticks=1);
 		}
 
 		if(is_null($last_access)) { // Falls noch nie aufgerufen wurde
-			$query = 'update api_auth_codes set last_access = now() where auth_code = '.esc($auth_code);
+			$query = 'update api_auth_codes set last_access = now() where BINARY auth_code = BINARY '.esc($auth_code);
 			rquery($query);
 			return 1;
 		} else {
 			if($last_access >= 1) {
-				$query = 'update api_auth_codes set last_access = now() where auth_code = '.esc($auth_code);
+				$query = 'update api_auth_codes set last_access = now() where BINARY auth_code = BINARY '.esc($auth_code);
 				rquery($query);
 			}
 
@@ -1834,7 +1834,7 @@ declare(ticks=1);
 	}
 
 	function is_valid_auth_code ($auth_code) {
-		$query = 'SELECT `auth_code` FROM `api_auth_codes` WHERE `auth_code` = '.esc($auth_code);
+		$query = 'SELECT `auth_code` FROM `api_auth_codes` WHERE BINARY `auth_code` = BINARY '.esc($auth_code);
 		$result = rquery($query);
 
 		$is_valid = 0;
@@ -2943,7 +2943,7 @@ declare(ticks=1);
 			return null;
 		}
 
-		$query = 'SELECT `id` FROM `api_auth_codes` WHERE `auth_code` = '.esc($id);
+		$query = 'SELECT `id` FROM `api_auth_codes` WHERE BINARY `auth_code` = BINARY '.esc($id);
 		return get_single_row_from_query($query);
 	}
 
@@ -3553,7 +3553,7 @@ WHERE 1
 		));
 		if($email === null || $grund === null) { return; }
 		$auth_code = generate_random_string(30);
-		while (get_single_row_from_query("select count(*) from api_auth_codes where auth_code = ".esc($auth_code))) {
+		while (get_single_row_from_query("select count(*) from api_auth_codes where BINARY auth_code = BINARY ".esc($auth_code))) {
 			$auth_code = generate_random_string(30);
 		}
 
@@ -4028,7 +4028,7 @@ WHERE 1
 
 	function delete_api ($auth_code) {
 		if(!check_function_rights(__FUNCTION__)) { return; }
-		$query = 'DELETE FROM `api_auth_codes` WHERE `auth_code` = '.esc($auth_code);
+		$query = 'DELETE FROM `api_auth_codes` WHERE BINARY `auth_code` = BINARY '.esc($auth_code);
 		return simple_query_success_fail_message($query, 'Der API-Zugang wurde erfolgreich gelöscht.', 'Der API-Zugang konnte nicht gelöscht werden.');
 	}
 
@@ -4457,7 +4457,7 @@ WHERE 1
 			]
 		));
 
-		$query = 'UPDATE `api_auth_codes` SET `email` = '.esc($email).', `ansprechpartner` = '.esc($ansprechpartner).', `grund` = '.esc($grund).' WHERE `auth_code` = '.esc($auth_code);
+		$query = 'UPDATE `api_auth_codes` SET `email` = '.esc($email).', `ansprechpartner` = '.esc($ansprechpartner).', `grund` = '.esc($grund).' WHERE BINARY `auth_code` = BINARY '.esc($auth_code);
 		return simple_query_success_fail_message($query, 'API-Zugang erfolgreich editiert.', 'API-Zugang konnte nicht editiert werden.');
 	}
 

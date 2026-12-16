@@ -6,10 +6,10 @@
 <title>VVZ E2E VNC</title>
 <style>
 	html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: system-ui, sans-serif; }
-	#layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 27vw, 440px); width: 100vw; height: 100vh; }
+	#layout { display: grid; grid-template-columns: clamp(330px, 27vw, 440px) minmax(0, 1fr); width: 100vw; height: 100vh; }
 	#stage { position: relative; min-width: 0; min-height: 0; background: #000; display: flex; }
 	iframe { flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: #000; display: block; }
-	#side { height: 100vh; box-sizing: border-box; overflow-y: auto; background: #0c1828; border-left: 1px solid #35567f; padding: 10px 12px 20px; color: #fff; font-size: 12px; scrollbar-width: thin; scrollbar-color: #35567f transparent; }
+	#side { height: 100vh; box-sizing: border-box; overflow-y: auto; background: #0c1828; border-right: 1px solid #35567f; padding: 10px 12px 20px; color: #fff; font-size: 12px; scrollbar-width: thin; scrollbar-color: #35567f transparent; }
 	#side::-webkit-scrollbar { width: 8px; }
 	#side::-webkit-scrollbar-thumb { background: #35567f; border-radius: 999px; }
 	#vvz-e2e-hud { display: flex; flex-direction: column; gap: 8px; }
@@ -59,17 +59,14 @@
 	#vvz-vnc-control button:hover { background: #2b7cf0; }
 	.empty { color: #6f8fae; font-size: 11px; }
 	@media (max-width: 900px) {
-		#layout { grid-template-columns: 1fr; grid-template-rows: 55vh 45vh; }
+		#layout { grid-template-columns: 1fr; grid-template-rows: 45vh 55vh; }
+		#side { height: 45vh; border-right: 0; border-bottom: 1px solid #35567f; }
 		#stage { height: 55vh; }
-		#side { height: 45vh; border-left: 0; border-top: 1px solid #35567f; }
 	}
 </style>
 </head>
 <body>
 <div id="layout">
-	<div id="stage">
-		<iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
-	</div>
 	<aside id="side">
 		<div id="vvz-e2e-hud">
 			<div id="vvz-vnc-control" role="region" aria-label="VNC-Steuerung">
@@ -112,6 +109,9 @@
 			</div>
 		</div>
 	</aside>
+	<div id="stage">
+		<iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
+	</div>
 </div>
 <script>
 (function () {
