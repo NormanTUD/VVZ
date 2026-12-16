@@ -6334,6 +6334,7 @@ INSERT INTO
 	}
 
 	function my_strip_tags ($str) {
+		$str = $str === null ? '' : (string)$str;
 		$str = preg_replace('/<br\s*\/*>/', "\n", $str);
 		return strip_tags($str);
 	}
@@ -6417,19 +6418,19 @@ INSERT INTO
 					$benutzte_gebaeude[] = $row[7];
 				}
 
-				$veranstaltungstyp = $row[5];
-				$woche = $row[6];
+				$veranstaltungstyp = $row[5] ?? '';
+				$woche = $row[6] ?? '';
 
 				$eintrag = '';
-				if($woche == 'keine Angabe') {
+				if($woche === 'keine Angabe') {
 					$eintrag = '<i>Blockveranstaltung</i><br />';
-				} else if($woche != 'jede Woche') {
-					$eintrag = ucwords($woche).":<br />\n";
+				} else if($woche !== '' && $woche !== 'jede Woche') {
+					$eintrag = ucwords((string)$woche).":<br />\n";
 				}
 
-				$eintrag .= "<b>$name</b><br /><i>".htmlentities($row[3])."</i><br />$ort<br /><i>".htmlentities($veranstaltungstyp)."</i>";
+				$eintrag .= "<b>$name</b><br /><i>".htmlentities((string)($row[3] ?? ''))."</i><br />$ort<br /><i>".htmlentities((string)$veranstaltungstyp)."</i>";
 				$has_collisions = 0;
-				if(array_key_exists($wochentag, $stundenplan) && array_key_exists($stunde, $stundenplan[$wochentag]) && strlen($stundenplan[$wochentag][$stunde])) {
+				if($wochentag !== null && array_key_exists($wochentag, $stundenplan) && $stunde !== null && array_key_exists($stunde, $stundenplan[$wochentag]) && strlen($stundenplan[$wochentag][$stunde])) {
 					$andere_veranstaltung_gerade_ungerade = $veranstaltungen_liste[$wochentag][$stunde][1];
 					$kollision = '';
 					if($andere_veranstaltung_gerade_ungerade == $woche || $woche == 'jede Woche' || $andere_veranstaltung_gerade_ungerade == 'jede Woche') {
@@ -6453,14 +6454,16 @@ INSERT INTO
 					$collisions_reported = 1;
 				}
 
-				if(preg_match('/^(\d+)-(\d+)$/', $stunde ?? "", $founds)) {
-					foreach (range($founds[1], $founds[2]) as $this_hour) {
-						$stundenplan[$wochentag][$this_hour] = $eintrag;
+				if($wochentag !== null && $wochentag !== '' && array_key_exists($wochentag, $stundenplan)) {
+					if(preg_match('/^(\d+)-(\d+)$/', $stunde ?? "", $founds)) {
+						foreach (range($founds[1], $founds[2]) as $this_hour) {
+							$stundenplan[$wochentag][$this_hour] = $eintrag;
+						}
+					} else if($stunde !== null && $stunde !== '') {
+						$stundenplan[$wochentag][$stunde] = $eintrag;
 					}
-				} else {
-					$stundenplan[$wochentag][$stunde] = $eintrag;
+					$veranstaltungen_liste[$wochentag][$stunde] = array($name, $row[6] ?? '');
 				}
-				$veranstaltungen_liste[$wochentag][$stunde] = array($name, $row[6]);
 			}
 
 			$stunden = array(
@@ -6508,7 +6511,7 @@ INSERT INTO
 					$id = preg_replace("/[^A-Za-z0-9 ]/", '', $id);
 					$veranstaltung_text = "";
 					try {
-						$veranstaltung_text = $stundenplan[$tag][$stunde_key];
+						$veranstaltung_text = $stundenplan[$tag][$stunde_key] ?? '';
 					} catch (\Throwable $e) {
 						if(!array_key_exists($tag, $stundenplan)) {
 							$stundenplan[$tag] = [];
