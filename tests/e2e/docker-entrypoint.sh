@@ -120,7 +120,15 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 		sleep 0.2
 	done
 	sleep 0.5
-	DISPLAY=:99 openbox >/tmp/openbox.log 2>&1 &
+	if command -v xsetroot >/dev/null 2>&1; then
+		DISPLAY=:99 xsetroot -solid '#1b2838' >/dev/null 2>&1 || true
+	fi
+	DISPLAY=:99 openbox --sm-disable >/tmp/openbox.log 2>&1 &
+	OPENBOX_PID=$!
+	for i in $(seq 1 20); do
+		kill -0 "$OPENBOX_PID" 2>/dev/null && break
+		sleep 0.2
+	done
 	x11vnc -display :99 -rfbport 5900 -localhost -forever -shared -nopw -noxdamage -quiet >/tmp/x11vnc.log 2>&1 &
 	X11VNC_PID=$!
 	VNC_WEB=""
@@ -146,12 +154,6 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 		if curl -fsS http://127.0.0.1:${E2E_CONTROL_PORT:-6081}/state >/dev/null 2>&1; then break; fi
 		sleep 0.2
 	done
-	BG_CHROME="$(find /root/.cache/ms-playwright /ms-playwright /opt/e2e -type f \( -name chrome -o -name chromium \) 2>/dev/null | head -1 || true)"
-	if [ -n "$BG_CHROME" ]; then
-		DISPLAY=:99 "$BG_CHROME" --user-data-dir=/tmp/vvz-e2e-bg-profile --no-sandbox --disable-setuid-sandbox --no-first-run --no-default-browser-check --disable-gpu --disable-dev-shm-usage --disable-session-crashed-bubble --hide-scrollbars --app="http://127.0.0.1:${E2E_CONTROL_PORT:-6081}/background" --window-position=0,0 --window-size=1600,1100 >/tmp/vvz-e2e-background.log 2>&1 &
-	else
-		echo "[VNC] Hintergrund-Browser nicht gefunden; Testfenster bleiben trotzdem schnell."
-	fi
 	VNC_URL="http://127.0.0.1:${E2E_HOST_VNC_PORT:-6080}/vvz-control.html?control_port=${E2E_HOST_CONTROL_PORT:-6081}"
 	echo "Headed browser view: $VNC_URL (webroot $VNC_WEB)"
 	for i in $(seq 1 30); do

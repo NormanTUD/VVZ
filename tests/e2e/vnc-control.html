@@ -117,7 +117,7 @@
 		</div>
 	</aside>
 	<div id="stage" class="vnc-wait">
-		<iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=websockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
+		<iframe id="vvz-vnc-frame" inert tabindex="-1" src="vnc.html?autoconnect=true&resize=scale&path=%2Fwebsockify" allow="clipboard-read; clipboard-write" allowfullscreen></iframe>
 		<div id="vnc-overlay" role="status" aria-live="polite">
 			<div class="spinner" id="vnc-spinner" aria-hidden="true"></div>
 			<div id="vnc-overlay-text">VNC verbindet ...</div>
@@ -170,7 +170,7 @@
 	var vncDisconnectedChecks = 0;
 	var vncLoadedOnce = false;
 	var vncStartedAt = Date.now();
-	var vncBaseSrc = frame.getAttribute('data-base-src') || 'vnc.html?autoconnect=true&resize=scale&path=websockify';
+	var vncBaseSrc = frame.getAttribute('data-base-src') || 'vnc.html?autoconnect=true&resize=scale&path=%2Fwebsockify';
 	frame.setAttribute('data-base-src', vncBaseSrc);
 	frame.addEventListener('load', function () { vncLoadedOnce = true; vncStartedAt = Date.now(); vncDisconnectedChecks = 0; setVncReady(true); poll(); });
 
@@ -480,17 +480,15 @@
 			return;
 		}
 		var info = vncStatusInfo();
-		if (info.ready) {
+		if (info.ready || vncLoadedOnce) {
 			setVncReady(true);
-			vncDisconnectedChecks = 0;
-		} else {
-			setVncReady(false, 'VNC verbindet ...');
-			if (info.disconnected) {
-				vncDisconnectedChecks++;
+			if (!info.disconnected) vncDisconnectedChecks = 0;
+		}
+		if (info.disconnected) {
+			vncDisconnectedChecks++;
 			if (vncDisconnectedChecks >= 8) {
 				vncDisconnectedChecks = 0;
 				reconnectVnc();
-			}
 			}
 		}
 	}, 500);

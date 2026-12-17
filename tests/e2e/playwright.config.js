@@ -25,7 +25,26 @@ module.exports = defineConfig({
 	use: {
 		baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1/v/fakeuni/',
 		headless: process.env.E2E_HEADED !== '1',
-		launchOptions: { slowMo: Number(process.env.E2E_SLOW_MO || (process.env.E2E_HEADED === '1' ? 15 : 0)), args: process.env.E2E_HEADED === '1' ? ['--window-position=0,0', '--window-size=1440,1000', '--start-maximized', '--ozone-platform=x11', '--disable-gpu'] : [] },
+		launchOptions: {
+			slowMo: Number(process.env.E2E_SLOW_MO || (process.env.E2E_HEADED === '1' ? 15 : 0)),
+			args: [
+				'--no-sandbox',
+				'--disable-setuid-sandbox',
+				'--disable-dev-shm-usage',
+				...(process.env.E2E_HEADED === '1' ? [
+					'--window-position=0,0',
+					'--window-size=1440,1000',
+					'--start-maximized',
+					'--ozone-platform=x11',
+					'--disable-gpu',
+					'--disable-gpu-compositing',
+					'--disable-accelerated-2d-canvas',
+					'--disable-session-crashed-bubble',
+					'--no-first-run',
+					'--no-default-browser-check'
+				] : [])
+			]
+		},
 		viewport: { width: 1440, height: 1000 },
 		storageState: 'generated/auth.json',
 		ignoreHTTPSErrors: true,
