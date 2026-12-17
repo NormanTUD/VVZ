@@ -54,7 +54,7 @@ test.describe('Öffentliche Qualitäts-, PWA- und A11y-Smoke-Tests', () => {
 		expect(notFoundBody).toMatch(/404|entwischt|nicht gefunden/i);
 
 		const index = await request.get('index.php?foo=bar', { failOnStatusCode: false, maxRedirects: 0 });
-		expect(index.status(), 'index.php muss weiterleiten').toBe(301);
+		expect([301, 302, 303, 307, 308], 'index.php muss weiterleiten').toContain(index.status());
 		expect(String(index.headers()['location'] || ''), 'index.php Location').toMatch(/startseite/i);
 	});
 

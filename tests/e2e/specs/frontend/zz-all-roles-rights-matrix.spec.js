@@ -134,7 +134,7 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 		});
 	}
 
-	test('Rollen-UI setzt Rechte exakt, erster Login verlangt Einwilligung und Rechteentzug greift sofort', async ({ page }) => {
+	test('Rollen-UI setzt Rechte exakt, erster Login verlangt Einwilligung und Rechteentzug greift sofort', async ({ page, browser }) => {
 		test.setTimeout(600000);
 		const stamp = Date.now().toString(36);
 		const roleName = `E2E UI Rechte ${stamp}`;
@@ -144,6 +144,8 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 		const deniedFiles = ['accounts.php', 'roles.php', 'veranstaltungen.php'];
 		let roleId = null;
 		let userId = null;
+		let restrictedCtx = null;
+		let restrictedPage = null;
 		const progress = progressLogger('Rechte-UI + Einwilligung', 7, 1);
 		let step = 0;
 		const next = (detail) => { step++; progress(step, detail); };
@@ -163,15 +165,15 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 			}
 		};
 		const loginLimited = async () => {
-			await page.goto('admin', { waitUntil: 'domcontentloaded' });
-			await page.locator('input[name="username"]').fill(username);
-			await page.locator('input[name="password"]').fill(password);
+			await restrictedPage.goto('admin', { waitUntil: 'domcontentloaded' });
+			await restrictedPage.locator('input[name="username"]').fill(username);
+			await restrictedPage.locator('input[name="password"]').fill(password);
 			await Promise.all([
-				page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
-				page.locator('input[type="submit"][value="Anmelden"]').click()
+				restrictedPage.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				restrictedPage.locator('input[type="submit"][value="Anmelden"]').click()
 			]);
-			await page.waitForLoadState('domcontentloaded').catch(() => {});
-			await assertNoPhpFailure(page, null, { allowAlerts: true });
+			await restrictedPage.waitForLoadState('domcontentloaded').catch(() => {});
+			await assertNoPhpFailure(restrictedPage, null, { allowAlerts: true });
 		};
 		try {
 			next(`Admin legt Rolle „${roleName}“ mit Rechten für Gebäude und FAQ an`);
@@ -221,61 +223,60 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 			expect(roleToUser.length, 'Rolle wurde dem Benutzer nicht zugeordnet').toBe(1);
 			expect(Number(roleToUser[0].role_id)).toBe(Number(roleId));
 
-			next('Admin meldet sich ab');
-			await page.goto('logout.php', { waitUntil: 'domcontentloaded' });
-			await page.waitForLoadState('domcontentloaded').catch(() => {});
-
-			next('Neuer Benutzer loggt sich ein und muss die Einwilligung ankreuzeln');
+			next('Neuer Benutzer loggt sich in separatem Kontext ein');
+			restrictedCtx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+			restrictedPage = await restrictedCtx.newPage();
 			await loginLimited();
-			const privacy = page.locator('form:has(input[name="sdsg_einverstanden"])').first();
+			const privacy = restrictedPage.locator('form:has(input[name="sdsg_einverstanden"])').first();
 			expect(await privacy.count(), 'Einwilligungsformular beim ersten Login fehlt').toBeGreaterThan(0);
 			const privacyText = await privacy.innerText();
 			expect(privacyText, 'Hinweistext zum Ankreuzeln fehlt').toMatch(/Ankreuzeln/i);
 			await privacy.locator('input[name="sdsg_einverstanden"]').check();
 			await Promise.all([
-				page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				restrictedPage.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
 				privacy.locator('input[type="submit"][value="Akzeptieren"]').click()
 			]);
-			await page.waitForLoadState('domcontentloaded').catch(() => {});
-			await assertNoPhpFailure(page, null, { allowAlerts: true });
+			await restrictedPage.waitForLoadState('domcontentloaded').catch(() => {});
+			await assertNoPhpFailure(restrictedPage, null, { allowAlerts: true });
 			const accepted = await dbQuery(`SELECT accepted_public_data FROM users WHERE id = ${Number(userId)}`);
 			expect(String(accepted[0].accepted_public_data), 'Einwilligung wurde nicht gespeichert').toBe('1');
 
 			next('Erlaubte Seiten sind sichtbar, gesperrte Seiten bleiben dicht');
 			for (const file of allowedFiles) {
-				const resp = await page.goto(`admin?page=${byFile[file]}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
-				await assertNoPhpFailure(page, resp, { allowAlerts: true });
-				const text = await page.locator('body').innerText();
+				const resp = await restrictedPage.goto(`admin?page=${byFile[file]}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+				await assertNoPhpFailure(restrictedPage, resp, { allowAlerts: true });
+				const text = await restrictedPage.locator('body').innerText();
 				expect(text, `Erlaubte Seite ${file} zeigt Kein-Zugriff`).not.toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
-				expect(await page.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count(), `Erlaubte Seite ${file} zeigt keine Felder`).toBeGreaterThan(0);
+				expect(await restrictedPage.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count(), `Erlaubte Seite ${file} zeigt keine Felder`).toBeGreaterThan(0);
 			}
 			for (const file of deniedFiles) {
-				const resp = await page.goto(`admin?page=${byFile[file]}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
-				await assertNoPhpFailure(page, resp, { allowAlerts: true });
-				const text = await page.locator('body').innerText();
+				const resp = await restrictedPage.goto(`admin?page=${byFile[file]}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+				await assertNoPhpFailure(restrictedPage, resp, { allowAlerts: true });
+				const text = await restrictedPage.locator('body').innerText();
 				expect(text, `Gesperrte Seite ${file} wurde angezeigt`).toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
-				expect(await page.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count(), `Gesperrte Seite ${file} leakt Felder`).toBe(0);
+				expect(await restrictedPage.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count(), `Gesperrte Seite ${file} leakt Felder`).toBe(0);
 			}
 
 			next('Admin entzieht FAQ-Recht, Benutzer verliert Zugriff sofort');
 			await dbQuery(`DELETE FROM role_to_page WHERE role_id = ${Number(roleId)} AND page_id = ${Number(byFile['faq.php'])}`);
-			const revokedResp = await page.goto(`admin?page=${byFile['faq.php']}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
-			await assertNoPhpFailure(page, revokedResp, { allowAlerts: true });
-			const revokedText = await page.locator('body').innerText();
+			const revokedResp = await restrictedPage.goto(`admin?page=${byFile['faq.php']}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+			await assertNoPhpFailure(restrictedPage, revokedResp, { allowAlerts: true });
+			const revokedText = await restrictedPage.locator('body').innerText();
 			expect(revokedText, 'Entzogenes FAQ-Recht greift nicht sofort').toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
-			expect(await page.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count()).toBe(0);
+			expect(await restrictedPage.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count()).toBe(0);
 
-			const stillAllowed = await page.goto(`admin?page=${byFile['gebaeude.php']}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
-			await assertNoPhpFailure(page, stillAllowed, { allowAlerts: true });
-			expect(await page.locator('body').innerText()).not.toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
+			const stillAllowed = await restrictedPage.goto(`admin?page=${byFile['gebaeude.php']}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+			await assertNoPhpFailure(restrictedPage, stillAllowed, { allowAlerts: true });
+			expect(await restrictedPage.locator('body').innerText()).not.toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
 
 			next('Rechte-UI-Test abgeschlossen');
 		} finally {
 			await cleanup();
+			if (restrictedCtx) await restrictedCtx.close().catch(() => {});
 		}
 	});
 
-	test('Eingeschränkter Account wird bei direkten Seiten-, POST- und Suchzugriffen überall blockiert', async ({ page }) => {
+	test('Eingeschränkter Account wird bei direkten Seiten-, POST- und Suchzugriffen überall blockiert', async ({ browser }) => {
 		test.setTimeout(900000);
 		const stamp = Date.now().toString(36);
 		const roleName = `E2E Angriff Rechte ${stamp}`;
@@ -289,6 +290,8 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 		const markerEvent = `E2E Blocked Event ${stamp}`;
 		let roleId = null;
 		let userId = null;
+		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+		const page = await ctx.newPage();
 		const progress = progressLogger('Rechte-Angriffstest', 7, 1);
 		let step = 0;
 		const next = (detail) => { step++; progress(step, detail); };
@@ -325,8 +328,6 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 			await dbQuery(`INSERT INTO role_to_user (role_id, user_id) VALUES (${Number(roleId)}, ${Number(userId)})`);
 
 			next('Als eingeschränkter Benutzer im Browser anmelden');
-			await page.goto('logout.php', { waitUntil: 'domcontentloaded' });
-			await page.waitForLoadState('domcontentloaded').catch(() => {});
 			await page.goto('admin', { waitUntil: 'domcontentloaded' });
 			await page.locator('input[name="username"]').fill(username);
 			await page.locator('input[name="password"]').fill('test');
@@ -391,6 +392,7 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 			next('Rechte-Angriffstest abgeschlossen');
 		} finally {
 			await cleanup();
+			await ctx.close().catch(() => {});
 		}
 	});
 });
