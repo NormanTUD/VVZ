@@ -24,7 +24,7 @@ test.describe('Admin: First-Party-JS-Integrationen', () => {
 			const guiId = await btn.getAttribute('data-gui-id');
 			const reset = await btn.getAttribute('data-reset');
 			await btn.click();
-			await expect(page.locator(`#${guiId}`)).toHaveValue(reset);
+			await expect(page.locator(`[id="${guiId}"]`)).toHaveValue(reset);
 		}
 
 		const beforeHref = await page.locator('link[rel="stylesheet"]').first().getAttribute('href');

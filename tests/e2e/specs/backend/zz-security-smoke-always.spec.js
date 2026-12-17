@@ -190,7 +190,7 @@ test.describe('Security-Smoke (immer im Standardlauf)', () => {
 		for (const value of values) {
 			const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 			try {
-				await ctx.addCookies([{ name: sessionCookie.name, value, url: baseURL }]);
+				await ctx.addCookies([{ name: sessionCookie.name, value: encodeURIComponent(value), url: baseURL }]);
 				const resp = await ctx.request.get('admin', { failOnStatusCode: false, maxRedirects: 5 });
 				const body = await resp.text().catch(() => '');
 				expectClean(resp, body, `forged cookie ${value.slice(0, 20)}`);
