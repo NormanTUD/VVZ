@@ -21,6 +21,10 @@ try {
 			url: 'http://127.0.0.1/v/fakeuni/data/demo.js',
 			source: '0123456789',
 			functions: [{ ranges: [{ startOffset: 0, endOffset: 10, count: 1 }, { startOffset: 2, endOffset: 4, count: 0 }] }]
+		}, {
+			url: 'http://127.0.0.1/v/fakeuni/data/jquery-ui.js',
+			source: '0123456789',
+			functions: [{ ranges: [{ startOffset: 0, endOffset: 10, count: 1 }] }]
 		}]
 	}));
 	const outJson = path.join(tmp, 'cov.json');
@@ -29,6 +33,7 @@ try {
 	const cov = JSON.parse(fs.readFileSync(outJson, 'utf8'));
 	ok(Number(cov.coveredBytes) === 8 && Number(cov.totalBytes) === 10, 'Coverage-Report zählt V8-Holes korrekt (8/10)');
 	ok(String(fs.readFileSync(outMd, 'utf8')).includes('80.0%'), 'Coverage-Summary zeigt 80.0%');
+	ok(cov.files.length === 1 && cov.files[0].file === 'data/demo.js', 'Third-Party-JS ist aus der Coverage ausgeschlossen');
 
 	// 2) Change-aware test selection.
 	const changedAll = path.join(tmp, 'changed-all.txt');

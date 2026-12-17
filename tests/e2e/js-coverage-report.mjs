@@ -9,6 +9,43 @@ const dir = args.dir || 'e2e-artifacts/js-coverage';
 const summaryFile = args.summary || path.join(path.dirname(dir), 'js-coverage-summary.md');
 const jsonFile = args.json || path.join(path.dirname(dir), 'js-coverage.json');
 
+// Third-party/default libraries and test-only helpers are not part of the
+// application's own coverage. Keep this list explicit so own files that
+// happen to live in data/ or js/ are still measured.
+const excludedJsFiles = new Set([
+	'data/Chart.bundle.js',
+	'data/MathJax.js',
+	'data/bootstrap-tour-standalone.js',
+	'data/clippy.js',
+	'data/clippy.min.js',
+	'data/color-hash.js',
+	'data/f87f2e7625.js',
+	'data/jquery-3.6.1.min.js',
+	'data/jquery-ui-timepicker-addon.js',
+	'data/jquery-ui.js',
+	'data/jquery.metadata.js',
+	'data/jquery.tablesorter.js',
+	'data/jscolor.js',
+	'data/loader.js',
+	'data/mathjaxlocal.js',
+	'data/merlin.js',
+	'data/select2.min.js',
+	'data/sweetalert2.all.min.js',
+	'data/toastr.js',
+	'data/toastr.min.js',
+	'data/utils.js',
+	'js/all.js',
+	'js/v4-shims.js',
+	'js/v4-shims.min.js',
+	'js/conflict-detection.js',
+	'js/conflict-detection.min.js',
+	// Test infrastructure, not shipped application behavior.
+	'data/e2e_test_mode.js',
+]);
+function isExcludedJs(file) {
+	return excludedJsFiles.has(file);
+}
+
 const files = new Map();
 function collectRanges(fns, out) {
 	for (const fn of fns || []) {
@@ -68,6 +105,7 @@ if (fs.existsSync(dir)) {
 			// repository-relative asset path before matching first-party files.
 			p = p.replace(/^v\/[^/]+\//, '');
 			if (!(p.startsWith('js/') || p.startsWith('data/'))) continue;
+			if (isExcludedJs(p)) continue;
 			if (!files.has(p)) files.set(p, { source: entry.source || '', ranges: [] });
 			const rec = files.get(p);
 			if (!rec.source && entry.source) rec.source = entry.source;

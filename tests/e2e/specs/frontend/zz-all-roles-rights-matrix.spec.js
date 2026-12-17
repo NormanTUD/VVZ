@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { test, expect } = require('../../fixtures');
-const { pages, meta, assertNoPhpFailure, dbQuery, dbLookup, progressLogger } = require('../../helpers');
+const { pages, meta, byFile, assertNoPhpFailure, dbQuery, dbLookup, progressLogger, selectUnusedDozent } = require('../../helpers');
 
 const baseURL = process.env.E2E_BASE_URL || meta.baseURL || 'http://127.0.0.1/v/fakeuni/';
 const STANDARD_ROLES = [
@@ -118,6 +118,266 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 				await page.goto('logout.php', { waitUntil: 'domcontentloaded' });
 				await page.waitForLoadState('domcontentloaded').catch(() => {});
 			}
+		} finally {
+			await cleanup();
+		}
+	});
+
+	test('Rollen-UI setzt Rechte exakt, erster Login verlangt Einwilligung und Rechteentzug greift sofort', async ({ page }) => {
+		test.setTimeout(600000);
+		const stamp = Date.now().toString(36);
+		const roleName = `E2E UI Rechte ${stamp}`;
+		const username = `e2e_uirechte_${stamp}`;
+		const password = 'UiRechte!12345';
+		const allowedFiles = ['gebaeude.php', 'faq.php'];
+		const deniedFiles = ['accounts.php', 'roles.php', 'veranstaltungen.php'];
+		let roleId = null;
+		let userId = null;
+		const progress = progressLogger('Rechte-UI + Einwilligung', 7, 1);
+		let step = 0;
+		const next = (detail) => { step++; progress(step, detail); };
+		const cleanup = async () => {
+			if (userId) {
+				for (const sql of [
+					`DELETE FROM session_ids WHERE user_id = ${Number(userId)}`,
+					`DELETE FROM role_to_user WHERE user_id = ${Number(userId)}`,
+					`DELETE FROM users WHERE id = ${Number(userId)}`
+				]) { try { await dbQuery(sql); } catch (e) {} }
+			}
+			if (roleId) {
+				for (const sql of [
+					`DELETE FROM role_to_page WHERE role_id = ${Number(roleId)}`,
+					`DELETE FROM role WHERE id = ${Number(roleId)}`
+				]) { try { await dbQuery(sql); } catch (e) {} }
+			}
+		};
+		const loginLimited = async () => {
+			await page.goto('admin', { waitUntil: 'domcontentloaded' });
+			await page.locator('input[name="username"]').fill(username);
+			await page.locator('input[name="password"]').fill(password);
+			await Promise.all([
+				page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				page.locator('input[type="submit"][value="Anmelden"]').click()
+			]);
+			await page.waitForLoadState('domcontentloaded').catch(() => {});
+			await assertNoPhpFailure(page, null, { allowAlerts: true });
+		};
+		try {
+			next(`Admin legt Rolle „${roleName}“ mit Rechten für Gebäude und FAQ an`);
+			await page.goto(`admin?page=${byFile['roles.php']}`, { waitUntil: 'domcontentloaded' });
+			await assertNoPhpFailure(page, null, { allowAlerts: true });
+			const roleForm = page.locator('tr:has(input[name="neue_rolle"]):not(:has(input[name="id"]))').last();
+			await roleForm.locator('input[name="neue_rolle"]').fill(roleName);
+			await roleForm.locator('input[name="beschreibung"]').fill('E2E UI Rechte');
+			for (const file of allowedFiles) {
+				await roleForm.locator(`input[name="page[]"][value="${Number(byFile[file])}"]`).check();
+			}
+			await Promise.all([
+				page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				roleForm.locator('input[type="submit"]').first().click()
+			]);
+			await page.waitForLoadState('domcontentloaded').catch(() => {});
+			await assertNoPhpFailure(page, null, { allowAlerts: true });
+			const roleRows = await dbLookup('role', { name: roleName });
+			expect(roleRows.length, 'Rolle wurde nicht angelegt').toBe(1);
+			roleId = Number(roleRows[0].id);
+			const pageRows = await dbQuery(`SELECT page_id FROM role_to_page WHERE role_id = ${Number(roleId)} ORDER BY page_id`);
+			expect(pageRows.map((r) => Number(r.page_id)), 'Rollen-Seitenrechte stimmen nicht exakt').toEqual(allowedFiles.map((f) => Number(byFile[f])).sort((a, b) => a - b));
+
+			next(`Admin legt Benutzer „${username}“ mit der neuen Rolle an`);
+			await page.goto(`admin?page=${byFile['accounts.php']}`, { waitUntil: 'domcontentloaded' });
+			await assertNoPhpFailure(page, null, { allowAlerts: true });
+			const userForm = page.locator('tr:has(input[name="new_user"])').last();
+			await userForm.locator('input[name="name"]').fill(username);
+			await userForm.locator('input[name="password"]').fill(password);
+			await userForm.locator('select[name="role"]').selectOption(String(roleId));
+			await selectUnusedDozent(page, userForm);
+			const instSel = userForm.locator('select[name="institut"]');
+			if (await instSel.count()) {
+				const opts = await instSel.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+				if (opts.length) await instSel.selectOption(opts[0]);
+			}
+			await Promise.all([
+				page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				userForm.locator('input[type="submit"][value="Speichern"]').first().click()
+			]);
+			await page.waitForLoadState('domcontentloaded').catch(() => {});
+			await assertNoPhpFailure(page, null, { allowAlertRegex: 'Der Dozent hatte bereits einen Account\\.' });
+			const userRows = await dbLookup('users', { username });
+			expect(userRows.length, 'Benutzer wurde nicht angelegt').toBe(1);
+			userId = Number(userRows[0].id);
+			const roleToUser = await dbQuery(`SELECT role_id FROM role_to_user WHERE user_id = ${Number(userId)}`);
+			expect(roleToUser.length, 'Rolle wurde dem Benutzer nicht zugeordnet').toBe(1);
+			expect(Number(roleToUser[0].role_id)).toBe(Number(roleId));
+
+			next('Admin meldet sich ab');
+			await page.goto('logout.php', { waitUntil: 'domcontentloaded' });
+			await page.waitForLoadState('domcontentloaded').catch(() => {});
+
+			next('Neuer Benutzer loggt sich ein und muss die Einwilligung ankreuzeln');
+			await loginLimited();
+			const privacy = page.locator('form:has(input[name="sdsg_einverstanden"])').first();
+			expect(await privacy.count(), 'Einwilligungsformular beim ersten Login fehlt').toBeGreaterThan(0);
+			const privacyText = await privacy.innerText();
+			expect(privacyText, 'Hinweistext zum Ankreuzeln fehlt').toMatch(/Ankreuzeln/i);
+			await privacy.locator('input[name="sdsg_einverstanden"]').check();
+			await Promise.all([
+				page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				privacy.locator('input[type="submit"][value="Akzeptieren"]').click()
+			]);
+			await page.waitForLoadState('domcontentloaded').catch(() => {});
+			await assertNoPhpFailure(page, null, { allowAlerts: true });
+			const accepted = await dbQuery(`SELECT accepted_public_data FROM users WHERE id = ${Number(userId)}`);
+			expect(String(accepted[0].accepted_public_data), 'Einwilligung wurde nicht gespeichert').toBe('1');
+
+			next('Erlaubte Seiten sind sichtbar, gesperrte Seiten bleiben dicht');
+			for (const file of allowedFiles) {
+				const resp = await page.goto(`admin?page=${byFile[file]}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+				await assertNoPhpFailure(page, resp, { allowAlerts: true });
+				const text = await page.locator('body').innerText();
+				expect(text, `Erlaubte Seite ${file} zeigt Kein-Zugriff`).not.toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
+				expect(await page.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count(), `Erlaubte Seite ${file} zeigt keine Felder`).toBeGreaterThan(0);
+			}
+			for (const file of deniedFiles) {
+				const resp = await page.goto(`admin?page=${byFile[file]}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+				await assertNoPhpFailure(page, resp, { allowAlerts: true });
+				const text = await page.locator('body').innerText();
+				expect(text, `Gesperrte Seite ${file} wurde angezeigt`).toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
+				expect(await page.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count(), `Gesperrte Seite ${file} leakt Felder`).toBe(0);
+			}
+
+			next('Admin entzieht FAQ-Recht, Benutzer verliert Zugriff sofort');
+			await dbQuery(`DELETE FROM role_to_page WHERE role_id = ${Number(roleId)} AND page_id = ${Number(byFile['faq.php'])}`);
+			const revokedResp = await page.goto(`admin?page=${byFile['faq.php']}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+			await assertNoPhpFailure(page, revokedResp, { allowAlerts: true });
+			const revokedText = await page.locator('body').innerText();
+			expect(revokedText, 'Entzogenes FAQ-Recht greift nicht sofort').toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
+			expect(await page.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count()).toBe(0);
+
+			const stillAllowed = await page.goto(`admin?page=${byFile['gebaeude.php']}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+			await assertNoPhpFailure(page, stillAllowed, { allowAlerts: true });
+			expect(await page.locator('body').innerText()).not.toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
+
+			next('Rechte-UI-Test abgeschlossen');
+		} finally {
+			await cleanup();
+		}
+	});
+
+	test('Eingeschränkter Account wird bei direkten Seiten-, POST- und Suchzugriffen überall blockiert', async ({ page }) => {
+		test.setTimeout(900000);
+		const stamp = Date.now().toString(36);
+		const roleName = `E2E Angriff Rechte ${stamp}`;
+		const username = `e2e_angriff_${stamp}`;
+		const salt = `angriffsalt_${stamp}`;
+		const hash = crypto.createHash('sha256').update('test' + salt).digest('hex');
+		const allowedFile = 'gebaeude.php';
+		const markerUser = `e2e_blocked_user_${stamp}`;
+		const markerRole = `E2E Blocked Role ${stamp}`;
+		const markerFaq = `E2E Blocked FAQ ${stamp}`;
+		const markerEvent = `E2E Blocked Event ${stamp}`;
+		let roleId = null;
+		let userId = null;
+		const progress = progressLogger('Rechte-Angriffstest', 7, 1);
+		let step = 0;
+		const next = (detail) => { step++; progress(step, detail); };
+		const cleanup = async () => {
+			try { await dbQuery(`DELETE FROM faq WHERE frage = ${sqlStr(markerFaq)}`); } catch (e) {}
+			try { await dbQuery(`DELETE FROM veranstaltung WHERE name = ${sqlStr(markerEvent)}`); } catch (e) {}
+			try { await dbQuery(`DELETE FROM role WHERE name = ${sqlStr(markerRole)}`); } catch (e) {}
+			try { await dbQuery(`DELETE FROM users WHERE username = ${sqlStr(markerUser)}`); } catch (e) {}
+			if (userId) {
+				for (const sql of [
+					`DELETE FROM session_ids WHERE user_id = ${Number(userId)}`,
+					`DELETE FROM role_to_user WHERE user_id = ${Number(userId)}`,
+					`DELETE FROM users WHERE id = ${Number(userId)}`
+				]) { try { await dbQuery(sql); } catch (e) {} }
+			}
+			if (roleId) {
+				for (const sql of [
+					`DELETE FROM role_to_page WHERE role_id = ${Number(roleId)}`,
+					`DELETE FROM role WHERE id = ${Number(roleId)}`
+				]) { try { await dbQuery(sql); } catch (e) {} }
+			}
+		};
+		try {
+			next('Temporäre Rolle nur mit Gebäude-Recht und Testaccount anlegen');
+			await dbQuery(`INSERT INTO role (name, beschreibung) VALUES (${sqlStr(roleName)}, 'E2E Angriffstest')`);
+			const roleRows = await dbLookup('role', { name: roleName });
+			expect(roleRows.length, 'Testrolle nicht angelegt').toBe(1);
+			roleId = Number(roleRows[0].id);
+			await dbQuery(`INSERT INTO role_to_page (role_id, page_id) VALUES (${Number(roleId)}, ${Number(byFile[allowedFile])})`);
+			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(username)}, ${sqlStr(hash)}, ${sqlStr(salt)}, NULL, ${Number(meta.fake.instituteId)}, '1', '1', '1')`);
+			const userRows = await dbLookup('users', { username });
+			expect(userRows.length, 'Testbenutzer nicht angelegt').toBe(1);
+			userId = Number(userRows[0].id);
+			await dbQuery(`INSERT INTO role_to_user (role_id, user_id) VALUES (${Number(roleId)}, ${Number(userId)})`);
+
+			next('Als eingeschränkter Benutzer im Browser anmelden');
+			await page.goto('logout.php', { waitUntil: 'domcontentloaded' });
+			await page.waitForLoadState('domcontentloaded').catch(() => {});
+			await page.goto('admin', { waitUntil: 'domcontentloaded' });
+			await page.locator('input[name="username"]').fill(username);
+			await page.locator('input[name="password"]').fill('test');
+			await Promise.all([
+				page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+				page.locator('input[type="submit"][value="Anmelden"]').click()
+			]);
+			await page.waitForLoadState('domcontentloaded').catch(() => {});
+			await assertNoPhpFailure(page, null, { allowAlerts: true });
+			expect(await page.locator('a[href="logout.php"]').count(), 'Login als Testaccount fehlgeschlagen').toBeGreaterThan(0);
+
+			next('Direkte Seiten-Dateien und Admin-Seiten ohne Recht prüfen');
+			const req = page.context().request;
+			const directUrls = ['pages/accounts.php', 'pages/faq.php', 'pages/roles.php', 'pages/veranstaltungen.php', `admin.php?page=${Number(byFile['accounts.php'])}`];
+			for (const url of directUrls) {
+				const resp = await req.get(url, { failOnStatusCode: false, maxRedirects: 5 });
+				const body = await resp.text();
+				expect(resp.status(), `${url}: HTTP-Status`).toBeLessThan(500);
+				expect(body, `${url}: PHP-/SQL-Fehler`).not.toMatch(BAD);
+				expect(body, `${url}: leakt Admin-Formularfelder`).not.toMatch(/name="(?:create_user|new_user|create_faq|create_rolle|neue_rolle)"/i);
+			}
+
+			next('Verbotene POST-Aktionen auf Accounts, Rollen, FAQ und Veranstaltungen versuchen');
+			const posts = [
+				{ url: `admin?page=${Number(byFile['accounts.php'])}`, form: { new_user: '1', name: markerUser, password: 'x', role: '2' }, check: async () => (await dbLookup('users', { username: markerUser })).length },
+				{ url: `admin?page=${Number(byFile['roles.php'])}`, form: { neue_rolle: markerRole, beschreibung: 'blocked' }, check: async () => (await dbLookup('role', { name: markerRole })).length },
+				{ url: `admin?page=${Number(byFile['faq.php'])}`, form: { create_faq: 'faq_update', frage: markerFaq, antwort: 'blocked', wie_oft_gestellt: '1' }, check: async () => (await dbLookup('faq', { frage: markerFaq })).length },
+				{ url: `admin?page=${Number(byFile['veranstaltungen.php'])}`, form: { neue_veranstaltung: '1', name: markerEvent, dozent: String(meta.fake.dozentId), veranstaltungstyp: '1', institut: String(meta.fake.instituteId), semester: String(meta.fake.semesterId) }, check: async () => (await dbLookup('veranstaltung', { name: markerEvent })).length }
+			];
+			for (const p of posts) {
+				const resp = await req.post(p.url, { form: p.form, failOnStatusCode: false, maxRedirects: 5 });
+				const body = await resp.text();
+				expect(resp.status(), `${p.url}: POST-Status`).toBeLessThan(500);
+				expect(body, `${p.url}: POST PHP-/SQL-Fehler`).not.toMatch(BAD);
+				expect(await p.check(), `${p.url}: verbotene POST-Aktion hat Daten angelegt`).toBe(0);
+			}
+
+			next('Suche darf für alle gesperrten Seiten keine Links leaken');
+			for (const p of pages) {
+				if (Number(p.id) === Number(byFile[allowedFile])) continue;
+				const term = String(p.name || '').trim();
+				if (!term) continue;
+				const resp = await req.get(`search.php?term=${encodeURIComponent(term)}`, { failOnStatusCode: false, maxRedirects: 5 });
+				const body = await resp.text();
+				expect(resp.status(), `Suche ${p.name}: HTTP-Status`).toBeLessThan(500);
+				expect(body, `Suche ${p.name}: PHP-/SQL-Fehler`).not.toMatch(BAD);
+				expect(body, `Suche leakt gesperrte Seite ${p.file}`).not.toContain(`goto_page=admin?page=${Number(p.id)}`);
+			}
+
+			next('Erlaubte Gebäude-Seite und verbotene Admin-AJAX-Stages prüfen');
+			const okResp = await page.goto(`admin?page=${byFile[allowedFile]}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+			await assertNoPhpFailure(page, okResp, { allowAlerts: true });
+			expect(await page.locator('body').innerText(), 'Erlaubte Gebäude-Seite wurde gesperrt').not.toMatch(/Sie haben kein Recht|Kein Zugriff auf diese Seite/i);
+			for (const ajaxUrl of ['admin?ajax=1&stage=upload', `admin?ajax=1&stage=upload&page=${Number(byFile['accounts.php'])}`, `admin?ajax=1&stage=analyze&page=${Number(byFile['accounts.php'])}`]) {
+				const resp = await req.get(ajaxUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, failOnStatusCode: false, maxRedirects: 5 });
+				const body = await resp.text();
+				expect(resp.status(), `${ajaxUrl}: HTTP-Status`).toBeLessThan(500);
+				expect(body, `${ajaxUrl}: PHP-/SQL-Fehler`).not.toMatch(BAD);
+				expect(body, `${ajaxUrl}: Admin-Daten geleakt`).not.toMatch(/logout\.php|Willkommen, Admin|create_|name="neues_logo"/i);
+			}
+
+			next('Rechte-Angriffstest abgeschlossen');
 		} finally {
 			await cleanup();
 		}
