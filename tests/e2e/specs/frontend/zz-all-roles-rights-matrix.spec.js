@@ -32,7 +32,7 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 			if (!rows.length) continue;
 			const role = rows[0];
 			const username = `e2e_roles_${Number(role.id)}_${stamp}`;
-			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(username)}, ${sqlStr(hash)}, ${sqlStr(salt)}, NULL, ${Number(meta.fake.instituteId)}, '1', '1', '1')`);
+			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(username)}, ${sqlStr(hash)}, ${sqlStr(salt)}, NULL, ${Number(meta.fake.instituteId)}, '1', '1', '0')`);
 			const userRows = await dbLookup('users', { username });
 			expect(userRows.length, `Testbenutzer für Rolle ${name} nicht angelegt`).toBe(1);
 			const userId = Number(userRows[0].id);
@@ -72,6 +72,15 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 				await Promise.all([
 					page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
 					page.locator('input[type="submit"][value="Anmelden"]').click()
+				]);
+				await page.waitForLoadState('domcontentloaded').catch(() => {});
+				await assertNoPhpFailure(page, null, { allowAlerts: true });
+				const privacy = page.locator('form:has(input[name="sdsg_einverstanden"])').first();
+				expect(await privacy.count(), `Rolle ${role.name}: Einwilligungsformular beim ersten Login fehlt`).toBeGreaterThan(0);
+				await privacy.locator('input[name="sdsg_einverstanden"]').check();
+				await Promise.all([
+					page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
+					privacy.locator('input[type="submit"][value="Akzeptieren"]').click()
 				]);
 				await page.waitForLoadState('domcontentloaded').catch(() => {});
 				await assertNoPhpFailure(page, null, { allowAlerts: true });

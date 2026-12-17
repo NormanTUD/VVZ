@@ -93,11 +93,10 @@ test.describe('Live-Rechtemanagement: Admin erstellt eingeschränkten Account un
 			await submitAndWait(page, page.locator('input[type="submit"][value="Anmelden"]').first());
 			await assertNoPhpFailure(page, null, { allowAlerts: true });
 			const privacy = page.locator('form:has(input[name="sdsg_einverstanden"])').first();
-			if (await privacy.count().catch(() => 0)) {
-				await privacy.locator('input[name="sdsg_einverstanden"]').check().catch(() => {});
-				await submitAndWait(page, privacy.locator('input[type="submit"][value="Akzeptieren"]').first());
-				await assertNoPhpFailure(page, null, { allowAlerts: true });
-			}
+			expect(await privacy.count(), 'Neuer Benutzer muss beim ersten Login die Datenschutz-Einwilligung ankreuzeln').toBeGreaterThan(0);
+			await privacy.locator('input[name="sdsg_einverstanden"]').check();
+			await submitAndWait(page, privacy.locator('input[type="submit"][value="Akzeptieren"]').first());
+			await assertNoPhpFailure(page, null, { allowAlerts: true });
 			expect(await page.locator('a[href="logout.php"]').count(), 'Eingeschränkter Benutzer konnte sich nicht anmelden').toBeGreaterThan(0);
 
 			next(`Erlaubte Seite „${allowedFile}“ öffnen und Bearbeitungsfelder prüfen`);
