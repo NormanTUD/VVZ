@@ -10,7 +10,7 @@
 	'use strict';
 
 	var body = document.body;
-	var isAdmin = body && body.getAttribute('data-vvz-admin') === '1';
+	var isAdmin = !!(body && body.getAttribute('data-vvz-admin') === '1');
 	var offlineBannerId = 'vvz-offline-banner';
 	var disabledByUs = [];
 	var isOffline = navigator.onLine === false;
@@ -176,12 +176,11 @@
 	}
 
 	function setAdminOnlineState() {
-		isOffline = navigator.onLine === false;
-		document.documentElement.classList.toggle('vvz-is-offline', isOffline);
-
 		if (!isAdmin) {
 			return;
 		}
+		isOffline = navigator.onLine === false;
+		document.documentElement.classList.toggle('vvz-is-offline', isOffline);
 
 		var banner = ensureBanner();
 		banner.hidden = !isOffline;
@@ -216,38 +215,47 @@
 		return /(^|\/)(admin(\.php)?|pages)(\/|$)/.test(url.pathname) || /(^|\/)admin(\.php)?$/.test(url.pathname);
 	}
 
-	if (isAdmin) {
-		document.addEventListener('submit', function (event) {
-			if (!isOffline) {
-				return;
-			}
-			event.preventDefault();
-			event.stopImmediatePropagation();
-			openOfflinePage();
-		}, true);
-
-		document.addEventListener('click', function (event) {
-			if (!isOffline) {
-				return;
-			}
-			var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
-			if (!isAdminNavigation(link)) {
-				return;
-			}
-			event.preventDefault();
-			event.stopImmediatePropagation();
-			openOfflinePage();
-		}, true);
-
-		if (document.readyState === 'loading') {
-			document.addEventListener('DOMContentLoaded', setAdminOnlineState);
-		} else {
-			setAdminOnlineState();
+	document.addEventListener('submit', function (event) {
+		if (!isAdmin || !isOffline) {
+			return;
 		}
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		openOfflinePage();
+	}, true);
 
-		window.addEventListener('online', setAdminOnlineState);
-		window.addEventListener('offline', setAdminOnlineState);
+	document.addEventListener('click', function (event) {
+		if (!isAdmin || !isOffline) {
+			return;
+		}
+		var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+		if (!isAdminNavigation(link)) {
+			return;
+		}
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		openOfflinePage();
+	}, true);
+
+	function initAdminState() {
+		// pwa.js is loaded in <head> before <body> exists, so read the
+		// admin marker only once the body is available.
+		body = document.body;
+		isAdmin = !!(body && body.getAttribute('data-vvz-admin') === '1');
+		if (!isAdmin) {
+			return;
+		}
+		setAdminOnlineState();
 	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', initAdminState);
+	} else {
+		initAdminState();
+	}
+
+	window.addEventListener('online', setAdminOnlineState);
+	window.addEventListener('offline', setAdminOnlineState);
 
 	if ('serviceWorker' in navigator) {
 		window.addEventListener('load', function () {
