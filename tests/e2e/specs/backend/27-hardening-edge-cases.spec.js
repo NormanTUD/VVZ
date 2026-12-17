@@ -10,11 +10,13 @@ test.describe('Härtungs-Edge-Cases: Login, Request-Bodies, Range, Cookies', () 
 		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		try {
 			const req = ctx.request;
+			const stamp = Date.now().toString(36);
+			const secret = `E2E-LOGIN-SECRET-${stamp}`;
 			const cases = [
-				{ username: `none_${Date.now()}`, password: 'falsch', label: 'unbekannter Benutzer' },
-				{ username: 'Admin', password: 'falsch', label: 'falsches Passwort' },
-				{ username: "' OR 1=1 -- ", password: 'x', label: 'SQLi Benutzer' },
-				{ username: '"><script>window.__xss=1</script>', password: '" onerror="window.__xss=1', label: 'XSS Credentials' }
+				{ username: `none_${stamp}`, password: secret + '-A', label: 'unbekannter Benutzer' },
+				{ username: 'Admin', password: secret + '-B', label: 'falsches Passwort' },
+				{ username: "' OR 1=1 -- ", password: secret + '-C', label: 'SQLi Benutzer' },
+				{ username: '"><script>window.__xss=1</script>', password: secret + '-D', label: 'XSS Credentials' }
 			];
 			let firstMessage = null;
 			for (const c of cases) {

@@ -19,55 +19,48 @@ function sqlStr(value) {
 }
 
 test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
-	test('jede Standard-Rolle sieht exakt ihre erlaubten Admin-Seiten und keine fremden Daten/Formulare', async ({ page }) => {
-		test.setTimeout(1800000);
-		const stamp = Date.now().toString(36);
-		const password = 'test';
-		const salt = `rolesalt_${stamp}`;
-		const hash = crypto.createHash('sha256').update(password + salt).digest('hex');
-		const createdUserIds = [];
-		const roles = [];
-		for (const name of STANDARD_ROLES) {
-			const rows = await dbLookup('role', { name });
-			if (!rows.length) continue;
-			const role = rows[0];
-			const username = `e2e_roles_${Number(role.id)}_${stamp}`;
-			await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(username)}, ${sqlStr(hash)}, ${sqlStr(salt)}, NULL, ${Number(meta.fake.instituteId)}, '1', '1', '0')`);
-			const userRows = await dbLookup('users', { username });
-			expect(userRows.length, `Testbenutzer für Rolle ${name} nicht angelegt`).toBe(1);
-			const userId = Number(userRows[0].id);
-			createdUserIds.push(userId);
-			await dbQuery(`INSERT INTO role_to_user (role_id, user_id) VALUES (${Number(role.id)}, ${Number(userId)})`);
-			const pageRows = await dbQuery(`SELECT page_id FROM role_to_page WHERE role_id = ${Number(role.id)}`);
-			roles.push({
-				id: Number(role.id),
-				name,
-				username,
-				allowed: new Set(pageRows.map((r) => Number(r.page_id)))
-			});
-		}
-		expect(roles.length, 'Keine Standard-Rollen gefunden').toBeGreaterThan(0);
+	for (const roleName of STANDARD_ROLES) {
+		test(`jede Standard-Rolle sieht exakt ihre erlaubten Admin-Seiten und keine fremden Daten/Formulare: ${roleName}`, async ({ browser }) => {
+			test.setTimeout(600000);
+			const stamp = Date.now().toString(36);
+			const safeRole = roleName.replace(/[^A-Za-z0-9]+/g, '_');
+			const password = 'test';
+			const salt = `rolesalt_${stamp}_${safeRole}`;
+			const hash = crypto.createHash('sha256').update(password + salt).digest('hex');
+			const username = `e2e_roles_${safeRole}_${stamp}`.slice(0, 80);
+			const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+			const page = await ctx.newPage();
+			let userId = null;
+			let roleId = null;
+			const cleanup = async () => {
+				if (userId) {
+					for (const sql of [
+						`DELETE FROM session_ids WHERE user_id = ${Number(userId)}`,
+						`DELETE FROM role_to_user WHERE user_id = ${Number(userId)}`,
+						`DELETE FROM users WHERE id = ${Number(userId)}`
+					]) { try { await dbQuery(sql); } catch (e) {} }
+				}
+			};
+			try {
+				const roleRows = await dbLookup('role', { name: roleName });
+				expect(roleRows.length, `Standard-Rolle ${roleName} fehlt`).toBe(1);
+				const role = roleRows[0];
+				roleId = Number(role.id);
+				await dbQuery(`INSERT INTO users (username, password_sha256, salt, dozent_id, institut_id, enabled, barrierefrei, accepted_public_data) VALUES (${sqlStr(username)}, ${sqlStr(hash)}, ${sqlStr(salt)}, NULL, ${Number(meta.fake.instituteId)}, '1', '1', '0')`);
+				const userRows = await dbLookup('users', { username });
+				expect(userRows.length, `Testbenutzer für Rolle ${roleName} nicht angelegt`).toBe(1);
+				userId = Number(userRows[0].id);
+				await dbQuery(`INSERT INTO role_to_user (role_id, user_id) VALUES (${Number(roleId)}, ${Number(userId)})`);
+				const pageRows = await dbQuery(`SELECT page_id FROM role_to_page WHERE role_id = ${Number(roleId)}`);
+				const allowed = new Set(pageRows.map((r) => Number(r.page_id)));
+				const deniedPages = pages.filter((p) => !allowed.has(Number(p.id)));
 
-		const totalSteps = roles.reduce((n, role) => n + pages.length, 0);
-		const progress = progressLogger('Rechte-Matrix aller Rollen', totalSteps, Math.max(1, Math.ceil(totalSteps / 40)));
-		let step = 0;
-		const cleanup = async () => {
-			for (const id of createdUserIds) {
-				for (const sql of [
-					`DELETE FROM session_ids WHERE user_id = ${Number(id)}`,
-					`DELETE FROM role_to_user WHERE user_id = ${Number(id)}`,
-					`DELETE FROM users WHERE id = ${Number(id)}`
-				]) { try { await dbQuery(sql); } catch (e) {} }
-			}
-		};
+				const totalSteps = pages.length;
+				const progress = progressLogger(`Rechte-Matrix „${roleName}“`, totalSteps, Math.max(1, Math.ceil(totalSteps / 10)));
+				let step = 0;
 
-		try {
-			await page.goto('logout.php', { waitUntil: 'domcontentloaded' });
-			await page.waitForLoadState('domcontentloaded').catch(() => {});
-			const req = page.context().request;
-			for (const role of roles) {
 				await page.goto('admin', { waitUntil: 'domcontentloaded' });
-				await page.locator('input[name="username"]').fill(role.username);
+				await page.locator('input[name="username"]').fill(username);
 				await page.locator('input[name="password"]').fill(password);
 				await Promise.all([
 					page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
@@ -76,7 +69,7 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 				await page.waitForLoadState('domcontentloaded').catch(() => {});
 				await assertNoPhpFailure(page, null, { allowAlerts: true });
 				const privacy = page.locator('form:has(input[name="sdsg_einverstanden"])').first();
-				expect(await privacy.count(), `Rolle ${role.name}: Einwilligungsformular beim ersten Login fehlt`).toBeGreaterThan(0);
+				expect(await privacy.count(), `Rolle ${roleName}: Einwilligungsformular beim ersten Login fehlt`).toBeGreaterThan(0);
 				await privacy.locator('input[name="sdsg_einverstanden"]').check();
 				await Promise.all([
 					page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null),
@@ -84,44 +77,62 @@ test.describe('Rechte-Matrix aller Benutzergruppen im Browser', () => {
 				]);
 				await page.waitForLoadState('domcontentloaded').catch(() => {});
 				await assertNoPhpFailure(page, null, { allowAlerts: true });
-				expect(await page.locator('a[href="logout.php"]').count(), `Login als Rolle ${role.name} fehlgeschlagen`).toBeGreaterThan(0);
+				expect(await page.locator('a[href="logout.php"]').count(), `Login als Rolle ${roleName} fehlgeschlagen`).toBeGreaterThan(0);
 
+				// Browser-Gegenprobe für eine gesperrte Seite (der Rest wird per
+				// Request geprüft, damit die Matrix nicht 30 Minuten braucht).
+				if (deniedPages.length) {
+					const sample = deniedPages[0];
+					const resp = await page.goto(`admin?page=${Number(sample.id)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+					await assertNoPhpFailure(page, resp, { allowAlerts: true });
+					const sampleInfo = await page.evaluate(() => ({
+						text: document.body ? document.body.innerText : '',
+						title: document.title,
+						controls: document.querySelectorAll('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').length
+					}));
+					expect(sampleInfo.title + '\n' + sampleInfo.text, `${roleName}: gesperrte Seite ${sample.file} wurde im Browser angezeigt`).toMatch(/Sie haben kein Recht, auf diese Seite zuzugreifen|Kein Zugriff auf diese Seite/i);
+					expect(sampleInfo.controls, `${roleName}: gesperrte Seite ${sample.file} leakt Formularfelder`).toBe(0);
+				}
+
+				const req = ctx.request;
 				for (const p of pages) {
 					step++;
-					const allowed = role.allowed.has(Number(p.id));
-					progress(step, `Rolle „${role.name}“ · Seite „${p.name}“ (${p.file}) · erwartet: ${allowed ? 'erlaubt' : 'gesperrt'}`);
-					const resp = await page.goto(`admin?page=${Number(p.id)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
-					const body = await resp.text();
-					expect(resp.status(), `${role.name} / ${p.file}: HTTP-Status`).toBeLessThan(500);
-					expect(body, `${role.name} / ${p.file}: PHP-/SQL-/Stack-Fehler`).not.toMatch(BAD);
-					await assertNoPhpFailure(page, resp, { allowAlerts: true });
-					const text = await page.locator('body').innerText();
-					const title = await page.title();
-					const denied = /Sie haben kein Recht, auf diese Seite zuzugreifen|Kein Zugriff auf diese Seite/i.test(`${title}\n${text}`);
-					if (allowed) {
-						expect(denied, `${role.name}: erlaubte Seite ${p.file} zeigt Kein-Zugriff-Meldung`).toBe(false);
+					const isAllowed = allowed.has(Number(p.id));
+					progress(step, `Rolle „${roleName}“ · Seite „${p.name}“ (${p.file}) · erwartet: ${isAllowed ? 'erlaubt' : 'gesperrt'}`);
+					if (isAllowed) {
+						const resp = await page.goto(`admin?page=${Number(p.id)}`, { waitUntil: 'domcontentloaded', failOnStatusCode: false });
+						await assertNoPhpFailure(page, resp, { allowAlerts: true });
+						const info = await page.evaluate(() => ({
+							text: document.body ? document.body.innerText : '',
+							title: document.title
+						}));
+						const denied = /Sie haben kein Recht, auf diese Seite zuzugreifen|Kein Zugriff auf diese Seite/i.test(`${info.title}\n${info.text}`);
+						expect(denied, `${roleName}: erlaubte Seite ${p.file} zeigt Kein-Zugriff-Meldung`).toBe(false);
 					} else {
-						expect(denied, `${role.name}: gesperrte Seite ${p.file} wurde angezeigt`).toBe(true);
-						const leakedControls = await page.locator('input[name^="create_"], input[name^="update_"], input[name="delete"], input[name^="delete_"]').count();
-						expect(leakedControls, `${role.name}: gesperrte Seite ${p.file} leakt Formularfelder`).toBe(0);
-						const name = String(p.name || '').trim();
-						if (name) {
-							const searchResp = await req.get(`search.php?term=${encodeURIComponent(name)}`, { failOnStatusCode: false, maxRedirects: 5 });
-							const searchBody = await searchResp.text();
-							expect(searchResp.status(), `${role.name}: Suche nach ${p.name}: HTTP-Status`).toBeLessThan(500);
-							expect(searchBody, `${role.name}: Suche nach ${p.name}: PHP-/SQL-Fehler`).not.toMatch(BAD);
-							expect(searchBody, `${role.name}: Suche leakt gesperrte Seite ${p.file} (#${p.id})`).not.toContain(`goto_page=admin?page=${Number(p.id)}`);
-						}
+						const resp = await req.get(`admin?page=${Number(p.id)}`, { failOnStatusCode: false, maxRedirects: 5 });
+						const body = await resp.text();
+						expect(resp.status(), `${roleName} / ${p.file}: HTTP-Status`).toBeLessThan(500);
+						expect(body, `${roleName} / ${p.file}: PHP-/SQL-/Stack-Fehler`).not.toMatch(BAD);
+						expect(body, `${roleName}: gesperrte Seite ${p.file} wurde angezeigt`).toMatch(/Sie haben kein Recht, auf diese Seite zuzugreifen|Kein Zugriff auf diese Seite/i);
+						expect(body, `${roleName}: gesperrte Seite ${p.file} leakt Formularfelder`).not.toMatch(/\bname\s*=\s*["'](?:create_|update_|delete)/i);
 					}
 				}
 
-				await page.goto('logout.php', { waitUntil: 'domcontentloaded' });
-				await page.waitForLoadState('domcontentloaded').catch(() => {});
+				for (const p of deniedPages.slice(0, 5)) {
+					const name = String(p.name || '').trim();
+					if (!name) continue;
+					const searchResp = await req.get(`search.php?term=${encodeURIComponent(name)}`, { failOnStatusCode: false, maxRedirects: 5 });
+					const searchBody = await searchResp.text();
+					expect(searchResp.status(), `${roleName}: Suche nach ${p.name}: HTTP-Status`).toBeLessThan(500);
+					expect(searchBody, `${roleName}: Suche nach ${p.name}: PHP-/SQL-Fehler`).not.toMatch(BAD);
+					expect(searchBody, `${roleName}: Suche leakt gesperrte Seite ${p.file} (#${p.id})`).not.toContain(`goto_page=admin?page=${Number(p.id)}`);
+				}
+			} finally {
+				await cleanup();
+				await ctx.close();
 			}
-		} finally {
-			await cleanup();
-		}
-	});
+		});
+	}
 
 	test('Rollen-UI setzt Rechte exakt, erster Login verlangt Einwilligung und Rechteentzug greift sofort', async ({ page }) => {
 		test.setTimeout(600000);

@@ -289,11 +289,13 @@ test.describe('Security-Smoke (immer im Standardlauf)', () => {
 		test.setTimeout(180000);
 		const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
 		try {
+			const stamp = Date.now().toString(36);
+			const secret = `E2E-LOGIN-SECRET-${stamp}`;
 			const cases = [
-				{ username: `none_${Date.now()}`, password: 'falsch' },
-				{ username: 'Admin', password: 'falsch' },
-				{ username: "' OR 1=1 -- ", password: 'x' },
-				{ username: '"><script>window.__xss=1</script>', password: '"><img src=x onerror="window.__xss=1">' }
+				{ username: `none_${stamp}`, password: secret + '-A' },
+				{ username: 'Admin', password: secret + '-B' },
+				{ username: "' OR 1=1 -- ", password: secret + '-C' },
+				{ username: '"><script>window.__xss=1</script>', password: secret + '-D' }
 			];
 			let lastMessage = null;
 			for (const c of cases) {
