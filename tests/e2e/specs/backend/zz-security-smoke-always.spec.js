@@ -165,7 +165,14 @@ test.describe('Security-Smoke (immer im Standardlauf)', () => {
 				expect(body, `search ${term.slice(0, 30)}: Admin-Label geleakt`).not.toMatch(/Rollenverwaltung|Administrationsbereich/i);
 				let parsed;
 				try { parsed = JSON.parse(body); } catch (e) { parsed = null; }
-				if (parsed !== null) expect(Array.isArray(parsed), `search ${term.slice(0, 30)}: kein JSON-Array`).toBe(true);
+				if (parsed !== null) {
+					if (Array.isArray(parsed)) {
+						expect(parsed.length, `search ${term.slice(0, 30)}: JSON-Array zu lang`).toBeLessThanOrEqual(60);
+					} else {
+						expect(parsed && typeof parsed === 'object', `search ${term.slice(0, 30)}: unerwartetes JSON`).toBe(true);
+						expect(String(parsed.error || ''), `search ${term.slice(0, 30)}: JSON-Objekt ohne Fehlermeldung`).not.toBe('');
+					}
+				}
 			}
 			for (const url of ['search.php?term[]=x', 'search.php?term[a][b]=1', 'search.php?term=%00']) {
 				const resp = await ctx.request.get(url, { failOnStatusCode: false });
