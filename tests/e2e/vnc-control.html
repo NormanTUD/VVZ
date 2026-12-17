@@ -172,7 +172,7 @@
 	var vncStartedAt = Date.now();
 	var vncBaseSrc = frame.getAttribute('data-base-src') || 'vnc.html?autoconnect=true&resize=scale&path=websockify';
 	frame.setAttribute('data-base-src', vncBaseSrc);
-	frame.addEventListener('load', function () { vncLoadedOnce = true; vncStartedAt = Date.now(); vncDisconnectedChecks = 0; poll(); });
+	frame.addEventListener('load', function () { vncLoadedOnce = true; vncStartedAt = Date.now(); vncDisconnectedChecks = 0; setVncReady(true); poll(); });
 
 	function formatDuration(ms) {
 		if (!Number.isFinite(ms) || ms < 0) return '–';
@@ -392,15 +392,13 @@
 				if (/connecting|verbind|wird hergestellt/i.test(stext)) return { disconnected: false, ready: false };
 			}
 			var hasNoVnc = doc.getElementById('noVNC_screen') || doc.getElementById('noVNC_container') || doc.querySelector('[id^="noVNC_"]');
-			if (!hasNoVnc) {
-				var html = doc.documentElement ? String(doc.documentElement.innerHTML || '').slice(0, 4000) : '';
-				var bodyText = doc.body ? String(doc.body.innerText || doc.body.textContent || '') : '';
-				if (!/noVNC/i.test(html) || !bodyText.trim() || /(?:ERR_|can't reach|refused|unavailable|502|503|failed to load)/i.test(bodyText)) return { disconnected: true, ready: false };
-				return { disconnected: false, ready: false };
-			}
+			if (hasNoVnc) return { disconnected: false, ready: true };
+			var html = doc.documentElement ? String(doc.documentElement.innerHTML || '').slice(0, 4000) : '';
+			var bodyText = doc.body ? String(doc.body.innerText || doc.body.textContent || '') : '';
+			if (!html.trim() || /(?:ERR_|can't reach|refused|unavailable|502|503|failed to load)/i.test(bodyText)) return { disconnected: true, ready: false };
 			return { disconnected: false, ready: true };
 		} catch (e) {
-			return { disconnected: true, ready: false };
+			return { disconnected: false, ready: true };
 		}
 	}
 	function vncIsDisconnected() { return vncStatusInfo().disconnected; }
