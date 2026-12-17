@@ -193,7 +193,7 @@ declare(ticks=1);
 	$GLOBALS['logged_in_data'] = NULL;
 	$GLOBALS['accepted_public_data'] = NULL;
 
-	$GLOBALS['pages'] = NULL;
+	$GLOBALS['pages'] = array();
 
 	function show_in_current_page($page_id) {
 		$kunde_name = get_kunden_db_name();

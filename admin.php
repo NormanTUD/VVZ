@@ -332,7 +332,7 @@ if(!$GLOBALS['logged_in']) {
 				<ul class="topnav">
 					<li class="menu_item"><a class='menu_link <?php print ($requested_page || $requested_show_items) ? '' : 'selected_tab'; ?>' href="admin" ><?php print ($requested_page || $requested_show_items) ? '' : '&rarr; '; ?>Willkommen!</a></li>
 <?php
-					if(count($GLOBALS['pages'])) {
+					if(is_array($GLOBALS['pages']) && count($GLOBALS['pages'])) {
 						foreach ($GLOBALS['pages'] as $this_page) {
 							# 0	   1	   2		3		    4
 							#`name`, `file`, `page_id`, `show_in_navigation`, `parent`
