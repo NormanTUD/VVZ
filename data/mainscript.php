@@ -17,7 +17,7 @@ function return_to_last_back () {
 function update_selection_cookies () {
 	var stdcookie = "additiver_stundenplan";
 	var aktuell = getCookie(stdcookie);
-	aktuell_array = aktuell.split(',');
+	var aktuell_array = aktuell.split(',');
 
 	var ids = [];
 	var removed_ids = [];

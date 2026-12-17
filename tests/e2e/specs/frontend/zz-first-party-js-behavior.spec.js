@@ -67,7 +67,7 @@ test.describe('First-Party-JavaScript-Verhalten', () => {
 				<input id="sel_checked_bad" type="checkbox" value="abc" checked>
 				<input id="sel_unchecked_num" type="checkbox" value="8">
 				<input id="sel_unchecked_bad" type="checkbox" value="xyz">
-				<span id="toc_contents"><h1>Titel</h1><h2>Unter</h2><h3>Noch tiefer</h3><h1>Zweiter</h1><h2>Fehlerlevel</h3></span>
+				<div id="toc_contents"><h1>Titel</h1><h2>Unter</h2><h3>Noch tiefer</h3><h1>Zweiter</h1><h2>Fehlerlevel</h3></div>
 				<div id="toc"></div>
 				<div id="created_tinyurl"></div>
 				<div id="gebaeude_selection">TOREMOVE_<select><option>1</option></select></div>
@@ -110,8 +110,12 @@ test.describe('First-Party-JavaScript-Verhalten', () => {
 			create_tinyurl();
 			$.get = oldGet;
 
+			const oldAutosubmit = window.autosubmit;
+			window.autosubmit = function () {};
 			remove_tr(document.querySelector('#einzelne_termine tr td'));
 			add_new_row_to_einzelne_termine();
+			if (oldAutosubmit === undefined) delete window.autosubmit;
+			else window.autosubmit = oldAutosubmit;
 
 			const oldLogWarn = log.warn;
 			log.warn = function () {};
