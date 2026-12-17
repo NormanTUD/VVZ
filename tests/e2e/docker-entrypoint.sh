@@ -125,11 +125,8 @@ if [ "${E2E_HEADED:-0}" = "1" ]; then
 	fi
 	DISPLAY=:99 openbox --sm-disable >/tmp/openbox.log 2>&1 &
 	OPENBOX_PID=$!
-	for i in $(seq 1 20); do
-		kill -0 "$OPENBOX_PID" 2>/dev/null && break
-		sleep 0.2
-	done
-	x11vnc -display :99 -rfbport 5900 -localhost -forever -shared -nopw -noxdamage -quiet >/tmp/x11vnc.log 2>&1 &
+	sleep 1
+	x11vnc -display :99 -rfbport 5900 -listen 127.0.0.1 -forever -shared -nopw -noxdamage -quiet >/tmp/x11vnc.log 2>&1 &
 	X11VNC_PID=$!
 	VNC_WEB=""
 	for cand in /usr/share/novnc /usr/share/novnc-pve /usr/share/javascript/novnc; do
@@ -342,7 +339,7 @@ if [ "${E2E_CONTINUE_FROM_FAILED:-0}" != "1" ] && [ "$HAS_SELECTION" != "1" ]; t
 fi
 set +e
 rm -f /tmp/vvz-e2e-runner.pid /tmp/vvz-e2e-paused /tmp/vvz-e2e-finish
-setsid bash -c 'echo $$ > /tmp/vvz-e2e-runner.pid; exec /opt/e2e/node_modules/.bin/playwright test "$@"' _ "${PLAY_ARGS[@]}" &
+setsid bash -c 'echo $$ > /tmp/vvz-e2e-runner.pid; export DISPLAY=":99"; exec /opt/e2e/node_modules/.bin/playwright test "$@"' _ "${PLAY_ARGS[@]}" &
 RUNNER_PID=$!
 wait "$RUNNER_PID"
 STATUS=$?

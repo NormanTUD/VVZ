@@ -27,21 +27,15 @@ module.exports = defineConfig({
 		headless: process.env.E2E_HEADED !== '1',
 		launchOptions: {
 			slowMo: Number(process.env.E2E_SLOW_MO || (process.env.E2E_HEADED === '1' ? 15 : 0)),
+			env: { ...process.env, DISPLAY: process.env.DISPLAY || ':99' },
 			args: [
 				'--no-sandbox',
 				'--disable-setuid-sandbox',
 				'--disable-dev-shm-usage',
 				...(process.env.E2E_HEADED === '1' ? [
 					'--window-position=0,0',
-					'--window-size=1440,1000',
-					'--start-maximized',
-					'--ozone-platform=x11',
-					'--disable-gpu',
-					'--disable-gpu-compositing',
-					'--disable-accelerated-2d-canvas',
-					'--disable-session-crashed-bubble',
-					'--no-first-run',
-					'--no-default-browser-check'
+					'--window-size=1600,1100',
+					'--disable-gpu'
 				] : [])
 			]
 		},

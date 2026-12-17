@@ -14,6 +14,7 @@ const BACKGROUND_FILE = fileURLToPath(new URL('./vnc-background.html', import.me
 const FAILURE_DIR = process.env.E2E_FAILURE_DIR || path.join(path.dirname(PROGRESS_FILE), 'failure-screenshots');
 const FAILURE_PNG = path.join(FAILURE_DIR, 'latest-failure.png');
 const FAILURE_META = path.join(FAILURE_DIR, 'latest-failure.json');
+const LIVE_SCREEN = process.env.E2E_LIVE_SCREEN_FILE || path.join(path.dirname(PROGRESS_FILE), 'live-screen.jpg');
 let stoppedPid = null;
 
 function cors(res) {
@@ -88,6 +89,11 @@ function stateData(extra = {}) {
 			fallback: true
 		};
 	}
+	let liveScreen = { available: false };
+	try {
+		const stat = fs.statSync(LIVE_SCREEN);
+		if (stat.isFile() && stat.size > 0) liveScreen = { available: true, mtimeMs: Math.round(stat.mtimeMs), size: stat.size };
+	} catch (e) {}
 	return {
 		serverTime: new Date().toISOString(),
 		paused: isPaused(),
@@ -96,6 +102,7 @@ function stateData(extra = {}) {
 		progress,
 		live,
 		failure: readFailure(),
+		liveScreen,
 		...extra
 	};
 }
@@ -163,6 +170,20 @@ const server = http.createServer((req, res) => {
 			cors(res);
 			res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
 			res.end(JSON.stringify({ error: 'no latest failure screenshot' }));
+		}
+		return;
+	}
+	if (url.pathname === '/live-screen.jpg' && req.method === 'GET') {
+		try {
+			const stat = fs.statSync(LIVE_SCREEN);
+			if (!stat.isFile() || stat.size === 0) throw new Error('not found');
+			cors(res);
+			res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': stat.size, 'Cache-Control': 'no-store' });
+			fs.createReadStream(LIVE_SCREEN).pipe(res);
+		} catch (e) {
+			cors(res);
+			res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+			res.end(JSON.stringify({ error: 'no live screen' }));
 		}
 		return;
 	}

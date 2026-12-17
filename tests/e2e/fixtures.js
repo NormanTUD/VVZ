@@ -506,6 +506,34 @@ const test = base.test.extend({
 			throw new Error('Unerwartete Browser-Fehler/Warnungen:\n' + page.__vvzE2EErrors.join('\n'));
 		}
 	}, { auto: true }],
+	_liveScreen: [async ({ page }, use) => {
+		if (process.env.E2E_HEADED !== '1' || process.env.E2E_LIVE_SCREEN === '0') {
+			await use();
+			return;
+		}
+		const target = process.env.E2E_LIVE_SCREEN_FILE || path.resolve(__dirname, '../../e2e-artifacts/live-screen.jpg');
+		const tmp = target + '.tmp';
+		let busy = false;
+		const writeShot = async () => {
+			if (busy) return;
+			busy = true;
+			try {
+				const buf = await page.screenshot({ type: 'jpeg', quality: 55, timeout: 1200, animations: 'disabled' });
+				fs.mkdirSync(path.dirname(target), { recursive: true });
+				fs.writeFileSync(tmp, buf);
+				fs.renameSync(tmp, target);
+			} catch (e) {}
+			busy = false;
+		};
+		const timer = setInterval(writeShot, 600);
+		if (timer.unref) timer.unref();
+		try {
+			await use();
+		} finally {
+			clearInterval(timer);
+			try { fs.unlinkSync(target); } catch (e) {}
+		}
+	}, { auto: true }],
 	_jsCoverage: [async ({ page }, use, testInfo) => {
 		const specRel = path.relative(path.resolve(__dirname, 'specs'), testInfo.file || '').replace(/\\/g, '/');
 		const coverageScope = process.env.E2E_JS_COVERAGE_ALL === '1' || specRel.startsWith('frontend/');
