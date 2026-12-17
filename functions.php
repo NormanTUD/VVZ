@@ -3571,7 +3571,10 @@ WHERE 1
 			));
 
 			$query = 'INSERT INTO `role` (`name`, `beschreibung`) VALUES ('.esc($name).', '.esc($beschreibung).')';
-			return simple_query_success_fail_message($query, 'Die Rolle wurde erfolgreich eingetragen.', 'Die Rolle konnte nicht eingetragen werden.');
+			$result = simple_query_success_fail_message($query, 'Die Rolle wurde erfolgreich eingetragen.', 'Die Rolle konnte nicht eingetragen werden.');
+			unset($GLOBALS['get_role_id_cache'][$name]);
+			$GLOBALS['get_role_name_cache'] = array();
+			return $result;
 		} else {
 			warning("Die Rolle ".htmlentities($name ?? "")." (".htmlentities($beschreibung ?? "").") existierte bereits und wird nicht neu angelegt.");
 		}
@@ -5582,7 +5585,10 @@ INSERT INTO
 
 		$query = 'UPDATE `role` SET `name` = '.esc($name).', `beschreibung` = '.esc($beschreibung).' WHERE `id` = '.esc($id);
 
-		return simple_query_success_fail_message($query, 'Die Rolle wurde erfolgreich geändert.', null, 'Die Rolle konnte nicht geändert werden oder es waren keine Änderungen notwendig.');
+		$result = simple_query_success_fail_message($query, 'Die Rolle wurde erfolgreich geändert.', null, 'Die Rolle konnte nicht geändert werden oder es waren keine Änderungen notwendig.');
+		$GLOBALS['get_role_id_cache'] = array();
+		$GLOBALS['get_role_name_cache'] = array();
+		return $result;
 	}
 
 	function update_pruefung ($id, $pruefungstyp_id, $veranstaltung_id, $pruefungsnummer, $pruefungsname, $datum, $stunde, $raum) {
