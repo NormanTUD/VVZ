@@ -130,6 +130,9 @@ test.describe('Öffentliche Qualitäts-, PWA- und A11y-Smoke-Tests', () => {
 	});
 
 	test('Offline-Seite: Admin-Hinweis, Online/Offline-Zustand und Retry-Fehlerpfad', async ({ page }) => {
+		await page.addInitScript(() => {
+			Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+		});
 		const resp = await page.goto('offline.html', { waitUntil: 'domcontentloaded' });
 		expect(resp ? resp.status() : 200).toBeLessThan(400);
 		await expect(page.locator('#offline-headline')).toHaveText(/Sie sind offline/i);
@@ -197,8 +200,7 @@ test.describe('Öffentliche Qualitäts-, PWA- und A11y-Smoke-Tests', () => {
 			expect(state.xss, `XSS ausgeführt für ${payload}`).toBeUndefined();
 			expect(state.script, `XSS-Script injiziert für ${payload}`).toBe(false);
 			expect(state.img, `XSS-Bild injiziert für ${payload}`).toBe(0);
-			const html = await page.content();
-			expect(html, `Payload unescaped im DOM für ${payload}`).not.toMatch(/<script>window\.__xss=1<\/script>/i);
+			expect(await page.locator('script:has-text("window.__xss=1")').count(), `Script-Tag mit XSS-Payload für ${payload}`).toBe(0);
 		}
 	});
 
